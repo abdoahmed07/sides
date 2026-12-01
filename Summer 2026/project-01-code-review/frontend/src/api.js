@@ -12,8 +12,14 @@ async function request(path, options = {}, token = null) {
     ...options.headers,
   };
 
-  const res = await fetch(`${BASE}${path}`, { ...options, headers });
-  const data = await res.json();
+  // The free server sleeps when nobody uses it, so the first answer can be slow or not JSON
+  let res, data;
+  try {
+    res = await fetch(`${BASE}${path}`, { ...options, headers });
+    data = await res.json();
+  } catch {
+    throw new Error("The server isn't answering. It may be waking up, try again in a minute.");
+  }
 
   if (!res.ok) {
     // Throw with the server's error message so UI components can display it
@@ -21,6 +27,11 @@ async function request(path, options = {}, token = null) {
   }
 
   return data;
+}
+
+// Called when the app opens, so the server is awake by the time it is needed
+export function wakeServer() {
+  fetch(`${BASE}/health`).catch(() => {});
 }
 
 export const api = {

@@ -51,7 +51,22 @@ export default function ReviewPage() {
     const socket = io(API_URL);
     socketRef.current = socket;
 
-    socket.emit("join_snippet", { shareId, user: user || null });
+    // "connect" also fires after a lost connection (the free server sleeps and restarts),
+    // so join the room again and fetch the comments that were missed
+    let connectedBefore = false;
+    socket.on("connect", async () => {
+      socket.emit("join_snippet", { shareId, user: user || null });
+      if (!connectedBefore) {
+        connectedBefore = true;
+        return;
+      }
+      try {
+        const data = await api.getSnippet(shareId, token);
+        setComments(data.comments);
+      } catch {
+        // the next reconnect tries again
+      }
+    });
 
     // New comment from another user — add it to the list
     socket.on("new_comment", (comment) => {
@@ -71,7 +86,7 @@ export default function ReviewPage() {
       socket.emit("leave_snippet", { shareId });
       socket.disconnect();
     };
-  }, [snippet?.id, shareId, user]);
+  }, [snippet?.id, shareId, user, token]);
 
   // Post a new comment on the selected line
   const handlePostComment = useCallback(
@@ -143,7 +158,8 @@ export default function ReviewPage() {
   }, {});
 
   const highlighted = hljs.highlight(snippet.code, {
-    language: snippet.language,
+    // an unknown language would throw and leave the page blank
+    language: hljs.getLanguage(snippet.language) ? snippet.language : "plaintext",
     ignoreIllegals: true,
   });
 

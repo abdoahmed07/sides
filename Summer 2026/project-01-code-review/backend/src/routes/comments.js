@@ -4,6 +4,7 @@
 const express = require("express");
 const db = require("../db");
 const { requireAuth } = require("../middleware/auth");
+const { isText, isId } = require("../validate");
 
 const router = express.Router();
 
@@ -17,7 +18,7 @@ function getIo(req) {
 router.post("/", requireAuth, async (req, res) => {
   const { snippet_id, snippet_share_id, line_number, body, parent_id } = req.body;
 
-  if (!line_number || !body?.trim()) {
+  if (!isId(line_number) || !isText(body)) {
     return res.status(400).json({ error: "Line number and body are required" });
   }
 
@@ -25,13 +26,25 @@ router.post("/", requireAuth, async (req, res) => {
     return res.status(400).json({ error: "Comment too long" });
   }
 
+  if (parent_id != null && !isId(parent_id)) {
+    return res.status(400).json({ error: "Invalid reply" });
+  }
+
   try {
-    // I accept either the internal ID or the public share_id from the client
-    let snippetId = snippet_id;
-    if (!snippetId && snippet_share_id) {
-      const found = await db.query("SELECT id FROM snippets WHERE share_id = $1", [snippet_share_id]);
-      if (found.rows.length === 0) return res.status(404).json({ error: "Snippet not found" });
-      snippetId = found.rows[0].id;
+    // I accept either the public share_id or the internal ID from the client. Both are looked
+    // up, so a comment is always saved on the same snippet it is shown on.
+    const found = isText(snippet_share_id)
+      ? await db.query("SELECT id, share_id FROM snippets WHERE share_id = $1", [snippet_share_id])
+      : isId(snippet_id)
+        ? await db.query("SELECT id, share_id FROM snippets WHERE id = $1", [snippet_id])
+        : { rows: [] };
+    if (found.rows.length === 0) return res.status(404).json({ error: "Snippet not found" });
+    const { id: snippetId, share_id: shareId } = found.rows[0];
+
+    // A reply has to be on the same snippet as the comment it answers
+    if (parent_id != null) {
+      const parent = await db.query("SELECT 1 FROM comments WHERE id = $1 AND snippet_id = $2", [parent_id, snippetId]);
+      if (parent.rows.length === 0) return res.status(400).json({ error: "Invalid reply" });
     }
 
     const result = await db.query(
@@ -52,10 +65,7 @@ router.post("/", requireAuth, async (req, res) => {
 
     // Emit to everyone viewing this snippet's room so they see the comment instantly
     // The room name is just the snippet's share_id (see sockets/handlers.js)
-    if (snippet_share_id) {
-      const io = getIo(req);
-      io.to(`snippet:${snippet_share_id}`).emit("new_comment", newComment);
-    }
+    getIo(req).to(`snippet:${shareId}`).emit("new_comment", newComment);
 
     res.status(201).json(newComment);
   } catch (err) {
@@ -66,7 +76,8 @@ router.post("/", requireAuth, async (req, res) => {
 
 // DELETE /api/comments/:id — delete your own comment
 router.delete("/:id", requireAuth, async (req, res) => {
-  const { id } = req.params;
+  const id = Number(req.params.id);
+  if (!isId(id)) return res.status(404).json({ error: "Comment not found or not yours" });
 
   try {
     const result = await db.query(

@@ -2,7 +2,7 @@
 
 A collaborative web app for inline code commenting with live updates. Paste or upload code, share the link, and leave comments on specific lines. Comments appear instantly for everyone viewing the same snippet.
 
-**Live demo:** [codereview-rho.vercel.app](https://codereview-rho.vercel.app) | **Backend:** [sides-production.up.railway.app](https://sides-production.up.railway.app)
+**Live demo:** [codereview-rho.vercel.app](https://codereview-rho.vercel.app)
 
 ## What it does
 
@@ -20,16 +20,16 @@ A collaborative web app for inline code commenting with live updates. Paste or u
 | Layer | Technology |
 |-------|-----------|
 | Backend | Node.js + Express |
-| Database | PostgreSQL (Railway) |
+| Database | PostgreSQL (Neon) |
 | Real-time | Socket.io |
 | Frontend | React + Vite |
 | Styling | Tailwind CSS |
 | Auth | JWT + bcryptjs |
-| Deployment | Railway (backend + DB), Vercel (frontend) |
+| Deployment | Render (backend), Neon (database), Vercel (frontend) |
 
 ## Running locally
 
-**Prerequisites:** Node.js 20+, a PostgreSQL database (Railway free tier works)
+**Prerequisites:** Node.js 20+, a PostgreSQL database (Neon free plan works)
 
 ```bash
 # 1. Backend
@@ -37,7 +37,7 @@ cd backend
 npm install
 
 # Create a .env file:
-# DATABASE_URL=postgresql://...your railway or local postgres url...
+# DATABASE_URL=postgresql://...your Neon or local postgres url...
 # JWT_SECRET=any-random-string
 # FRONTEND_URL=http://localhost:5174
 
@@ -60,21 +60,19 @@ npm run dev   # Vite proxies /api to :3000, open http://localhost:5174
 
 ## Deployment
 
-**Backend (Railway):**
-1. New service → GitHub repo → set root directory to `project-01-code-review/backend`
-2. Variables: `DATABASE_URL` (reference your Railway Postgres), `JWT_SECRET`, `FRONTEND_URL=https://your-vercel-url.vercel.app`
-3. Settings → Networking → Generate Domain → enter port `3000`
+Free, and no card needed. The server sleeps after 15 minutes without visitors, so the first request can take about a minute. The database wakes up by itself.
 
-**Frontend (Vercel):**
-```bash
-cd frontend
-npx vercel        # follow prompts, auto-detects Vite
-npx vercel env add VITE_API_URL production
-# enter: https://your-backend.up.railway.app
-npx vercel --prod
-```
+**Database (Neon):**
+1. Make a project on [neon.com](https://neon.com), region Frankfurt
+2. Copy the connection string. The tables are created when the backend starts
 
-After deploying both, update `FRONTEND_URL` in Railway to your Vercel URL. Railway redeploys automatically.
+**Backend (Render):**
+1. New → Web Service → this GitHub repo. Instance type **Free**, region Frankfurt
+2. Root directory: `Summer 2026/project-01-code-review/backend`
+3. Build command `npm ci`, start command `npm start`, health check path `/health`
+4. Variables: `DATABASE_URL` (from Neon), `JWT_SECRET` (a long random string), `FRONTEND_URL=https://codereview-rho.vercel.app`, `NODE_ENV=production`
+
+**Frontend (Vercel):** set `VITE_API_URL` to the Render address (no slash at the end), then redeploy.
 
 ## Technical decisions I made
 
@@ -90,8 +88,8 @@ I originally used nanoid but it's ESM-only in v4+ which breaks CommonJS require.
 **Why bcryptjs instead of bcrypt:**
 `bcrypt` requires native compilation (node-gyp) which breaks across platforms and in CI. `bcryptjs` is pure JavaScript with the same API, slightly slower but completely portable.
 
-**Why Railway + Vercel instead of one platform:**
-Vercel's CDN is faster for static assets. Railway handles long-lived WebSocket connections better than serverless functions, which have timeouts that would kill Socket.io connections.
+**Why Render + Vercel instead of one platform:**
+Vercel's CDN is faster for static assets. Render runs a normal long-lived server, which WebSockets need, unlike serverless functions, which have timeouts that would kill Socket.io connections.
 
 **Why relative API paths in the frontend:**
-The frontend uses `fetch("/api/...")` with no hardcoded host. In dev, Vite's proxy forwards those to `:3000`. In production, `VITE_API_URL` is set to the Railway backend. This avoids CORS entirely in dev and makes the setup portable.
+The frontend uses `fetch("/api/...")` with no hardcoded host. In dev, Vite's proxy forwards those to `:3000`. In production, `VITE_API_URL` is set to the backend address. This avoids CORS entirely in dev and makes the setup portable.

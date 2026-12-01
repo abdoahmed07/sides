@@ -7,13 +7,18 @@ const bcrypt = require("bcryptjs"); // pure-JS bcrypt — same API as bcrypt but
 const jwt = require("jsonwebtoken");
 const db = require("../db");
 
+const { isText } = require("../validate");
+
 const router = express.Router();
+
+// A real hash of a random password, used when the email doesn't exist
+const DUMMY_HASH = bcrypt.hashSync(require("crypto").randomBytes(16).toString("hex"), 10);
 
 // POST /api/auth/register
 router.post("/register", async (req, res) => {
   const { email, password, name } = req.body;
 
-  if (!email || !password || !name) {
+  if (!isText(email) || !isText(password) || !isText(name)) {
     return res.status(400).json({ error: "Email, password, and name are required" });
   }
 
@@ -53,7 +58,7 @@ router.post("/register", async (req, res) => {
 router.post("/login", async (req, res) => {
   const { email, password } = req.body;
 
-  if (!email || !password) {
+  if (!isText(email) || !isText(password)) {
     return res.status(400).json({ error: "Email and password are required" });
   }
 
@@ -68,7 +73,7 @@ router.post("/login", async (req, res) => {
     // I check the hash even if no user was found (with a dummy comparison) to prevent
     // timing attacks that would let someone enumerate valid emails
     if (!user) {
-      await bcrypt.compare(password, "$2b$10$invalidhashtopreventtimingattack");
+      await bcrypt.compare(password, DUMMY_HASH);
       return res.status(401).json({ error: "Invalid email or password" });
     }
 

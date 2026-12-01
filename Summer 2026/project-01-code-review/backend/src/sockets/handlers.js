@@ -14,7 +14,12 @@ function registerSocketHandlers(io) {
     console.log(`Socket connected: ${socket.id}`);
 
     // Client joins a snippet room when they open a snippet page
-    socket.on("join_snippet", ({ shareId, user }) => {
+    // The data comes from the client, so it can be anything
+    socket.on("join_snippet", (data) => {
+      const { shareId, user } = data || {};
+      if (typeof shareId !== "string") return;
+      if (socket.data.room) handleLeave(socket, socket.data.room, io); // one snippet at a time
+
       const room = `snippet:${shareId}`;
       socket.join(room);
 
@@ -23,7 +28,7 @@ function registerSocketHandlers(io) {
         roomPresence.set(room, new Map());
       }
       roomPresence.get(room).set(socket.id, {
-        name: user?.name || "Anonymous",
+        name: typeof user?.name === "string" ? user.name.slice(0, 80) : "Anonymous",
         userId: user?.id || null,
       });
 
@@ -35,9 +40,9 @@ function registerSocketHandlers(io) {
     });
 
     // Client leaves the snippet page (they navigated away)
-    socket.on("leave_snippet", ({ shareId }) => {
-      const room = `snippet:${shareId}`;
-      handleLeave(socket, room, io);
+    socket.on("leave_snippet", () => {
+      if (socket.data.room) handleLeave(socket, socket.data.room, io);
+      socket.data.room = null;
     });
 
     // Clean up when the socket disconnects entirely (tab closed, network lost, etc.)

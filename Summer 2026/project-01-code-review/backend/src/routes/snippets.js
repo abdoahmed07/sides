@@ -5,6 +5,7 @@ const express = require("express");
 const { randomBytes } = require("crypto"); // built-in Node module — no extra dependency needed
 const db = require("../db");
 const { requireAuth, optionalAuth } = require("../middleware/auth");
+const { isText } = require("../validate");
 
 const router = express.Router();
 
@@ -12,8 +13,12 @@ const router = express.Router();
 router.post("/", requireAuth, async (req, res) => {
   const { code, language = "plaintext", title } = req.body;
 
-  if (!code || !code.trim()) {
+  if (!isText(code)) {
     return res.status(400).json({ error: "Code cannot be empty" });
+  }
+
+  if (typeof language !== "string" || (title != null && typeof title !== "string")) {
+    return res.status(400).json({ error: "Title and language must be text" });
   }
 
   if (code.length > 500_000) {
