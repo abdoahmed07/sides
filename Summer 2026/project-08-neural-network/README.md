@@ -6,7 +6,7 @@ A feedforward neural network implemented using only Python and NumPy — no PyTo
 
 | Dataset | Accuracy |
 |---------|----------|
-| MNIST (handwritten digits) | **97.4%** |
+| MNIST (handwritten digits) | **98.0%** |
 
 ## Running it
 
