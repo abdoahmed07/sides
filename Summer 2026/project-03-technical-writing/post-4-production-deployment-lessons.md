@@ -107,5 +107,3 @@ before deploying.
 Also: set up logging early. Half my debugging time was spent reading Railway logs and trying
 to figure out what was happening. A proper logger like `winston` that structures output as JSON
 makes this much easier.
-
-Next post: my experience contributing to socket.io as a second-year student.

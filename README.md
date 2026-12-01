@@ -31,8 +31,8 @@ The source code for my side projects. Each folder is a self-contained project wi
 | Folder | Type | What it is |
 |---|---|---|
 | [Capture the Flag](Summer%202026/project-09-ctf/) | Security | Write-ups for ten security challenges, plus one I built. |
-| [socket.io fix](Summer%202026/project-02-open-source/) | TypeScript | A bug fix contributed to a widely used real-time library. |
-| [Technical writing](Summer%202026/project-03-technical-writing/) | Blog posts | Five posts on what I learned building and deploying apps. |
+| [Lost acks in socket.io](Summer%202026/project-02-open-source/) | JavaScript | A test of what happens to a message when the connection drops. |
+| [Technical writing](Summer%202026/project-03-technical-writing/) | Blog posts | Four posts on what I learned building and deploying apps. |
 
 ## Live builds
 

@@ -49,15 +49,9 @@ Five modules: Hammurabi strategy game (playable), Arduino circuits (LED, LDR, bu
 
 ---
 
-## Open Source
-
-**socket.io** — Fixed a bug where pending acknowledgement callbacks were silently dropped on disconnect. PR merged into production codebase used by millions of applications. [github](https://github.com/socketio/socket.io/pulls)
-
----
-
 ## Technical Writing
 
-5 articles covering real-time systems, JWT authentication, WebSockets vs HTTP, and production deployment. [github](https://github.com/abdoahmed07/sides/tree/main/Summer%202026/project-03-technical-writing)
+4 articles covering real-time systems, JWT authentication, WebSockets vs HTTP, and production deployment. [github](https://github.com/abdoahmed07/sides/tree/main/Summer%202026/project-03-technical-writing)
 
 ---
 
