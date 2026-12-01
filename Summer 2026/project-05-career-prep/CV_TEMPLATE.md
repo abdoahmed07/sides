@@ -6,7 +6,7 @@ abdullah.ahmed2005@icloud.com | github.com/abdoahmed07 | linkedin.com/in/abdalla
 
 ## Education
 
-**BSc Computer Engineering** — Luleå University of Technology (LTU) | Expected Graduation: 2030
+**M.Sc. in Computer Engineering (Civilingenjör i Datateknik)** — Luleå University of Technology (LTU) | Expected Graduation: 2030
 Relevant coursework: Introduction to Programming (Python), Object-Oriented Programming (Java), Computer Engineering & Engineering Science
 
 ---

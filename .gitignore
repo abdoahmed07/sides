@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Build output
+*.o
+*.class
+__pycache__/
+*.pyc
+*.tsbuildinfo
+Airplane-simulator/airport_sim
+Summer 2026/project-04-ray-tracer/build/
+Summer 2026/project-04-ray-tracer/*.ppm
+Summer 2026/project-06-interpreter/lox-java/out/
+Summer 2026/project-07-packet-analyser/netwatch
+HeroFight/**/obj/
+HeroFight/**/bin/
+
+# Downloaded or made when the program runs
+Summer 2026/project-08-neural-network/data/
+Summer 2026/project-09-ctf/challenge-app/*.db
+
+# Temporary and private
+vite.config.js.timestamp-*
+.env
+.env.local
+.DS_Store
+*.log
+Summer 2026/project-01-code-review/frontend/dist/
