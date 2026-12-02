@@ -22,7 +22,7 @@ The source code for my side projects. Each folder is a self-contained project wi
 |---|---|---|
 | [Airplane-simulator](Airplane-simulator/) | C++ | An airport simulator: planes hold, land, taxi and take off. |
 | [Ray Tracer](Summer%202026/project-04-ray-tracer/) | C++ | Renders 3D scenes with matte, metal and glass from first principles. |
-| [Interpreter](Summer%202026/project-06-interpreter/) | Java, C | A small programming language, built as a tree-walker and as a bytecode VM. |
+| [Interpreter](Summer%202026/project-06-interpreter/) | Java, C | A small programming language: a working tree-walker in Java, and a bytecode VM in C that is only started. |
 | [Packet Analyser](Summer%202026/project-07-packet-analyser/) | C | Captures live network traffic and decodes each packet by hand. |
 | [Neural Network](Summer%202026/project-08-neural-network/) | Python | A digit recogniser trained from scratch: backpropagation and all. |
 
@@ -47,3 +47,11 @@ Only the projects that need to run in a browser get a site. One GitHub Actions w
 | Draw a Digit | [abdoahmed07.github.io/sides/digits](https://abdoahmed07.github.io/sides/digits/) |
 
 The airport and digit demos live in [`Demos/`](Demos/). [`Demos/build.sh`](Demos/build.sh) records fresh runs of the C++ airport simulator and converts the network's trained weights, so both demos always match the real code.
+
+## License
+
+My own code is under the [MIT License](LICENSE). It does not cover:
+
+- Code that follows a book: the Lox interpreter (*Crafting Interpreters*) and the ray tracer (*Ray Tracing in One Weekend*), which follow the books' own licenses
+- The Quran data in `HifzTracker/data/`, which comes from the Quran.com API
+- Libraries and models the projects use, which keep their own licenses
