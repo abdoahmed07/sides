@@ -5,7 +5,6 @@
  * the past are clipped to today.
  */
 import type { IsoDate } from "../dates";
-import { tx } from "@/i18n";
 import {
   PlanConfigSchema,
   PlanPatchSchema,
@@ -132,9 +131,4 @@ let counter = 0;
 function defaultId(): string {
   counter = (counter + 1) % 1000;
   return `ex-${Date.now().toString(36)}-${counter}`;
-}
-
-/** Convenience: a one-day catch-up exception for `date`. */
-export function catchUpPatch(date: IsoDate): PlanPatch {
-  return { addExceptions: [{ from: date, to: date, kind: "catchup", note: tx("Catch-up day") }] };
 }

@@ -96,7 +96,12 @@ export async function unmarkMemorized(selections: MemorizedSelection[], today: I
 
 /* ---------------- today's plan ---------------- */
 
-function itemsFromDay(config: PlanConfig, units: MemUnit[], date: IsoDate, opts: DayOptions = {}): { items: DayItem[]; note: string | null } {
+function itemsFromDay(
+  config: PlanConfig,
+  units: MemUnit[],
+  date: IsoDate,
+  opts: DayOptions = {},
+): { items: DayItem[]; note: string | null; waiting: number[] } {
   const day = buildDay(config, q, units, date, opts);
   const byPage = new Map(units.map((u) => [u.page, u]));
   const items: DayItem[] = [];
@@ -105,9 +110,45 @@ function itemsFromDay(config: PlanConfig, units: MemUnit[], date: IsoDate, opts:
   for (const p of day.sabqi)
     items.push({ id: `sabqi-${p}`, kind: "sabqi", page: p, lines: unitLines(byPage.get(p)!, q), done: false, rating: null, doneAt: null });
   for (const p of day.manzil)
-    items.push({ id: `manzil-${p}`, kind: "manzil", page: p, lines: unitLines(byPage.get(p)!, q), done: false, rating: null, doneAt: null });
+    items.push({
+      id: `manzil-${p}`,
+      kind: "manzil",
+      page: p,
+      lines: unitLines(byPage.get(p)!, q),
+      done: false,
+      rating: null,
+      doneAt: null,
+      ...(day.comebacks.includes(p) && { comeback: true }),
+    });
   items.push(...readingItems(config, date));
-  return { items, note: day.sabaqNote };
+  return { items, note: day.sabaqNote, waiting: day.waiting };
+}
+
+/**
+ * How many things you usually do in a day: the middle of your last two weeks' days with anything ticked
+ * (weekly readings aside). A day can be that big before what's piled up waits (see `limitDay`). Unknown
+ * until there are a few days to go by.
+ */
+async function usualCount(date: IsoDate): Promise<number | undefined> {
+  const counts: number[] = [];
+  for (let k = 1; k <= 14; k++) {
+    const log = await repo.getDayLog(addDays(date, -k));
+    const n = log?.items.filter((i) => i.done && i.kind !== "reading").length ?? 0;
+    if (n) counts.push(n);
+  }
+  if (counts.length < 3) return undefined;
+  counts.sort((a, b) => a - b);
+  return counts[Math.floor(counts.length / 2)];
+}
+
+/** Adds the pages that were waiting to today after all (you want to do them now). */
+export async function addWaiting(date: IsoDate) {
+  const [plan, log, units] = await Promise.all([repo.getActivePlan(), repo.getDayLog(date), repo.getUnits()]);
+  if (!plan || !log) return;
+  const { items } = itemsFromDay(plan.config, units, date, { usual: Infinity, lighterSabaq: await lastSabaqWeak(date) });
+  const have = new Set(log.items.map((i) => i.id));
+  const added = items.filter((i) => (i.kind === "sabqi" || i.kind === "manzil") && !have.has(i.id));
+  await repo.putDayLog({ ...log, items: [...log.items, ...added], waiting: [] });
 }
 
 /** Weekly readings for this weekday (on any day, study day or not). */
@@ -169,8 +210,11 @@ async function ensureDayLogInner(date: IsoDate): Promise<DayLog | null> {
     });
     planVersionId = r.planVersionId ?? plan.id;
   }
-  const { items, note } = itemsFromDay(config, units, date, { lighterSabaq: await lastSabaqWeak(date) });
-  const log: DayLog = { date, planVersionId, items, note };
+  const { items, note, waiting } = itemsFromDay(config, units, date, {
+    lighterSabaq: await lastSabaqWeak(date),
+    usual: await usualCount(date),
+  });
+  const log: DayLog = { date, planVersionId, items, note, ...(waiting.length && { waiting }) };
   await repo.putDayLog(log);
   return log;
 }
@@ -217,11 +261,14 @@ function applyItem(units: MemUnit[], item: DayItem, date: IsoDate, rating: Stren
   if (item.kind === "sabaq" && item.ayahs) next = memorizeNew(next, item.ayahs, q, date);
   if (rating) {
     const pages = itemPages(item);
-    next = next.map((u) => (pages.includes(u.page) ? applyRating(u, rating, date, cycle) : u));
-    // In sabqi, a weak page stays a few days longer.
-    if (item.kind === "sabqi") next = next.map((u) => (u.page === item.page ? rateInSabqi(u, rating, date) : u));
+    // A manzil page in its turn (not a come-back) moves the round on.
+    const turn = item.kind === "manzil" && !item.comeback;
+    next = next.map((u) => (pages.includes(u.page) ? applyRating(u, rating, date, cycle, turn) : u));
+    // In sabqi, a page rated okay or weak stays until it's strong.
+    if (item.kind === "sabqi") next = next.map((u) => (u.page === item.page ? rateInSabqi(u, rating) : u));
   } else if (item.kind !== "sabaq") {
-    next = next.map((u) => (u.page === item.page ? { ...u, lastRevised: date } : u));
+    const turn = item.kind === "manzil" && !item.comeback;
+    next = next.map((u) => (u.page === item.page ? { ...u, lastRevised: date, ...(turn && { lastRound: date }) } : u));
   }
   return next;
 }

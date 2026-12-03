@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { applyRating, newUnit, rateInSabqi, unitStatus, EASE_MIN, OKAY_DAYS, SABQI_HOLD_DAYS } from "../src/core/srs";
+import { applyRating, newUnit, rateInSabqi, unitStatus, EASE_MIN, OKAY_DAYS, type MemUnit, type Strength } from "../src/core/srs";
 import { buildDay } from "../src/core/schedule/day";
+import { manzilRound } from "../src/core/schedule/revision-info";
 import { markPrior, memorizeNew, unmark } from "../src/core/memorize";
 import { detectMissed, recommendMissed, missedChoicePatch } from "../src/core/missed";
 import { gains, streaks, pageStatuses } from "../src/core/stats";
@@ -8,33 +9,18 @@ import { addDays } from "../src/core/dates";
 import { targetIndices } from "../src/core/plan/sequence";
 import { cfg, q, TODAY } from "./helpers";
 
-describe("spaced repetition", () => {
+describe("ratings", () => {
   const u = newUnit(600, [6200], TODAY, "plan");
 
-  it("strong pushes the next review later; weak brings it back tomorrow", () => {
-    const strong = applyRating(u, "strong", TODAY, 30);
-    const weak = applyRating(u, "weak", TODAY, 30);
-    expect(strong.nextDue > weak.nextDue).toBe(true);
-    expect(weak.nextDue).toBe(addDays(TODAY, 1));
-    expect(weak.ease).toBeLessThan(u.ease);
-    expect(strong.ease).toBeGreaterThan(u.ease);
+  it("weak brings a page back tomorrow, okay in 3 days, strong on its next turn (a cycle later)", () => {
+    expect(applyRating(u, "weak", TODAY, 30).nextDue).toBe(addDays(TODAY, 1));
+    expect(applyRating(u, "okay", TODAY, 30).nextDue).toBe(addDays(TODAY, OKAY_DAYS));
+    expect(applyRating(u, "strong", TODAY, 30).nextDue).toBe(addDays(TODAY, 30));
   });
 
-  it("okay brings a page back in a few days, however long its interval was", () => {
-    let x = u;
-    for (let k = 0; k < 4; k++) x = applyRating(x, "strong", TODAY, 30);
-    expect(x.intervalDays).toBeGreaterThan(OKAY_DAYS);
-    expect(applyRating(x, "okay", TODAY, 30).nextDue).toBe(addDays(TODAY, OKAY_DAYS));
-  });
-
-  it("repeated strong ratings grow the interval but never past the manzil cycle", () => {
-    let x = u;
-    let d = TODAY;
-    for (let k = 0; k < 10; k++) {
-      x = applyRating(x, "strong", d, 30);
-      d = x.nextDue;
-    }
-    expect(x.intervalDays).toBe(30);
+  it("only a revision in its turn moves the round on", () => {
+    expect(applyRating(u, "strong", TODAY, 30, true).lastRound).toBe(TODAY);
+    expect(applyRating(u, "strong", TODAY, 30).lastRound).toBeUndefined();
   });
 
   it("ease never drops below the minimum", () => {
@@ -50,40 +36,113 @@ describe("spaced repetition", () => {
   });
 });
 
-describe("what a rating changes", () => {
-  const c = cfg({ manzilCycleDays: 30, sabqiWindowDays: 7 });
-  // Juz 30, memorized long ago and spread over the cycle; nothing due before next week.
-  const juz30 = targetIndices({ type: "juz", juz: [30] }, q);
-  const old = markPrior([], juz30, q, addDays(TODAY, -100), 30).map((u) => ({ ...u, nextDue: addDays(TODAY, 7 + (u.page % 20)) }));
-  const tomorrow = addDays(TODAY, 1);
-  const rate = (page: number, r: "weak" | "okay" | "strong", d = TODAY) => old.map((u) => (u.page === page ? applyRating(u, r, d, 30) : u));
+describe("the manzil round", () => {
+  const c = cfg({ manzilCycleDays: 30, sabqiWindowDays: 7, studyWeekdays: ["sat", "sun", "mon", "tue", "wed", "thu", "fri"] });
+  const juz30 = targetIndices({ type: "juz", juz: [30] }, q); // 23 pages
+  const juz29_30 = targetIndices({ type: "juz", juz: [29, 30] }, q); // 43 pages
+  const prior = (ayahs: number[]) => markPrior([], ayahs, q, addDays(TODAY, -100), 30);
 
-  it("manzil: a weak page is back tomorrow and an okay one in 3 days, ahead of the rest", () => {
-    expect(buildDay(c, q, rate(590, "weak"), tomorrow).manzil[0]).toBe(590);
-    const okay = rate(590, "okay");
-    expect(buildDay(c, q, okay, tomorrow).manzil).not.toContain(590);
-    expect(buildDay(c, q, okay, addDays(TODAY, OKAY_DAYS)).manzil[0]).toBe(590);
+  /** A day done: every manzil page revised and rated (strong unless said), as its turn or a come-back. */
+  function revise(units: MemUnit[], date: string, rating: (page: number) => Strength = () => "strong") {
+    const day = buildDay(c, q, units, date);
+    const units2 = units.map((u) =>
+      day.manzil.includes(u.page) ? applyRating(u, rating(u.page), date, 30, !day.comebacks.includes(u.page)) : u,
+    );
+    return { day, units: units2 };
+  }
+
+  it("goes through the pages in mushaf order, one a day when there are fewer pages than days", () => {
+    let units = prior(juz30);
+    const seen: number[] = [];
+    for (let d = 0; d < units.length; d++) {
+      const r = revise(units, addDays(TODAY, d));
+      expect(r.day.manzil).toHaveLength(1);
+      seen.push(...r.day.manzil);
+      units = r.units;
+    }
+    expect(seen).toEqual(units.map((u) => u.page).sort((a, b) => a - b));
+    // …and round again from the start.
+    expect(buildDay(c, q, units, addDays(TODAY, units.length)).manzil).toEqual([seen[0]]);
   });
 
-  it("manzil: pages that come back are added even when the day's slice is full", () => {
-    const weak = old.map((u) => (u.page >= 582 && u.page <= 591 ? applyRating(u, "weak", TODAY, 30) : u));
-    const day = buildDay(c, q, weak, tomorrow);
-    for (let p = 582; p <= 591; p++) expect(day.manzil).toContain(p);
+  it("with more pages than days, some days one more, so each page still comes once per cycle", () => {
+    let units = prior(juz29_30);
+    const counts = new Map<number, number>();
+    const perDay: number[] = [];
+    for (let d = 0; d < 30; d++) {
+      const r = revise(units, addDays(TODAY, d));
+      perDay.push(r.day.manzil.length);
+      for (const p of r.day.manzil) counts.set(p, (counts.get(p) ?? 0) + 1);
+      units = r.units;
+    }
+    expect(Math.min(...perDay)).toBe(1);
+    expect(Math.max(...perDay)).toBe(2);
+    expect(counts.size).toBe(units.length);
+    expect([...counts.values()].every((n) => n === 1)).toBe(true);
   });
 
-  it("sabqi: a weak page stays a few days longer, an okay or strong one moves on", () => {
-    const page = newUnit(600, [6200], addDays(TODAY, -6), "plan"); // its last sabqi day is today
-    const weak = rateInSabqi(applyRating(page, "weak", TODAY, 30), "weak", TODAY);
-    expect(buildDay(c, q, [weak], addDays(TODAY, SABQI_HOLD_DAYS)).sabqi).toEqual([600]);
-    expect(buildDay(c, q, [weak], addDays(TODAY, SABQI_HOLD_DAYS + 1)).sabqi).toEqual([]);
-    const strong = rateInSabqi(applyRating(page, "strong", TODAY, 30), "strong", TODAY);
-    expect(buildDay(c, q, [strong], tomorrow).sabqi).toEqual([]);
+  it("a missed day waits: the round goes on from where it was", () => {
+    const units = prior(juz30);
+    const first = buildDay(c, q, units, TODAY).manzil;
+    expect(buildDay(c, q, units, addDays(TODAY, 3)).manzil).toEqual(first);
   });
 
-  it("sabaq: after a weak new portion, the next one is lighter", () => {
+  it("okay comes back in 3 days and weak tomorrow, on top of the round; strong waits for its turn", () => {
+    let units = prior(juz30);
+    const r = revise(units, TODAY, () => "weak");
+    const page = r.day.manzil[0];
+    units = r.units;
+    const tomorrow = buildDay(c, q, units, addDays(TODAY, 1));
+    expect(tomorrow.comebacks).toEqual([page]);
+    expect(tomorrow.manzil).toHaveLength(2);
+    // Okay: back in 3 days, not before.
+    const okay = revise(prior(juz30), TODAY, () => "okay").units;
+    expect(buildDay(c, q, okay, addDays(TODAY, 1)).comebacks).toEqual([]);
+    expect(buildDay(c, q, okay, addDays(TODAY, OKAY_DAYS)).comebacks).toEqual([page]);
+    // Strong: not back early.
+    const strong = revise(prior(juz30), TODAY).units;
+    for (let d = 1; d < 10; d++) expect(buildDay(c, q, strong, addDays(TODAY, d)).manzil).not.toContain(page);
+  });
+
+  it("a newly memorized page joins after its week in sabqi, in its place in mushaf order", () => {
+    const [m1] = q.surahRange(77);
+    let units = memorizeNew(prior(juz30), [m1], q, TODAY);
+    const page = q.pageOf[m1];
+    expect(buildDay(c, q, units, addDays(TODAY, 3)).sabqi).toEqual([page]);
+    units = units.map((u) => (u.page === page ? u : { ...u, lastRound: addDays(TODAY, 5) }));
+    const later = buildDay(c, q, units, addDays(TODAY, 8));
+    expect(later.sabqi).toEqual([]);
+    expect(manzilRound(c, units, addDays(TODAY, 8)).coming).toContain(page);
+  });
+
+  it("revision far behind (turns long overdue) holds back new material", () => {
     const plan = cfg({ target: { type: "juz", juz: [29] }, direction: "backward", start: { surah: 77, ayah: 1 } });
-    const usual = buildDay(plan, q, old, tomorrow);
-    const lighter = buildDay(plan, q, old, tomorrow, { lighterSabaq: true });
+    const behind = prior(juz30).map((u) => ({ ...u, lastRound: addDays(TODAY, -80) }));
+    const day = buildDay(plan, q, behind, TODAY);
+    expect(day.sabaq).toBeNull();
+    expect(day.sabaqNote).toMatch(/revision/i);
+  });
+});
+
+describe("sabqi", () => {
+  const c = cfg({ manzilCycleDays: 30, sabqiWindowDays: 7 });
+  it("a page rated okay or weak stays in sabqi until it's rated strong", () => {
+    const page = newUnit(600, [6200], addDays(TODAY, -6), "plan"); // its last sabqi day is today
+    for (const r of ["okay", "weak"] as const) {
+      const held = rateInSabqi(applyRating(page, r, TODAY, 30), r);
+      expect(buildDay(c, q, [held], addDays(TODAY, 20)).sabqi).toEqual([600]);
+      const strong = rateInSabqi(applyRating(held, "strong", addDays(TODAY, 20), 30), "strong");
+      expect(buildDay(c, q, [strong], addDays(TODAY, 21)).sabqi).toEqual([]);
+    }
+  });
+});
+
+describe("sabaq", () => {
+  it("after a weak new portion, the next one is lighter", () => {
+    const old = markPrior([], targetIndices({ type: "juz", juz: [30] }, q), q, addDays(TODAY, -100), 30);
+    const plan = cfg({ target: { type: "juz", juz: [29] }, direction: "backward", start: { surah: 77, ayah: 1 } });
+    const usual = buildDay(plan, q, old, addDays(TODAY, 1));
+    const lighter = buildDay(plan, q, old, addDays(TODAY, 1), { lighterSabaq: true });
     expect(lighter.sabaq!.lines).toBeLessThan(usual.sabaq!.lines);
     expect(lighter.sabaqNote).toMatch(/lighter/);
   });
@@ -123,30 +182,19 @@ describe("daily plan", () => {
     expect(day.manzil.length).toBeLessThanOrEqual(5);
   });
 
-  it("overdue revision takes priority over new material", () => {
-    const c = cfg({ target: { type: "juz", juz: [29] }, direction: "backward", start: { surah: 77, ayah: 1 } });
-    // Everything in Juz 30 was due 40 days ago.
-    const units = markPrior([], juz30, q, addDays(TODAY, -100), 30).map((u) => ({ ...u, nextDue: addDays(TODAY, -40) }));
-    const day = buildDay(c, q, units, TODAY);
-    expect(day.sabaq).toBeNull();
-    expect(day.sabaqNote).toMatch(/revision/i);
-  });
-
-  it("pause flag stops new material while anything is overdue", () => {
+  it("pause flag stops new material while revision is behind", () => {
     const c = cfg({ target: { type: "juz", juz: [29] }, start: { surah: 77, ayah: 1 }, pauseNewUntilCaughtUp: true });
-    const units = markPrior([], juz30.slice(0, 200), q, addDays(TODAY, -100), 30).map((u, k) =>
-      k < 3 ? { ...u, nextDue: addDays(TODAY, -10) } : { ...u, nextDue: addDays(TODAY, 20) },
-    );
-    const day = buildDay({ ...c, manzilCycleDays: 120 }, q, units, TODAY);
+    const units = markPrior([], juz30.slice(0, 200), q, addDays(TODAY, -100), 30).map((u, k) => (k < 3 ? { ...u, lastRound: addDays(TODAY, -60) } : u));
+    const day = buildDay(c, q, units, TODAY);
     expect(day.sabaq).toBeNull();
   });
 
-  it("a catch-up day revises every due page and adds nothing new", () => {
+  it("a catch-up day takes twice the day's turn and adds nothing new", () => {
     const c = cfg({ exceptions: [{ id: "c", from: TODAY, to: TODAY, kind: "catchup" }], target: { type: "juz", juz: [29] }, start: { surah: 77, ayah: 1 } });
-    const units = markPrior([], juz30, q, addDays(TODAY, -100), 30).map((u) => ({ ...u, nextDue: addDays(TODAY, -1) }));
+    const units = markPrior([], juz30, q, addDays(TODAY, -100), 30);
     const day = buildDay(c, q, units, TODAY);
     expect(day.sabaq).toBeNull();
-    expect(day.manzil.length).toBe(units.length);
+    expect(day.manzil.length).toBe(2);
   });
 
   it("rest days schedule nothing", () => {
@@ -227,5 +275,54 @@ describe("stats", () => {
     expect(pageStatuses([overdue], q, TODAY, new Set())[600]).toBe("memorized");
     // Still to do today: due, even if its review date is later.
     expect(pageStatuses([{ ...u, nextDue: "2026-12-30" }], q, TODAY, new Set([600]))[600]).toBe("due");
+  });
+});
+
+describe("a day that's piled up", () => {
+  const c = cfg({ manzilCycleDays: 30, sabqiWindowDays: 7, studyWeekdays: ["sat", "sun", "mon", "tue", "wed", "thu", "fri"] });
+  const older = markPrior([], targetIndices({ type: "juz", juz: [29, 30] }, q), q, addDays(TODAY, -100), 30);
+  // Twelve come-backs left undone for days: six weak, six okay. And two pages memorized this week.
+  const back = (u: MemUnit, k: number): MemUnit =>
+    k < 12 ? { ...u, strength: k % 2 ? "okay" : "weak", lastRevised: addDays(TODAY, -5), nextDue: addDays(TODAY, -4) } : u;
+  const fresh = [5, 6].map((p) => {
+    const [a, b] = q.pageRange(p);
+    return newUnit(p, Array.from({ length: b - a + 1 }, (_, k) => a + k), addDays(TODAY, -2), "plan");
+  });
+  const units = [...older.map(back), ...fresh];
+  const strength = new Map(units.map((u) => [u.page, u.strength]));
+  const size = (d: ReturnType<typeof buildDay>) => (d.sabaq ? 1 : 0) + d.sabqi.length + d.manzil.length;
+
+  const all = buildDay(c, q, units, TODAY, { usual: Infinity });
+  const turn = all.manzil.filter((p) => !all.comebacks.includes(p));
+  const usualDay = (all.sabaq ? 1 : 0) + 2 + turn.length;
+
+  it("stays about a usual day (the new portion, this week's pages and the round's turn) and one more", () => {
+    const day = buildDay(c, q, units, TODAY);
+    expect(day.sabqi).toEqual([5, 6]);
+    expect(size(day)).toBe(usualDay + 1);
+    expect(size(day) + day.waiting.length).toBe(size(all));
+  });
+
+  it("keeps what matters most: this week's pages, then weak pages, then the round, then okay pages", () => {
+    const slots = (n: number) => buildDay(c, q, units, TODAY, { usual: (all.sabaq ? 1 : 0) + 2 + n });
+    const kinds = (d: ReturnType<typeof buildDay>) =>
+      d.manzil.map((p) => (turn.includes(p) ? "turn" : strength.get(p)));
+    expect(kinds(slots(6)).sort()).toEqual(Array(6).fill("weak"));
+    expect(kinds(slots(6 + turn.length)).filter((k) => k === "turn")).toHaveLength(turn.length);
+    expect(kinds(slots(8 + turn.length)).filter((k) => k === "okay")).toHaveLength(2);
+  });
+
+  it("puts in everything when asked, and never leaves out the new portion or this week's pages", () => {
+    expect(all.waiting).toEqual([]);
+    expect(all.comebacks).toHaveLength(12);
+    const tight = buildDay(c, q, units, TODAY, { usual: 1 });
+    expect(tight.sabqi).toEqual([5, 6]);
+  });
+
+  it("what waited comes the next day, still weak first", () => {
+    const day = buildDay(c, q, units, TODAY);
+    const next = buildDay(c, q, units, addDays(TODAY, 1));
+    expect(next.comebacks.length).toBeGreaterThan(0);
+    expect(next.comebacks.every((p) => day.waiting.includes(p) || day.comebacks.includes(p))).toBe(true);
   });
 });

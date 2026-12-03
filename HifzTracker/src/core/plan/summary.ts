@@ -58,12 +58,6 @@ export function keyNumbers(config: PlanConfig, f: Forecast): KeyNumbers {
   };
 }
 
-export type PlanFacts = {
-  before: KeyNumbers | null;
-  after: KeyNumbers;
-  alternatives: { id: string; label: string; numbers: KeyNumbers }[];
-};
-
 export function alternativeFacts(config: PlanConfig, alts: Alternative[]) {
   return alts.map((a) => ({
     id: a.id,

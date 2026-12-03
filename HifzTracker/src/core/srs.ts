@@ -1,19 +1,14 @@
 /**
- * Spaced repetition for memorized pages.
+ * Revision of memorized pages.
  *
- * Each memorized page is one revision unit. After every revision you rate it:
- *   - Strong: the interval grows by the page's ease (≈ ×2.3 at first) and the
- *             ease rises a little, so strong pages come back less often.
- *   - Okay:   the page comes back in OKAY_DAYS days (it needs another look
- *             soon); ease drops slightly.
- *   - Weak:   the interval resets to 1 day and the ease drops, so the page
- *             comes back tomorrow and grows more slowly afterwards.
- * A page rated weak in sabqi also stays in sabqi a few days longer (holdUntil).
- *
- * Intervals are capped at the manzil cycle length, which guarantees every
- * memorized page is revised at least once per cycle no matter how strong it is.
+ * Each memorized page is one revision unit. Manzil goes round all older pages in mushaf order, each
+ * once per cycle (its turn: `lastRound`, see day.ts). After every revision you rate the page:
+ *   - Strong: nothing more; it comes again on its next turn, a cycle later.
+ *   - Okay:   it also comes back in OKAY_DAYS days, on top of the round.
+ *   - Weak:   it also comes back tomorrow.
+ * In sabqi, a page rated okay or weak stays there until you rate it strong (holdUntil).
  */
-import { addDays, diffDays, type IsoDate } from "./dates";
+import { addDays, type IsoDate } from "./dates";
 
 export type Strength = "strong" | "okay" | "weak";
 
@@ -31,15 +26,17 @@ export type MemUnit = {
   ease: number;
   nextDue: IsoDate;
   origin: "plan" | "prior";
-  /** Kept in sabqi until this day (rated weak there), even after its sabqi days are over. */
+  /** Kept in sabqi until this day (rated okay or weak there), even after its sabqi days are over. */
   holdUntil?: IsoDate | null;
+  /** The last day it was revised as its turn in the manzil round (not as a come-back). */
+  lastRound?: IsoDate | null;
 };
 
 export const EASE_START = 2.3;
 /** A page rated okay comes back after this many days. */
 export const OKAY_DAYS = 3;
-/** A page rated weak in sabqi stays there this many more days. */
-export const SABQI_HOLD_DAYS = 3;
+/** Kept in sabqi until rated strong: no end date. */
+export const UNTIL_STRONG: IsoDate = "9999-12-31";
 export const EASE_MIN = 1.3;
 export const EASE_MAX = 3.0;
 
@@ -68,29 +65,27 @@ export function priorUnit(page: number, ayahs: number[], date: IsoDate, slot: nu
   return { ...u, lastAdded: addDays(date, -365), intervalDays: offset, nextDue: addDays(date, offset) };
 }
 
-export function applyRating(unit: MemUnit, rating: Strength, date: IsoDate, cycleDays: number): MemUnit {
-  let { intervalDays, ease } = unit;
-  switch (rating) {
-    case "strong":
-      intervalDays = Math.max(2, Math.round(intervalDays * ease));
-      ease = Math.min(EASE_MAX, ease + 0.1);
-      break;
-    case "okay":
-      intervalDays = OKAY_DAYS;
-      ease = Math.max(EASE_MIN, ease - 0.05);
-      break;
-    case "weak":
-      intervalDays = 1;
-      ease = Math.max(EASE_MIN, ease - 0.2);
-      break;
-  }
-  intervalDays = Math.min(intervalDays, cycleDays);
-  return { ...unit, intervalDays, ease: round2(ease), strength: rating, lastRevised: date, nextDue: addDays(date, intervalDays) };
+/**
+ * A revision's rating: when the page is next seen. `turn`: revised as its turn in the manzil round (not
+ * as a come-back), so the round moves on past it.
+ */
+export function applyRating(unit: MemUnit, rating: Strength, date: IsoDate, cycleDays: number, turn = false): MemUnit {
+  const intervalDays = rating === "weak" ? 1 : rating === "okay" ? OKAY_DAYS : cycleDays;
+  const ease = rating === "weak" ? Math.max(EASE_MIN, unit.ease - 0.2) : rating === "okay" ? Math.max(EASE_MIN, unit.ease - 0.05) : Math.min(EASE_MAX, unit.ease + 0.1);
+  return {
+    ...unit,
+    intervalDays,
+    ease: round2(ease),
+    strength: rating,
+    lastRevised: date,
+    nextDue: addDays(date, intervalDays),
+    ...(turn && { lastRound: date }),
+  };
 }
 
-/** A sabqi rating: weak keeps the page in sabqi a few more days; okay or strong lets it move on as usual. */
-export function rateInSabqi(unit: MemUnit, rating: Strength, date: IsoDate): MemUnit {
-  return { ...unit, holdUntil: rating === "weak" ? addDays(date, SABQI_HOLD_DAYS) : null };
+/** A sabqi rating: okay or weak keeps the page in sabqi until it's rated strong; strong lets it move on. */
+export function rateInSabqi(unit: MemUnit, rating: Strength): MemUnit {
+  return { ...unit, holdUntil: rating === "strong" ? null : UNTIL_STRONG };
 }
 
 /** Adds newly memorized ayahs to a page's unit (or creates it). */
@@ -114,10 +109,6 @@ export function unitStatus(u: MemUnit, today: IsoDate): UnitStatus {
   if (u.nextDue <= today) return "due";
   if (u.strength === "strong") return "strong";
   return "memorized";
-}
-
-export function daysOverdue(u: MemUnit, today: IsoDate): number {
-  return Math.max(0, diffDays(u.nextDue, today));
 }
 
 function round2(n: number) {

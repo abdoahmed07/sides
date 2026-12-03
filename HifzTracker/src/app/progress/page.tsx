@@ -10,6 +10,8 @@ import { t, tp, tx } from "@/i18n";
 import { useLang } from "@/i18n/react";
 import { Rich } from "@/components/Language";
 import { Card, PageTitle } from "@/components/ui";
+import { Collection } from "@/components/Collection";
+import { finishedDates } from "@/lib/encourage";
 import { readHref } from "@/lib/read";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -199,6 +201,8 @@ export default function ProgressPage() {
         </ul>
       </Card>
 
+      <Collection finished={logs ? finishedDates(logs).length : 0} />
+
       <Card>
         <h2 className="mb-3 font-semibold">{t("Activity")}</h2>
         <Heatmap heat={data.heat} today={today} />
@@ -230,8 +234,6 @@ export default function ProgressPage() {
           </ul>
         )}
       </Card>
-
-
     </div>
   );
 }

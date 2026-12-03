@@ -6,20 +6,16 @@ import { getLang, t, tp, tx } from "@/i18n";
 import { useLang } from "@/i18n/react";
 import { audioUrl, newAudio, reciterById } from "@/audio/recitation";
 import {
-  align,
   acceptAt,
   ayahWords,
+  isMark,
   heardKey,
   hintText,
   quranWords,
-  SURE,
   suggestRating,
-  type Alignment,
   type Rating,
   type WordStatus,
 } from "@/recite/match";
-import { concat, Mic, PAUSE_S, RATE } from "@/recite/mic";
-import { loadModel, modelIsDownloaded, transcribe, type Engine } from "@/recite/recognizer";
 import { Hearing } from "@/recite/hearing";
 import { heardAs, placeOf, rememberHeardAs } from "@/recite/heard-as";
 import { LevelMeter, meterFits, meterOff, turnMeterOff } from "@/recite/level";
@@ -32,19 +28,15 @@ import {
   unfinished,
   type Recording,
 } from "@/recite/record";
-import { LAST_WORD_SURE, reveal, type Live } from "@/recite/reveal";
+import { reveal, type Live } from "@/recite/reveal";
 import { WebSpeech, webSpeechAvailable, type SpeechProblem } from "@/recite/webspeech";
-import { loadText } from "./AyahText";
-import { Button, Spinner } from "./ui";
-
-const toArabicDigits = (n: number) =>
-  String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)]);
+import { Hidden, loadText } from "./AyahText";
+import { MushafPage, useMushaf } from "./Mushaf";
+import { piecesOf } from "@/core/quran/mushaf";
+import { Button } from "./ui";
 
 type Word = { ayah: number; text: string; last: boolean };
 type Phase =
-  | "check"
-  | "intro"
-  | "loading"
   | "ready"
   | "listening"
   | "paused"
@@ -52,13 +44,6 @@ type Phase =
   | "done"
   | "error";
 
-/**
- * phone: the phone's own speech recognition (Google or Apple): nothing to download, words come
- * back while you speak, and it knows all kinds of voices. device: private mode, a speech model
- * that runs on the device (one-time download, slower).
- */
-type Mode = "phone" | "device";
-const MODE_KEY = "hifz:reciteMode";
 /**
  * Marking mistakes, or (the default) waiting on each word until it's heard right: phones mishear, and a
  * word marked wrong that you said right is worse than one you have to say again.
@@ -69,15 +54,6 @@ function initialMark(): boolean {
     return localStorage.getItem(MARK_KEY) === "1";
   } catch {
     return false;
-  }
-}
-
-function initialMode(): Mode {
-  if (!webSpeechAvailable()) return "device";
-  try {
-    return localStorage.getItem(MODE_KEY) === "device" ? "device" : "phone";
-  } catch {
-    return "phone";
   }
 }
 
@@ -126,31 +102,11 @@ const PROBLEM: Record<Exclude<SpeechProblem, "interrupted">, string> = {
     "Speech recognition is blocked. Allow the microphone (and speech recognition) for this site in your settings, then try again.",
   ),
   unavailable: tx(
-    "Your phone's speech recognition isn't available here. On iPhone, turn on Dictation (Settings › General › Keyboard) and open the app in Safari, or use private mode.",
+    "Your phone's speech recognition isn't available here. On iPhone, turn on Dictation (Settings › General › Keyboard) and open the app in Safari.",
   ),
-  network: tx(
-    "Speech recognition needs an internet connection. Check it, or use private mode, which works offline.",
-  ),
+  network: tx("Speech recognition needs an internet connection. Check it and try again."),
   "no-mic": tx("No microphone was found."),
 };
-
-/** A part the model couldn't make sense of is kept (up to this long) and heard again with the next part. */
-const CARRY_MAX_S = 12;
-/**
- * Live checks of a long phrase (longer than this) re-read only its last few seconds once its first words
- * are confirmed: each check is quicker, since the model writes out only what it heard.
- */
-const TRIM_FROM_S = 7;
-const TRIM_TO_S = 5;
-/** The model reads at most 30 s at a time. */
-const MODEL_MAX_S = 28;
-
-/** A little silence in front shifts the model's window, so a second listen can hear a word the first one missed. */
-function shifted(audio: Float32Array): Float32Array {
-  const out = new Float32Array(audio.length + 4000);
-  out.set(audio, 4000);
-  return out;
-}
 
 /**
  * Recite from memory with the text hidden; the app listens and reveals each
@@ -169,7 +125,8 @@ export function ReciteCheck({
   slot: HTMLElement | null;
 }) {
   useLang();
-  const [mode, setMode] = useState<Mode>(initialMode);
+  /** The phone's speech recognition is there (every phone browser, Chrome, Safari; not Firefox). */
+  const [canHear] = useState(webSpeechAvailable);
   const [mark, setMarkRaw] = useState(initialMark);
   const setMark = (m: boolean) => {
     setMarkRaw(m);
@@ -180,27 +137,24 @@ export function ReciteCheck({
     }
   };
   const [text, setText] = useState<string[] | null>(null);
-  const [phase, setPhase] = useState<Phase>(mode === "phone" ? "ready" : "check");
-  const [progress, setProgress] = useState(0);
+  const [phase, setPhase] = useState<Phase>("ready");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   /** Settled statuses: what a finished part or a final result decided. */
   const [statusRaw, setStatus] = useState<WordStatus[]>([]);
   /** What's being heard right now (not settled yet). */
   const [live, setLive] = useState<Live | null>(null);
-  const [confirmed, setConfirmed] = useState<Set<number>>(new Set());
   const [hintsRaw, setHints] = useState<number[]>([]);
-  const [checking, setChecking] = useState(false);
   const [quiet, setQuiet] = useState(false);
   const [heardLog, setHeardLog] = useState<string[]>([]);
   const [rating, setRating] = useState<Rating | null>(null);
   const [saved, setSaved] = useState(false);
-  const [engine, setEngine] = useState<Engine | null>(null);
-  /** Average time per check, shown under "What the app heard" (helps when it feels slow). */
-  const [avgMs, setAvgMs] = useState(0);
+  /** The text shown while reciting (to read along, or to look): only for as long as you keep it on. */
+  const [shown, setShown] = useState(false);
+  /** The text was shown at some point while reciting (the summary says so). */
+  const [looked, setLooked] = useState(false);
 
   /** First word not settled yet: new speech is matched from here. */
   const pointer = useRef(0);
-  const seen = useRef<Set<number>>(new Set());
   const lastSound = useRef(0);
   /** The rings around the microphone button: moved straight from the mic, without redrawing the page. */
   const ring = useRef<HTMLSpanElement>(null);
@@ -238,20 +192,6 @@ export function ReciteCheck({
   const begun = useRef(false);
   const settleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  // On-device model (private mode).
-  const mic = useRef<Mic | null>(null);
-  const chain = useRef<Promise<void>>(Promise.resolve());
-  const busy = useRef(0);
-  /** How long the last check took: very slow phones skip live previews and second listens so they don't fall behind. */
-  const lastCheckMs = useRef(0);
-  const checkTimes = useRef<number[]>([]);
-  /** Audio the model couldn't make sense of yet: checked again together with the next part. */
-  const carry = useRef<Float32Array | null>(null);
-  /** The latest preview of the part being said: how much of it was heard, and what. */
-  const preview = useRef<{ samples: number; heard: string[] } | null>(null);
-  /** The previous part and where in the text it started: context for a second listen. */
-  const prev = useRef<{ audio: Float32Array; from: number } | null>(null);
-
   useEffect(() => {
     loadText().then(setText, () => setPhase("error"));
     // A recitation left before you finished it (something went wrong?): its recording is kept, to save.
@@ -265,7 +205,6 @@ export function ReciteCheck({
         recorder.current.add("left");
         keepUnfinished(recorder.current.finish("unfinished"));
       }
-      mic.current?.stop();
       meter.current?.stop();
       cancelAnimationFrame(activity.current.raf);
       void speech.current?.stop();
@@ -291,22 +230,10 @@ export function ReciteCheck({
 
   // Phone recognition is checked against every word of the Quran: work that out ahead (a moment's work).
   useEffect(() => {
-    if (!text || mode !== "phone") return;
+    if (!text) return;
     const id = setTimeout(() => known(text), 300);
     return () => clearTimeout(id);
-  }, [text, mode]);
-
-  // Private mode: is the model already on the device?
-  useEffect(() => {
-    if (phase !== "check") return;
-    let current = true;
-    void modelIsDownloaded().then((yes) => {
-      if (current) setPhase((p) => (p === "check" ? (yes ? "loading" : "intro") : p));
-    });
-    return () => {
-      current = false;
-    };
-  }, [phase]);
+  }, [text]);
 
   const words: Word[] = useMemo(() => {
     if (!text) return [];
@@ -369,14 +296,10 @@ export function ReciteCheck({
     [hintsRaw, words],
   );
   /** What shows while reciting: settled words, then live ones, strictly in order (from where you started). */
-  const view = useMemo(() => reveal(status, live, confirmed, start ?? 0, !mark), [status, live, confirmed, start, mark]);
+  const view = useMemo(() => reveal(status, live, start ?? 0, !mark), [status, live, start, mark]);
 
   const reset = () => {
     pointer.current = 0;
-    carry.current = null;
-    prev.current = null;
-    preview.current = null;
-    seen.current = new Set();
     hearing.current = null;
     heardFor.current = new Map();
     startAt.current = null;
@@ -386,70 +309,12 @@ export function ReciteCheck({
     setStart(null);
     setStatus(words.map(() => "pending"));
     setLive(null);
-    setConfirmed(new Set());
+    setShown(false);
+    setLooked(false);
     setHints(words.map(() => 0));
     setHeardLog([]);
     setRating(null);
     setSaved(false);
-  };
-
-  const chooseMode = (m: Mode) => {
-    try {
-      localStorage.setItem(MODE_KEY, m);
-    } catch {
-      /* not saved; fine for now */
-    }
-    setMode(m);
-    setErrorMsg(null);
-    setPhase(m === "phone" ? "ready" : "check");
-  };
-
-  // Load the model once the person has agreed (or it's already on the device).
-  useEffect(() => {
-    if (phase !== "loading") return;
-    loadModel((loaded, total) => setProgress(total ? loaded / total : 0)).then(
-      (e) => {
-        if (process.env.NODE_ENV !== "production")
-          (window as unknown as { __reciteBackend?: Engine }).__reciteBackend = e;
-        setEngine(e);
-        setPhase("ready");
-      },
-      (e: Error) => {
-        setErrorMsg(e.message);
-        setPhase("error");
-      },
-    );
-  }, [phase]);
-
-  /** Development only: what each check heard and decided (window.__recite in the browser console). */
-  const debug = (kind: string, heard: string[], r: Alignment) => {
-    if (process.env.NODE_ENV === "production") return;
-    const w = window as unknown as { __recite?: unknown[] };
-    (w.__recite ??= []).push({
-      kind,
-      from: pointer.current,
-      heard: heard.join(" "),
-      next: r.next,
-      statuses: r.statuses.map((s) => `${s.index}:${s.status}`).join(" "),
-    });
-  };
-
-  /** Settles words: a settled word can still turn right (heard right later), never back into a mistake. */
-  const commit = (r: Alignment) => {
-    if (!r.statuses.length) return;
-    const from = pointer.current;
-    setStatus((prev) => {
-      const next =
-        prev.length === expected.length
-          ? [...prev]
-          : expected.map((): WordStatus => "pending");
-      for (const s of r.statuses) {
-        if (s.index < from && s.status !== "correct") continue;
-        next[s.index] = seen.current.has(s.index) ? "correct" : s.status;
-      }
-      return next;
-    });
-    pointer.current = Math.max(from, r.next);
   };
 
   // ---- Phone recognition ----
@@ -583,153 +448,14 @@ export function ReciteCheck({
     if (!micOnNow.current && saysStarted && Date.now() - listenAt.current > STUCK_MS) stuck();
   });
   useEffect(() => {
-    if (phase !== "listening" || mode !== "phone") return;
+    if (phase !== "listening") return;
     const id = setInterval(() => checkListening(), 1000);
     return () => clearInterval(id);
-  }, [phase, mode]);
-
-  // ---- On-device model (private mode) ----
-
-  const check = async (audio: Float32Array) => {
-    const t0 = performance.now();
-    setChecking(true);
-    try {
-      // A copy goes to the model: the original is still needed for a second listen.
-      const heard = (await transcribe(audio.slice())).trim();
-      recorder.current?.add("heard", heard);
-      if (heard) setHeardLog((l) => [...l.slice(-30), heard]);
-      return heard.split(/\s+/).filter(Boolean);
-    } finally {
-      lastCheckMs.current = performance.now() - t0;
-      const times = [...checkTimes.current.slice(-19), lastCheckMs.current];
-      checkTimes.current = times;
-      setAvgMs(times.reduce((a, b) => a + b, 0) / times.length);
-      if (busy.current <= 1) setChecking(false);
-    }
-  };
-
-  /**
-   * Words a check heard clearly stay right, even if another check missed them.
-   * Only confident matches count, and the last word of a live preview only when
-   * (almost) exact: it's often cut off mid-word and can look like another word.
-   */
-  const remember = (r: Alignment, heardCount: number, preview: boolean) => {
-    let added = false;
-    for (const s of r.statuses)
-      if (
-        s.status === "correct" &&
-        s.score >= (preview && s.heard === heardCount - 1 ? LAST_WORD_SURE : SURE) &&
-        !seen.current.has(s.index)
-      ) {
-        seen.current.add(s.index);
-        added = true;
-      }
-    if (added) setConfirmed(new Set(seen.current));
-  };
-
-  /**
-   * A second listen before anything is called a mistake. With the part before it in front, the
-   * model hears a continuation ("…برب الناس ملك الناس"), which it recognizes far better than a
-   * fragment on its own; the first part gets a little silence in front instead.
-   */
-  const listenAgain = async (audio: Float32Array, from: number): Promise<Alignment> => {
-    const p = prev.current;
-    if (p && p.audio.length + audio.length <= MODEL_MAX_S * RATE) {
-      const heard = await check(concat([p.audio, audio]));
-      const r = align(expected, heard, p.from);
-      debug("second listen, with the part before", heard, r);
-      // The part before is settled: its words can only change to right, never to a mistake.
-      const statuses = r.statuses.filter((s) => s.index >= from || s.status === "correct");
-      remember({ statuses, next: r.next }, heard.length, false);
-      return { statuses, next: Math.max(r.next, from) };
-    }
-    const heard = await check(shifted(audio));
-    const r = align(expected, heard, from);
-    debug("second listen", heard, r);
-    remember(r, heard.length, false);
-    return r;
-  };
-
-  /** A part with what's carried from before in front of it, if the model can still read it all at once. */
-  const withCarry = (audio: Float32Array) =>
-    carry.current && carry.current.length + audio.length <= MODEL_MAX_S * RATE ? concat([carry.current, audio]) : audio;
-
-  const onPart = (part: Float32Array) => {
-    busy.current++;
-    chain.current = chain.current.then(async () => {
-      const audio = withCarry(part);
-      carry.current = null;
-      const from = pointer.current;
-      // A preview already heard all of it (all but the pause at its end): no need to check it again.
-      const p = preview.current;
-      preview.current = null;
-      const heardAll = !!p && p.samples <= audio.length && p.samples >= audio.length - PAUSE_S * RATE;
-      try {
-        if (heardAll) recorder.current?.add("preview-was-enough");
-        const heard = heardAll ? p.heard : await check(audio);
-        let r = align(expected, heard, from);
-        debug("part", heard, r);
-        remember(r, heard.length, false);
-        const doubtful =
-          !r.statuses.length || r.statuses.some((s) => s.status !== "correct" && !seen.current.has(s.index));
-        // Listen once more before calling anything a mistake (when the phone is quick enough).
-        if (doubtful && lastCheckMs.current < 1800) {
-          try {
-            const again = await listenAgain(audio, from);
-            if (again.next > r.next) r = again;
-          } catch {
-            /* keep the first result */
-          }
-        }
-        // Nothing recognized at all: don't lose it, hear it again together with the next part.
-        if (!r.statuses.length && audio.length < CARRY_MAX_S * RATE) {
-          carry.current = audio;
-          return;
-        }
-        commit(r);
-        setLive(null);
-        prev.current = { audio, from };
-      } catch {
-        /* a part that couldn't be read is simply skipped */
-      } finally {
-        busy.current--;
-      }
-    });
-  };
-
-  const onPartial = (audio: Float32Array, stopping: boolean) => {
-    // Live preview: whenever the model is free (and not hopelessly slow), so it never falls behind. When
-    // you stop, it waits its turn instead: it may be the part's last check (and spare one when it ends).
-    if ((busy.current > 0 && !stopping) || busy.current > 1 || lastCheckMs.current > 4000) return;
-    busy.current++;
-    chain.current = chain.current.then(async () => {
-      try {
-        const input = withCarry(audio);
-        // The phrase's words confirmed so far, from where it started.
-        let sure = pointer.current;
-        while (seen.current.has(sure)) sure++;
-        // Midway through a long phrase whose first words are confirmed: only its last seconds, matched
-        // from a couple of words before the first not confirmed (they may be in those seconds too). When
-        // you stop, all of it: that check may be the phrase's last.
-        const trim = !stopping && input.length > TRIM_FROM_S * RATE && sure > pointer.current;
-        const from = trim ? Math.max(pointer.current, sure - 2) : pointer.current;
-        const heard = await check(trim ? input.slice(input.length - TRIM_TO_S * RATE) : input);
-        preview.current = trim ? null : { samples: input.length, heard };
-        const r = align(expected, heard, from);
-        debug("preview", heard, r);
-        remember(r, heard.length, true);
-        setLive({ statuses: r.statuses, heard: heard.length });
-      } catch {
-        /* ignore */
-      } finally {
-        busy.current--;
-      }
-    });
-  };
+  }, [phase]);
 
   // ---- Controls ----
 
-  const listen = async () => {
+  const listen = () => {
     setErrorMsg(null);
     setQuiet(false);
     lastSound.current = Date.now();
@@ -743,7 +469,6 @@ export function ReciteCheck({
     recorder.current ??= new Recorder({
       ua: navigator.userAgent,
       lang: getLang(),
-      mode,
       standalone: matchMedia("(display-mode: standalone)").matches,
       href: location.pathname + location.search,
       ayahs: [ayahs[0], ayahs[ayahs.length - 1]],
@@ -751,85 +476,62 @@ export function ReciteCheck({
       page: q.pageOf[words[pages[page]?.[0] ?? 0]?.ayah ?? ayahs[0]],
       build: process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? process.env.NODE_ENV,
       date: new Date().toISOString(),
-      meter: mode === "phone" && meterFits() && !meterOff(),
+      meter: meterFits() && !meterOff(),
     });
     recorder.current.add("listen", { from: pointer.current, ...(stopping.current && { again: true }) });
-    if (mode === "phone") {
-      // The session stopped when you paused may still be ending (an iPhone can take a while): let it go,
-      // so its last words don't mix with the new session's, and settle what it heard.
-      const old = stopping.current;
-      stopping.current = null;
-      if (old) {
-        if (old.running) recorder.current.add("let-go");
-        old.detach();
-        hearing.current?.catchUp();
-        caughtUp();
-      }
-      // (Before the text has loaded there's nothing to follow yet: it starts with the first words.)
-      if (text) hearingNow().newSession();
-      micOnNow.current = false;
-      setMicOn(false);
-      listenAt.current = Date.now();
-      const s = new WebSpeech({
-        onText,
-        onActivity: () => {
-          lastSound.current = Date.now();
-        },
-        onStart: () => {
-          noteStarted();
-          micOnNow.current = true;
-          setMicOn(true);
-        },
-        onSessionEnd: () => {
-          // The session's text is gone: words still waiting for what comes next go on to the next one.
-          clearTimeout(settleTimer.current);
-          hearing.current?.sessionEnded();
-          caughtUp();
-        },
-        onError: onProblem,
-        onTrace: (kind, data) => recorder.current?.add(kind, data),
-      });
-      speech.current = s;
-      // Straight from the tap: browsers only start recognition from one.
-      s.start();
-      // It couldn't start at all (and has said why): not listening.
-      if (speech.current !== s) return;
-      setPhase("listening");
-      // The level, from the microphone alongside the recognition: on computers (phones let one thing use
-      // the microphone at a time), and unless it got in the way before.
-      if (meterFits() && !meterOff()) {
-        const m = new LevelMeter((l) => {
-          showLevel(l);
-          recorder.current?.level(l);
-        });
-        meter.current = m;
-        meterSince.current = Date.now();
-        m.start().catch(() => {
-          if (meter.current === m) meter.current = null;
-          recorder.current?.add("meter-failed");
-        });
-      }
-      return;
+    // The session stopped when you paused may still be ending (an iPhone can take a while): let it go,
+    // so its last words don't mix with the new session's, and settle what it heard.
+    const old = stopping.current;
+    stopping.current = null;
+    if (old) {
+      if (old.running) recorder.current.add("let-go");
+      old.detach();
+      hearing.current?.catchUp();
+      caughtUp();
     }
-    const m = new Mic({
-      onPart,
-      onPartial,
-      onLevel: (l) => {
+    // (Before the text has loaded there's nothing to follow yet: it starts with the first words.)
+    if (text) hearingNow().newSession();
+    micOnNow.current = false;
+    setMicOn(false);
+    listenAt.current = Date.now();
+    const s = new WebSpeech({
+      onText,
+      onActivity: () => {
+        lastSound.current = Date.now();
+      },
+      onStart: () => {
+        noteStarted();
+        micOnNow.current = true;
+        setMicOn(true);
+      },
+      onSessionEnd: () => {
+        // The session's text is gone: words still waiting for what comes next go on to the next one.
+        clearTimeout(settleTimer.current);
+        hearing.current?.sessionEnded();
+        caughtUp();
+      },
+      onError: onProblem,
+      onTrace: (kind, data) => recorder.current?.add(kind, data),
+    });
+    speech.current = s;
+    // Straight from the tap: browsers only start recognition from one.
+    s.start();
+    // It couldn't start at all (and has said why): not listening.
+    if (speech.current !== s) return;
+    setPhase("listening");
+    // The level, from the microphone alongside the recognition: on computers (phones let one thing use
+    // the microphone at a time), and unless it got in the way before.
+    if (meterFits() && !meterOff()) {
+      const m = new LevelMeter((l) => {
         showLevel(l);
         recorder.current?.level(l);
-        setQuiet(Date.now() - lastSound.current > 4000);
-      },
-    });
-    try {
-      await m.start();
-      mic.current = m;
-      setPhase("listening");
-    } catch {
-      setErrorMsg(
-        t(
-          "The microphone is blocked. Allow it for this site in your browser settings, then try again.",
-        ),
-      );
+      });
+      meter.current = m;
+      meterSince.current = Date.now();
+      m.start().catch(() => {
+        if (meter.current === m) meter.current = null;
+        recorder.current?.add("meter-failed");
+      });
     }
   };
 
@@ -837,15 +539,10 @@ export function ReciteCheck({
     recorder.current?.add("pause");
     stopMeter();
     setPageRaw(pageOf(Math.min(view.next, words.length - 1)));
-    if (mode === "phone") {
-      const s = speech.current;
-      speech.current = null;
-      stopping.current = s;
-      void s?.stop();
-    } else {
-      mic.current?.stop();
-      mic.current = null;
-    }
+    const s = speech.current;
+    speech.current = null;
+    stopping.current = s;
+    void s?.stop();
     setPhase("paused");
   };
 
@@ -854,35 +551,51 @@ export function ReciteCheck({
     recorder.current?.add("finish");
     stopMeter();
     setPageRaw(pageOf(Math.min(view.next, words.length - 1)));
-    if (mode === "phone") {
-      const s = speech.current;
-      speech.current = null;
-      await s?.stop();
-      // Finished while paused: the session stopped then may still be sending its last words.
-      const old = stopping.current;
-      stopping.current = null;
-      if (old) {
-        await old.stop();
-        old.detach();
-      }
-      settle(true);
-    } else {
-      mic.current?.stop();
-      mic.current = null;
-      await chain.current;
+    const s = speech.current;
+    speech.current = null;
+    await s?.stop();
+    // Finished while paused: the session stopped then may still be sending its last words.
+    const old = stopping.current;
+    stopping.current = null;
+    if (old) {
+      await old.stop();
+      old.detach();
     }
+    settle(true);
     setLive(null);
-    // Words a check heard clearly count as right.
-    setStatus((prev) =>
-      (prev.length === expected.length ? prev : expected.map((): WordStatus => "pending")).map((s, i) =>
-        s === "pending" && seen.current.has(i) ? "correct" : s,
-      ),
-    );
     const rec = recorder.current?.finish(undefined);
     if (recorder.current) forgetUnfinished(recorder.current.date);
     recorder.current = null;
     if (rec) setRecording(rec);
     setPhase("done");
+  };
+
+  /**
+   * Stop and start over: everything heard so far is dropped, and the page where you started is shown,
+   * ready for a tap on the microphone.
+   */
+  const restart = () => {
+    recorder.current?.add("restart");
+    clearTimeout(settleTimer.current);
+    stopMeter();
+    const s = speech.current;
+    speech.current = null;
+    s?.detach();
+    stopping.current?.detach();
+    stopping.current = null;
+    if (recorder.current) forgetUnfinished(recorder.current.date);
+    const from = pageOf(start ?? pointer.current);
+    reset();
+    setErrorMsg(null);
+    setPageRaw(from);
+    setPhase("ready");
+  };
+
+  /** Show or hide the text while reciting. */
+  const toggleShown = () => {
+    recorder.current?.add(shown ? "hide-text" : "show-text");
+    if (!shown && (phase === "listening" || phase === "paused")) setLooked(true);
+    setShown(!shown);
   };
 
   const done = phase === "done";
@@ -959,54 +672,14 @@ export function ReciteCheck({
   const chosen = rating ?? suggestion;
   const currentAyah = words[Math.min(nextHidden, words.length - 1)]?.ayah;
   const ayahNo = currentAyah === undefined ? 0 : ayahs.indexOf(currentAyah) + 1;
-  const phoneAvailable = webSpeechAvailable();
-  const usePhone = phoneAvailable && (
-    <Button onClick={() => chooseMode("phone")}>{t("Use phone recognition instead")}</Button>
-  );
 
-  if (!text || phase === "check")
-    return <p className="text-sm text-muted">{t("Loading text…")}</p>;
+  if (!text) return <p className="text-sm text-muted">{t("Loading text…")}</p>;
 
-  if (phase === "intro")
-    return (
-      <div className="space-y-3 rounded-2xl bg-surface-2 p-4 text-sm">
-        <p className="font-medium">
-          {t("Recite from memory and the app checks every word.")}
-        </p>
-        <p className="text-muted">
-          {t(
-            "It needs a one-time download of about 45–70 MB (best on Wi-Fi). It listens on this device: your voice is never sent anywhere.",
-          )}
-        </p>
-        <p className="text-muted">
-          {t(
-            "It checks words (skipped or wrong), not tajweed. It can mishear sometimes, especially with background noise.",
-          )}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="primary" onClick={() => setPhase("loading")}>
-            {t("Download and start")}
-          </Button>
-          {usePhone}
-        </div>
-      </div>
-    );
-
-  if (phase === "loading")
+  if (!canHear)
     return (
       <div className="space-y-2 rounded-2xl bg-surface-2 p-4 text-sm">
-        <p className="flex items-center gap-2">
-          <Spinner />{" "}
-          {progress > 0 && progress < 1
-            ? t("Downloading… {pct}%", { pct: Math.round(progress * 100) })
-            : t("Getting ready…")}
-        </p>
-        <div className="h-1.5 overflow-hidden rounded-full bg-border">
-          <div
-            className="h-full rounded-full bg-accent transition-all"
-            style={{ width: `${Math.round(progress * 100)}%` }}
-          />
-        </div>
+        <p>{t("Recite and check uses your browser's speech recognition, and this browser has none.")}</p>
+        <p className="text-muted">{t("Open the app in Safari or Chrome (on iPhone, Safari or the home-screen app).")}</p>
       </div>
     );
 
@@ -1020,8 +693,7 @@ export function ReciteCheck({
         </p>
         {errorMsg && <p className="text-xs text-muted">{errorMsg}</p>}
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => setPhase(mode === "phone" ? "ready" : "loading")}>{t("Try again")}</Button>
-          {mode === "device" && usePhone}
+          <Button onClick={() => setPhase("ready")}>{t("Try again")}</Button>
         </div>
       </div>
     );
@@ -1046,22 +718,7 @@ export function ReciteCheck({
           heardLog={heardLog}
           onSaveRecording={recording ? () => void saveRecording(finished(recording)) : undefined}
           soft={!mark}
-          speed={
-            mode === "phone"
-              ? t("Recognized by your phone's speech recognition.")
-              : !engine || !avgMs
-                ? undefined
-                : engine.backend === "gpu"
-                  ? t("Speed: about {s} s per check, using the graphics chip.", { s: (avgMs / 1000).toFixed(1) })
-                  : tp(
-                      {
-                        one: "Speed: about {s} s per check, using {n} processor core.",
-                        other: "Speed: about {s} s per check, using {n} processor cores.",
-                      },
-                      engine.threads,
-                      { s: (avgMs / 1000).toFixed(1) },
-                    )
-          }
+          looked={looked}
           onSave={
             onRate
               ? async () => {
@@ -1086,7 +743,6 @@ export function ReciteCheck({
                   : t("The text is hidden. Recite from memory.")}
               </span>
               <span className="flex items-center gap-2">
-                {checking && <Spinner />}
                 {started && mark && (
                   <span className={mistakes ? "font-medium text-danger" : ""}>
                     {tp(
@@ -1097,7 +753,11 @@ export function ReciteCheck({
                 )}
               </span>
             </div>
-            <div className="flex items-center justify-center gap-6">
+            <div className="flex items-center justify-center gap-4">
+              <RoundButton label={t("Start again")} onClick={restart} disabled={!started}>
+                <path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8" />
+                <path d="M3 3v5h5" />
+              </RoundButton>
               <RoundButton
                 label={t("Hint")}
                 onClick={hint}
@@ -1106,7 +766,7 @@ export function ReciteCheck({
                 <path d="M9 18h6M10 21h4M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2V17h5v-1.1c0-.8.4-1.5 1-2A6 6 0 0012 3z" />
               </RoundButton>
               <button
-                onClick={() => (listening ? pause() : void listen())}
+                onClick={() => (listening ? pause() : listen())}
                 disabled={phase === "finishing"}
                 aria-label={
                   listening
@@ -1140,6 +800,16 @@ export function ReciteCheck({
                   )}
                 </svg>
               </button>
+              <RoundButton label={shown ? t("Hide the text") : t("Show the text")} onClick={toggleShown} active={shown}>
+                {shown ? (
+                  <path d="M3 3l18 18M10.6 5.1A10 10 0 0112 5c6.5 0 10 7 10 7a17 17 0 01-3.2 4.1M6.6 6.6C3.7 8.4 2 12 2 12s3.5 7 10 7c1.8 0 3.4-.5 4.8-1.3M9.9 9.9a3 3 0 004.2 4.2" />
+                ) : (
+                  <>
+                    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </>
+                )}
+              </RoundButton>
               <RoundButton
                 label={t("Finish")}
                 onClick={() => void finish()}
@@ -1157,7 +827,7 @@ export function ReciteCheck({
                     "I can't hear anything. Is the microphone allowed and not muted? Try speaking a little louder.",
                   )}
                 </span>
-              ) : listening && mode === "phone" && !micOn ? (
+              ) : listening && !micOn ? (
                 t("Starting the microphone…")
               ) : listening ? (
                 t("Listening… recite at your normal pace.")
@@ -1197,19 +867,6 @@ export function ReciteCheck({
                 </button>
               </p>
             )}
-            {!started && (mode === "phone" || phoneAvailable) && (
-              <p className="text-center text-[11px] leading-snug text-muted">
-                {mode === "phone"
-                  ? t("Uses your phone's speech recognition (Google or Apple), like voice typing: nothing to download.")
-                  : t("Private mode: everything stays on this device.")}{" "}
-                <button
-                  className="underline underline-offset-2 hover:text-text"
-                  onClick={() => chooseMode(mode === "phone" ? "device" : "phone")}
-                >
-                  {mode === "phone" ? t("Use private mode") : t("Use phone recognition instead")}
-                </button>
-              </p>
-            )}
           </div>,
           slot,
         )
@@ -1229,6 +886,7 @@ export function ReciteCheck({
         status={done ? status : view.status}
         hints={hints}
         soft={!mark}
+        shown={shown && !done}
         done={done}
         next={nextHidden}
         started={started}
@@ -1244,7 +902,7 @@ const STATUS: Record<string, WordStatus> = { p: "pending", c: "correct", w: "wro
 
 /**
  * The words of the page being recited: hidden bars, revealed words, hints and mistakes. One mushaf page
- * at a time (about as long as Al-Fatiha's whole page), redrawn only when a word on it changes.
+ * at a time, laid out as printed, redrawn only when a word on it changes.
  */
 const RecitedText = memo(function RecitedText({
   words,
@@ -1252,6 +910,7 @@ const RecitedText = memo(function RecitedText({
   status,
   hints,
   soft,
+  shown,
   done,
   next,
   started,
@@ -1264,6 +923,8 @@ const RecitedText = memo(function RecitedText({
   hints: number[];
   /** Not marking mistakes: words not heard show softly, not as mistakes. */
   soft: boolean;
+  /** The text is shown (words not recited yet show faintly instead of as bars). */
+  shown: boolean;
   done: boolean;
   next: number;
   started: boolean;
@@ -1279,6 +940,7 @@ const RecitedText = memo(function RecitedText({
       states={status.slice(a, b).map((s) => CODE[s]).join("")}
       hints={hints.slice(a, b).join(",")}
       soft={soft}
+      shown={shown}
       done={done}
       next={next >= a && next < b ? next : -1}
       started={started}
@@ -1340,7 +1002,7 @@ function PageBar({
   );
 }
 
-/** One mushaf page of the portion's words. */
+/** One mushaf page of the portion's words (the rest of the page shown faintly). */
 const TextPage = memo(function TextPage({
   words,
   from,
@@ -1348,6 +1010,7 @@ const TextPage = memo(function TextPage({
   states,
   hints,
   soft,
+  shown,
   done,
   next,
   started,
@@ -1357,6 +1020,7 @@ const TextPage = memo(function TextPage({
   from: number;
   to: number;
   soft: boolean;
+  shown: boolean;
   /** Each word's state, one letter per word (`CODE`). */
   states: string;
   /** Hint presses per word, comma-separated. */
@@ -1369,59 +1033,73 @@ const TextPage = memo(function TextPage({
   /** Redraws the page when the language changes (its tooltip). */
   lang: string;
 }) {
+  const data = useMushaf();
   const hint = hints.split(",").map(Number);
+  if (!data || data === "error") return null;
+  const page = q.pageOf[words[from]?.ayah ?? 0];
+  // Each piece of an ayah's text on this page → the word it is (a sign goes with the word before it).
+  const wordAt = new Map<number, number[]>();
+  for (let i = from; i < to; i++) {
+    const a = words[i].ayah;
+    if (wordAt.has(a)) continue;
+    let w = i - 1;
+    wordAt.set(
+      a,
+      piecesOf(data.text[a]).map((piece) => (isMark(piece) ? Math.max(i, w) : ++w)),
+    );
+  }
+
+  const draw = (i: number, text: string, mark: boolean) => {
+    const k = i - from;
+    const st = STATUS[states[k]];
+    const isShown = done || st !== "pending";
+    if (mark) return isShown || shown ? text : <span className="text-transparent">{text}</span>;
+    const fixable = done && (st === "wrong" || st === "skipped");
+    const hintShown = !isShown && hint[k] > 0;
+    if (!isShown && !hintShown && !shown)
+      // Hidden: a slim word-shaped bar, as wide as the word itself.
+      return (
+        <span data-w={i} data-hidden="">
+          <Hidden text={text} className={i === next && started ? "bg-accent/35 motion-safe:animate-pulse" : "bg-border"} />
+        </span>
+      );
+    const cls = hintShown
+      ? "text-muted"
+      : soft && (st === "wrong" || st === "skipped")
+        ? "rounded-md text-muted underline decoration-dotted decoration-1 underline-offset-8"
+        : st === "wrong"
+          ? "rounded-md bg-danger-soft text-danger"
+          : st === "skipped"
+            ? "rounded-md text-warn underline decoration-dotted decoration-2 underline-offset-8"
+            : isShown
+              ? done && st === "pending"
+                ? "text-muted"
+                : ""
+              : i === next && started
+                ? "rounded-md bg-accent/15 text-muted"
+                : "text-muted";
+    return (
+      <span
+        className={`transition-colors duration-500 ${cls} ${fixable ? "cursor-pointer" : ""}`}
+        data-w={i}
+        title={fixable ? t("Tap if you said it right") : undefined}
+        onClick={fixable ? () => onFix(i) : undefined}
+      >
+        {hintShown ? hintText(text, hint[k]) : text}
+      </span>
+    );
+  };
+
   return (
-    <p
-      className="quran text-justify [content-visibility:auto]"
-      // Until it's drawn, a page off screen takes about the room it will.
-      style={{ containIntrinsicSize: `auto ${(to - from) * 14}px` }}
-      lang="ar"
-      dir="rtl"
-    >
-      {words.slice(from, to).map((w, k) => {
-        const i = from + k;
-        const st = STATUS[states[k]];
-        const isShown = done || st !== "pending";
-        const fixable = done && (st === "wrong" || st === "skipped");
-        const hintShown = !isShown && hint[k] > 0;
-        const cls = hintShown
-          ? "text-muted"
-          : soft && (st === "wrong" || st === "skipped")
-            ? "rounded-md text-muted underline decoration-dotted decoration-1 underline-offset-8"
-            : st === "wrong"
-            ? "rounded-md bg-danger-soft text-danger"
-            : st === "skipped"
-              ? "rounded-md text-warn underline decoration-dotted decoration-2 underline-offset-8"
-              : isShown
-                ? done && st === "pending"
-                  ? "text-muted"
-                  : ""
-                : // Hidden: a slim word-shaped bar, as wide as the word itself.
-                  `inline-block h-[0.55em] overflow-hidden rounded-full align-middle leading-[0.55em] text-transparent ${
-                    i === next && started
-                      ? "bg-accent/35 motion-safe:animate-pulse"
-                      : "bg-border"
-                  }`;
-        return (
-          <span key={i}>
-            <span
-              className={`transition-colors duration-500 ${cls} ${fixable ? "cursor-pointer" : ""}`}
-              data-w={i}
-              data-hidden={!isShown && !hintShown ? "" : undefined}
-              title={fixable ? t("Tap if you said it right") : undefined}
-              onClick={fixable ? () => onFix(i) : undefined}
-            >
-              {hintShown ? hintText(w.text, hint[k]) : w.text}
-            </span>
-            {w.last && (
-              <span className="ayah-num">
-                ﴿{toArabicDigits(q.ayahOf[w.ayah])}﴾
-              </span>
-            )}{" "}
-          </span>
-        );
-      })}
-    </p>
+    <MushafPage
+      page={page}
+      data={data}
+      dim={(a) => !wordAt.has(a)}
+      word={(a, piece, text) => {
+        const i = wordAt.get(a)?.[piece];
+        return i === undefined ? text : draw(i, text, isMark(text));
+      }}
+    />
   );
 });
 
@@ -1429,11 +1107,14 @@ function RoundButton({
   label,
   onClick,
   disabled,
+  active,
   children,
 }: {
   label: string;
   onClick: () => void;
   disabled?: boolean;
+  /** A toggle that's on. */
+  active?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -1441,8 +1122,9 @@ function RoundButton({
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
+      aria-pressed={active}
       title={label}
-      className="flex h-11 w-11 items-center justify-center rounded-full border border-border text-muted transition hover:text-text active:scale-95 disabled:opacity-30"
+      className={`flex h-11 w-11 items-center justify-center rounded-full border transition active:scale-95 disabled:opacity-30 ${active ? "border-accent bg-accent/15 text-accent" : "border-border text-muted hover:text-text"}`}
     >
       <svg
         viewBox="0 0 24 24"
@@ -1488,7 +1170,8 @@ function Summary(p: {
   onSave?: () => Promise<void>;
   saved: boolean;
   heardLog: string[];
-  speed?: string;
+  /** The text was shown while reciting. */
+  looked: boolean;
   /** Saves a recording of this recitation (no sound), to report a problem. */
   onSaveRecording?: () => void;
   /** Not marking mistakes: words not heard right are "not heard", not wrong or skipped. */
@@ -1548,6 +1231,7 @@ function Summary(p: {
           </p>
           <p className="text-xs text-muted">
             {t("{right} of {total} words right", { right, total })}
+            {p.looked && <> · {t("the text was shown")}</>}
           </p>
         </div>
       </div>
@@ -1652,7 +1336,6 @@ function Summary(p: {
           ) : (
             <p className="mt-1">{t("Nothing was heard.")}</p>
           )}
-          {p.speed && <p className="mt-1">{p.speed}</p>}
           {p.onSaveRecording && (
             <div className="mt-2 space-y-1">
               <Button onClick={p.onSaveRecording}>{t("Save a recording of this recitation")}</Button>

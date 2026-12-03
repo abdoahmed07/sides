@@ -49,13 +49,6 @@ export function localToday(now: Date = new Date()): IsoDate {
   return `${y}-${m}-${d}`;
 }
 
-export function minDate(a: IsoDate, b: IsoDate): IsoDate {
-  return a < b ? a : b;
-}
-export function maxDate(a: IsoDate, b: IsoDate): IsoDate {
-  return a > b ? a : b;
-}
-
 export function formatDate(d: IsoDate, opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" }): string {
   return new Date(toMs(d)).toLocaleDateString(locale(), { ...opts, timeZone: "UTC" });
 }

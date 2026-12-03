@@ -24,7 +24,6 @@ export type Live = { statuses: Alignment["statuses"]; heard: number };
 /**
  * @param settled the words' settled statuses (from earlier parts)
  * @param live the current live result (aligned from the first unsettled word), if any
- * @param confirmed words already heard right by an earlier check (on-device mode)
  * @param start where you started reciting (the words before it aren't part of it)
  * @param wait not marking mistakes: a word not heard right stays hidden (waiting for you to say it
  *   again) until you've gone on and a word after it is heard right; then it shows as not heard
@@ -33,11 +32,10 @@ export type Live = { statuses: Alignment["statuses"]; heard: number };
 export function reveal(
   settled: WordStatus[],
   live: Live | null,
-  confirmed?: Set<number>,
   start = 0,
   wait = false,
 ): { status: WordStatus[]; next: number } {
-  const status = settled.map((s, i): WordStatus => (s === "pending" && confirmed?.has(i) ? "correct" : s));
+  const status = [...settled];
   if (live) {
     const ok = live.statuses.map(
       (s) => s.status === "correct" && (s.heard !== live.heard - 1 || s.score >= LAST_WORD_SURE),

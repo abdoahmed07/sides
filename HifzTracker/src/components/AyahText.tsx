@@ -1,23 +1,17 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { q } from "@/lib/app";
 import { portionOrder } from "@/audio/recitation";
 import { t } from "@/i18n";
 import { useLang } from "@/i18n/react";
+import { MushafPage, pagesOf, useMushaf } from "./Mushaf";
 
-let textCache: Promise<string[]> | null = null;
-/** The full Uthmani text is a separate chunk, loaded only when first needed. */
-export function loadText(): Promise<string[]> {
-  if (!textCache) textCache = import("../../data/quran-text.json").then((m) => m.default as unknown as string[]);
-  return textCache;
-}
-
-const toArabicDigits = (n: number) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)]);
+export { loadText } from "./Mushaf";
 
 /**
- * The Uthmani text of some ayahs, grouped by surah. With audio: `active` is
- * highlighted (and scrolled to), `hidden` replaces the text with dots for
- * reciting from memory, and tapping an ayah calls `onPick`.
+ * Some ayahs as they are in the mushaf: each of their pages whole, line for line, with what isn't part of
+ * them shown faintly. With audio: `active` is highlighted (and scrolled to), `hidden` hides the words
+ * (for reciting from memory; the page keeps its shape), and tapping an ayah calls `onPick`.
  */
 export function AyahText({
   indices,
@@ -30,55 +24,48 @@ export function AyahText({
   hidden?: boolean;
   onPick?: (ayah: number) => void;
 }) {
-  const [text, setText] = useState<string[] | null>(null);
-  const [error, setError] = useState(false);
-  const lang = useLang();
-  useEffect(() => {
-    loadText().then(setText, () => setError(true));
-  }, []);
+  const data = useMushaf();
+  useLang();
+  const sorted = useMemo(() => portionOrder(indices, q.surahOf), [indices]);
+  const included = useMemo(() => new Set(indices), [indices]);
   useEffect(() => {
     if (active === null) return;
     document.getElementById(`ayah-${active}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
   }, [active]);
-  if (error) return <p className="text-sm text-danger">{t("Could not load the text.")}</p>;
-  if (!text) return <p className="text-sm text-muted">{t("Loading text…")}</p>;
-  const sorted = portionOrder(indices, q.surahOf);
-  // Group by surah so each surah gets its own heading.
-  const groups: number[][] = [];
-  for (const i of sorted) {
-    const g = groups[groups.length - 1];
-    if (g && q.surahOf[g[0]] === q.surahOf[i]) g.push(i);
-    else groups.push([i]);
-  }
+  if (data === "error") return <p className="text-sm text-danger">{t("Could not load the text.")}</p>;
+  if (!data) return <p className="text-sm text-muted">{t("Loading text…")}</p>;
   return (
-    <div className="space-y-4">
-      {groups.map((g) => {
-        const s = q.surah(q.surahOf[g[0]]);
+    <div className="space-y-6">
+      {pagesOf(sorted).map((p) => {
+        const [first, last] = q.pageRange(p);
+        const surahs = [...new Set(Array.from({ length: last - first + 1 }, (_, k) => q.surahOf[first + k]))];
         return (
-          <div key={g[0]}>
+          <section key={p} aria-label={t("page {n}", { n: p })}>
             <p className="mb-1 flex items-baseline justify-between text-xs text-muted">
-              <span>
-                {q.surahName(s.n)} · {t("page {n}", { n: q.pageOf[g[0]] })}
-              </span>
-              {lang !== "ar" && <span className="quran text-base leading-normal">{s.name}</span>}
+              <span>{surahs.map((s) => q.surahName(s)).join(" · ")}</span>
+              <span>{t("page {n}", { n: p })}</span>
             </p>
-            <p className="quran" lang="ar">
-              {g.map((i) => (
-                <span
-                  key={i}
-                  id={`ayah-${i}`}
-                  onClick={onPick ? () => onPick(i) : undefined}
-                  className={`rounded-md transition-colors ${onPick ? "cursor-pointer" : ""} ${i === active ? "bg-accent-soft" : ""}`}
-                >
-                  {hidden ? <span className="text-muted">• • • </span> : text[i]}
-                  <span className="ayah-num">﴿{toArabicDigits(q.ayahOf[i])}﴾</span>{" "}
-                </span>
-              ))}
-            </p>
-          </div>
+            <MushafPage
+              page={p}
+              data={data}
+              dim={(a) => !included.has(a)}
+              ayahClass={(a) => (a === active ? "bg-accent-soft" : "")}
+              onPick={onPick ? (a) => included.has(a) && onPick(a) : undefined}
+              word={hidden ? (a, _k, w) => (included.has(a) ? <Hidden text={w} /> : w) : undefined}
+            />
+          </section>
         );
       })}
     </div>
+  );
+}
+
+/** A word hidden: a slim bar as wide as the word, so the page keeps its shape. */
+export function Hidden({ text, className = "bg-border" }: { text: string; className?: string }) {
+  return (
+    <span className={`inline-block h-[0.55em] overflow-hidden rounded-full align-middle leading-[0.55em] text-transparent ${className}`}>
+      {text}
+    </span>
   );
 }
 

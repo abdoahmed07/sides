@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import text from "../data/quran-text.json";
-import { align, ayahWords, type WordStatus } from "../src/recite/match";
+import { align, ayahWords, quranWords, type WordStatus } from "../src/recite/match";
 import { reveal } from "../src/recite/reveal";
 import { assemble, heardWords, WebSpeech, type SpeechProblem } from "../src/recite/webspeech";
 import { q } from "./helpers";
 
 const quran = text as unknown as string[];
+const known = quranWords(quran);
 const [nasStart] = q.surahRange(114);
 const nas = Array.from({ length: 6 }, (_, k) => ayahWords(quran[nasStart + k])).flat(); // 20 words
 const pending = (): WordStatus[] => nas.map(() => "pending");
@@ -34,12 +35,12 @@ describe("revealing words while reciting", () => {
   it("waits on a word not heard right (not marking mistakes) until you go on, then shows it as not heard", () => {
     const settled: WordStatus[] = ["correct", "correct", "wrong", "pending", "pending"];
     // Stopped on it: it stays hidden, waiting for you to say it again.
-    expect(reveal(settled, null, undefined, 0, true)).toEqual({ status: ["correct", "correct", "pending", "pending", "pending"], next: 2 });
+    expect(reveal(settled, null, 0, true)).toEqual({ status: ["correct", "correct", "pending", "pending", "pending"], next: 2 });
     // You went on and the next word was heard right: it shows (as not heard), and so does the next one.
     const after: WordStatus[] = ["correct", "correct", "wrong", "correct", "pending"];
-    expect(reveal(after, null, undefined, 0, true)).toEqual({ status: after, next: 4 });
+    expect(reveal(after, null, 0, true)).toEqual({ status: after, next: 4 });
     // Marking mistakes: it shows straight away.
-    expect(reveal(settled, null, undefined, 0, false).status[2]).toBe("wrong");
+    expect(reveal(settled, null, 0, false).status[2]).toBe("wrong");
   });
 
   it("reveals words in order: a later word waits for the one before it", () => {
@@ -52,7 +53,7 @@ describe("revealing words while reciting", () => {
 
   it("waits with the last word until it's (almost) exact: it may be cut off", () => {
     const heard = "قل اعوذ برب النا".split(" ");
-    const r = reveal(pending(), { statuses: align(nas, heard, 0).statuses, heard: heard.length });
+    const r = reveal(pending(), { statuses: align(nas, heard, 0, { known }).statuses, heard: heard.length });
     expect(shown(r.status).slice(0, 5)).toBe("ccc..");
   });
 
@@ -60,18 +61,11 @@ describe("revealing words while reciting", () => {
     // Ayah 3 (إله الناس) skipped.
     const settled = pending().map((s, i) => (i < 6 ? "correct" : s));
     const one = "من".split(" ");
-    const a = reveal(settled, { statuses: align(nas, one, 6).statuses, heard: one.length });
+    const a = reveal(settled, { statuses: align(nas, one, 6, { known }).statuses, heard: one.length });
     expect(shown(a.status).slice(6, 10)).toBe("....");
     const three = "من شر الوسواس".split(" ");
-    const b = reveal(settled, { statuses: align(nas, three, 6).statuses, heard: three.length });
+    const b = reveal(settled, { statuses: align(nas, three, 6, { known }).statuses, heard: three.length });
     expect(shown(b.status).slice(6, 12)).toBe("ssccc.");
-  });
-
-  it("keeps settled words as they are, and adds words heard right earlier (on-device mode)", () => {
-    const settled = pending().map((s, i): WordStatus => (i === 0 ? "correct" : i === 1 ? "wrong" : s));
-    const r = reveal(settled, null, new Set([2, 4]));
-    expect(shown(r.status).slice(0, 6)).toBe("cwc...");
-    expect(r.next).toBe(3);
   });
 });
 

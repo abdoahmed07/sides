@@ -221,4 +221,3 @@ export function weeklySummary(
     currentStreak: s.current,
   };
 }
-export type WeeklySummary = ReturnType<typeof weeklySummary>;

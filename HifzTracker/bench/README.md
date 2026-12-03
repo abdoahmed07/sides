@@ -31,9 +31,6 @@ Everything downloaded or produced stays in `bench/.cache/` (not part of the proj
   the first time, macOS asks to allow speech recognition for it. It reproduces what iPhones do with recitation
   (ريبة for رَيْبَ, the و of وَأُو۟لَـٰٓئِكَ left out, the opening letters garbled).
 - **apple-device**: the same, on the Mac itself (no servers). Worse with Arabic recitation.
-- **tarteel**: Tarteel's Quran model, as private mode runs it (whisper-tiny-ar-quran). It was trained on
-  EveryAyah's recitations, so it does better on them than it would on anyone else's voice.
-- **groq**: Whisper large-v3 turbo on Groq: needs `GROQ_API_KEY` (free at console.groq.com).
 
 Each recognizer's text per ayah is kept in `bench/.cache/heard/<recognizer>/<recitation>.json`, so changes to the
 app's logic can be scored again in a minute without hearing anything again.

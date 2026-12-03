@@ -20,6 +20,8 @@ export type DayItem = {
   ayahs?: number[];
   /** Page (sabqi/manzil) */
   page?: number;
+  /** Manzil: a page back early after an okay or weak rating, on top of the round (not its turn). */
+  comeback?: boolean;
   lines: number;
   done: boolean;
   rating: Strength | null;
@@ -33,6 +35,8 @@ export type DayLog = {
   planVersionId: number;
   items: DayItem[];
   note: string | null;
+  /** Pages that were due but wait for the next days, so the day stays about its usual size. */
+  waiting?: number[];
 };
 
 export type ChatMessage = { role: "user" | "assistant"; text: string; at: string; proposalId?: string };
@@ -63,6 +67,7 @@ const MemUnitSchema = z.object({
   nextDue: z.string(),
   origin: z.enum(["plan", "prior"]),
   holdUntil: z.string().nullable().optional(),
+  lastRound: z.string().nullable().optional(),
 });
 export const BackupSchema = z.object({
   app: z.literal("hifz-tracker"),
@@ -84,6 +89,7 @@ export const BackupSchema = z.object({
       planVersionId: z.number(),
       items: z.array(z.any()),
       note: z.string().nullable(),
+      waiting: z.array(z.number()).optional(),
     }),
   ),
   chats: z.array(z.any()),

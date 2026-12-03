@@ -62,7 +62,6 @@ export const DateExceptionSchema = z
 export type DateException = z.infer<typeof DateExceptionSchema>;
 
 export const NewExceptionSchema = z.object(ExceptionBody).strict().refine(spanOk, "Exception must end on/after it starts and last at most a year");
-export type NewException = z.infer<typeof NewExceptionSchema>;
 
 export const WeekdayOverrideSchema = z
   .object({ newMultiplier: z.number().min(0).max(2), revisionOnly: z.boolean().optional() })

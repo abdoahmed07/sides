@@ -94,7 +94,7 @@ export function Guide() {
           <Term
             word={t("Manzil (older)")}
             text={t(
-              "Everything older, revised in rotation so all of it comes round once per cycle (30 days by default). This is what keeps what you know from fading.",
+              "Everything older, revised in mushaf order so all of it comes round once per cycle (30 days by default). This is what keeps what you know from fading.",
             )}
           />
           <Term word={t("Juz")} text={t("One of the 30 equal parts of the Quran. Juz 30 is the last, from An-Naba to An-Nas.")} />
@@ -175,21 +175,21 @@ export function Guide() {
 
       <Section id="rate" title={t("How to rate a page")}>
         <dl className="space-y-3">
-          <Term word={t("Strong")} text={t("No mistakes, or one tiny slip you corrected yourself. The page comes back later each time.")} />
+          <Term word={t("Strong")} text={t("No mistakes, or one tiny slip you corrected yourself. The page waits for its next turn in the manzil round.")} />
           <Term word={t("Okay")} text={t("A few hesitations or small mistakes, but you got through. The page comes back in 3 days.")} />
           <Term word={t("Weak")} text={t("You had to look, got stuck, or made several mistakes. The page comes back tomorrow.")} />
         </dl>
         <p>{t("What a rating changes:")}</p>
         <Bullets
           items={[
-            t("**Manzil:** the page comes back when the rating says, ahead of the rest."),
-            t("**Sabqi:** a weak page stays in sabqi 3 more days before it moves on to manzil."),
+            t("**Manzil:** an okay page comes back in 3 days and a weak one tomorrow, on top of that day's pages in the round."),
+            t("**Sabqi:** a page rated okay or weak stays in sabqi until you rate it strong, then moves on to manzil."),
             t("**Sabaq:** if a new portion felt weak, the next one is lighter, so you can make it solid first."),
           ]}
         />
         <p className="text-muted">
           {t(
-            "Be honest. If you rate Strong after only reading a page, the app spaces it out too far and it slips without you noticing. Even Strong pages come back at least once per manzil cycle.",
+            "Be honest. If you rate Strong after only reading a page, it waits a whole round and can slip without you noticing. Every page comes back once per manzil cycle, however you rate it.",
           )}
         </p>
       </Section>
@@ -200,6 +200,9 @@ export function Guide() {
             t("**Missed a day?** Nothing piles up. Today shows a notice where you choose: shift the plan, take a catch-up day, or pause new material for a while."),
             t(
               "**Revision behind?** Overdue pages come first. If the backlog grows, the app halves the new portion or makes the day revision-only until you catch up.",
+            ),
+            t(
+              "**A day too full?** A day stays about the size you usually do. If pages pile up (ones you skipped, or brought back by your ratings), the rest waits for the next days: new and recent pages first, then weak ones, then the manzil round, then okay ones. Today says how many wait, and you can add them anyway.",
             ),
             t("**Travel, exams, Ramadan?** Add them in **Plan → More options** (or tell the assistant). Those days get lighter automatically."),
             t("**Too much or too little?** Use **Adjust plan** on Today. Every change shows the new finish date and time before you accept it."),

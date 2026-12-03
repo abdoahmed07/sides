@@ -306,8 +306,8 @@ const sv: Dict = {
   "Everything you memorized in the last few days (7 by default). New material is fragile, so you recite it every day until it settles.":
     "Allt du memorerat de senaste dagarna (7 som standard). Nytt är ömtåligt, så du reciterar det varje dag tills det sitter.",
   "Manzil (older)": "Manzil (äldre)",
-  "Everything older, revised in rotation so all of it comes round once per cycle (30 days by default). This is what keeps what you know from fading.":
-    "Allt äldre, repeterat i rotation så att allt kommer tillbaka en gång per cykel (30 dagar som standard). Det är detta som håller det du kan från att blekna.",
+  "Everything older, revised in mushaf order so all of it comes round once per cycle (30 days by default). This is what keeps what you know from fading.":
+    "Allt äldre, repeterat i mushafens ordning så att allt kommer tillbaka en gång per cykel (30 dagar som standard). Det är detta som håller det du kan från att blekna.",
   Juz: "Juz",
   "One of the 30 equal parts of the Quran. Juz 30 is the last, from An-Naba to An-Nas.":
     "En av Koranens 30 lika stora delar. Juz 30 är den sista, från An-Naba till An-Nas.",
@@ -358,12 +358,12 @@ const sv: Dict = {
     "Betygsätt ärligt (se nedan). Det avgör när sidan kommer tillbaka.",
   "Best of all is reciting to someone who can follow along: a teacher, a friend, or a family member. If nobody is around, record yourself and check the recording against the text.":
     "Allra bäst är att recitera för någon som kan följa med: en lärare, en vän eller någon i familjen. Finns ingen till hands, spela in dig själv och jämför inspelningen med texten.",
-  "No mistakes, or one tiny slip you corrected yourself. The page comes back later each time.":
-    "Inga fel, eller en liten miss som du rättade själv. Sidan kommer tillbaka senare för varje gång.",
+  "No mistakes, or one tiny slip you corrected yourself. The page waits for its next turn in the manzil round.":
+    "Inga fel, eller en liten miss som du rättade själv. Sidan väntar på sin nästa tur i manzil-varvet.",
   "You had to look, got stuck, or made several mistakes. The page comes back tomorrow.":
     "Du var tvungen att titta, fastnade eller gjorde flera fel. Sidan kommer tillbaka i morgon.",
-  "Be honest. If you rate Strong after only reading a page, the app spaces it out too far and it slips without you noticing. Even Strong pages come back at least once per manzil cycle.":
-    "Var ärlig. Betygsätter du Stark efter att bara ha läst en sida sprids den ut för långt och glider iväg utan att du märker det. Även starka sidor kommer tillbaka minst en gång per manzil-cykel.",
+  "Be honest. If you rate Strong after only reading a page, it waits a whole round and can slip without you noticing. Every page comes back once per manzil cycle, however you rate it.":
+    "Var ärlig. Betygsätter du Stark efter att bara ha läst en sida väntar den ett helt varv och kan glida iväg utan att du märker det. Varje sida kommer tillbaka en gång per manzil-cykel, hur du än betygsätter den.",
   "**Missed a day?** Nothing piles up. Today shows a notice where you choose: shift the plan, take a catch-up day, or pause new material for a while.":
     "**Missat en dag?** Inget hopar sig. Idag visar en ruta där du väljer: skjuta planen framåt, ta en ikappdag eller pausa nytt ett tag.",
   "**Revision behind?** Overdue pages come first. If the backlog grows, the app halves the new portion or makes the day revision-only until you catch up.":
@@ -652,7 +652,6 @@ const sv: Dict = {
   "in {n} weeks": { one: "om {n} vecka", other: "om {n} veckor" },
   "in {n} months": { one: "om {n} månad", other: "om {n} månader" },
   "in {n} years": { one: "om {n} år", other: "om {n} år" },
-  "Catch-up day": "Ikappdag",
   "{from} to {to}": "{from} till {to}",
   "the whole Quran": "hela Koranen",
   "pages {from}–{to}": "sidor {from}–{to}",
@@ -834,25 +833,16 @@ const sv: Dict = {
   "Slow and precise, good for memorizing":
     "Långsam och noggrann, bra för att memorera",
   Speed: "Hastighet",
-  "Download and start": "Ladda ner och starta",
-  "Downloading… {pct}%": "Laddar ner… {pct}%",
-  "Getting ready…": "Gör klart…",
   Hint: "Ledtråd",
-  "It checks words (skipped or wrong), not tajweed. It can mishear sometimes, especially with background noise.":
-    "Den kontrollerar ord (överhoppade eller fel), inte tajweed. Den kan höra fel ibland, särskilt med bakgrundsljud.",
   "No mistakes. Masha'Allah!": "Inga fel. Masha'Allah!",
   Rating: "Betyg",
   "Recite and check couldn't start. Check your internet connection and try again.":
     "Recitera och kontrollera kunde inte starta. Kontrollera internetanslutningen och försök igen.",
-  "Recite from memory and the app checks every word.":
-    "Recitera utantill så kontrollerar appen varje ord.",
   Recite: "Recitera",
   "Save as done: {rating}": "Spara som klar: {rating}",
   "Saved ✓": "Sparat ✓",
   "Start reciting": "Börja recitera",
   "Suggested rating:": "Föreslaget betyg:",
-  "The microphone is blocked. Allow it for this site in your browser settings, then try again.":
-    "Mikrofonen är blockerad. Tillåt den för den här webbplatsen i webbläsarens inställningar och försök igen.",
   "{n} hints": { one: "{n} ledtråd", other: "{n} ledtrådar" },
   "{n} skipped words": {
     one: "{n} överhoppat ord",
@@ -879,25 +869,13 @@ const sv: Dict = {
     "Reciteringsljudet strömmas från EveryAyah (everyayah.com) när du trycker på spela.",
   "Speech recognition is blocked. Allow the microphone (and speech recognition) for this site in your settings, then try again.":
     "Taligenkänningen är blockerad. Tillåt mikrofonen (och taligenkänning) för den här webbplatsen i inställningarna och försök igen.",
-  "Your phone's speech recognition isn't available here. On iPhone, turn on Dictation (Settings › General › Keyboard) and open the app in Safari, or use private mode.":
-    "Telefonens taligenkänning är inte tillgänglig här. På iPhone: slå på Diktering (Inställningar › Allmänt › Tangentbord) och öppna appen i Safari, eller använd privat läge.",
-  "Speech recognition needs an internet connection. Check it, or use private mode, which works offline.":
-    "Taligenkänningen behöver internet. Kontrollera anslutningen, eller använd privat läge, som fungerar offline.",
   "No microphone was found.": "Ingen mikrofon hittades.",
-  "Use phone recognition instead": "Använd telefonens taligenkänning i stället",
-  "Recognized by your phone's speech recognition.": "Igenkänt av telefonens taligenkänning.",
-  "Uses your phone's speech recognition (Google or Apple), like voice typing: nothing to download.":
-    "Använder telefonens taligenkänning (Google eller Apple), som röstinmatning: inget att ladda ner.",
-  "Private mode: everything stays on this device.": "Privat läge: allt stannar på den här enheten.",
-  "Use private mode": "Använd privat läge",
   "I can't hear anything. Is the microphone allowed and not muted? Try speaking a little louder.":
     "Jag hör ingenting. Är mikrofonen tillåten och inte avstängd? Försök prata lite högre.",
   "Ayah {n} of {total}": "Vers {n} av {total}",
   "Checking the last part…": "Kontrollerar den sista delen…",
   "Continue reciting": "Fortsätt recitera",
   Finish: "Avsluta",
-  "It needs a one-time download of about 45–70 MB (best on Wi-Fi). It listens on this device: your voice is never sent anywhere.":
-    "Det kräver en engångsnedladdning på ungefär 45–70 MB (helst via wifi). Den lyssnar på den här enheten: din röst skickas aldrig någonstans.",
   "Listen to {ayah}": "Lyssna på {ayah}",
   "Listening… recite at your normal pace.":
     "Lyssnar… recitera i din vanliga takt.",
@@ -910,11 +888,6 @@ const sv: Dict = {
   "The text is hidden. Recite from memory.":
     "Texten är dold. Recitera utantill.",
   "What the app heard": "Vad appen hörde",
-  "Speed: about {s} s per check, using the graphics chip.": "Hastighet: cirka {s} s per kontroll, med grafikkretsen.",
-  "Speed: about {s} s per check, using {n} processor cores.": {
-    one: "Hastighet: cirka {s} s per kontroll, med {n} processorkärna.",
-    other: "Hastighet: cirka {s} s per kontroll, med {n} processorkärnor.",
-  },
   "{n} mistakes": { one: "{n} fel", other: "{n} fel" },
   "{pct}% correct": "{pct}% rätt",
   "{right} of {total} words right": "{right} av {total} ord rätt",
@@ -965,18 +938,18 @@ const sv: Dict = {
   "{n} pages are weak right now.": { one: "{n} sida är svag just nu.", other: "{n} sidor är svaga just nu." },
   "{n} whole pages": { one: "{n} hel sida", other: "{n} hela sidor" },
   "{n} whole surahs": { one: "{n} hel sura", other: "{n} hela suror" },
-  "kept a few days longer": "kvar några dagar till",
+  "kept until it's strong": "kvar tills den sitter",
   "Your next new portion will be lighter, so you can make this one solid.": "Din nästa nya del blir lättare, så att du kan befästa den här.",
   "It comes back tomorrow.": "Den kommer tillbaka i morgon.",
   "Done today": "Klart idag",
   "Your week in review is ready: what you learned and revised.": "Din vecka i sammandrag är klar: vad du har lärt dig och repeterat.",
   "See your week": "Se din vecka",
-  "Manzil brings every older page round at least once every {days}. A page you rate weak comes back the next day, and one you rate okay after 3 days; overdue pages come first.":
-    "Manzil tar upp varje äldre sida minst en gång på {days}. En sida du ger betyget svag kommer tillbaka nästa dag, och en du ger betyget okej efter 3 dagar; försenade sidor kommer först.",
+  "Manzil goes through your older pages in mushaf order, each once every {days}. A page you rate okay also comes back after 3 days, and one you rate weak the next day, on top of the round.":
+    "Manzil går igenom dina äldre sidor i mushafens ordning, varje sida en gång på {days}. En sida du ger betyget okej kommer också tillbaka efter 3 dagar, och en du ger betyget svag nästa dag, utöver omgången.",
   "Today is done. Masha'Allah!": "Dagens pass är klart. Masha'Allah!",
   "You finished Surah {name}!": "Du kan nu hela suran {name}!",
   "You finished Juz {n}!": "Du kan nu hela juz {n}!",
-  "It stays in sabqi {n} more days.": { one: "Den stannar i sabqi {n} dag till.", other: "Den stannar i sabqi {n} dagar till." },
+  "It stays in sabqi until you rate it strong.": "Den stannar i sabqi tills du ger den betyget stark.",
   "Next time in about {n} days.": { one: "Nästa gång om {n} dag.", other: "Nästa gång om ungefär {n} dagar." },
   "It comes back in {n} days.": { one: "Den kommer tillbaka om {n} dag.", other: "Den kommer tillbaka om {n} dagar." },
   "{n} pages still to come in this round.": { one: "{n} sida kvar i den här omgången.", other: "{n} sidor kvar i den här omgången." },
@@ -992,9 +965,10 @@ const sv: Dict = {
   "A few hesitations or small mistakes, but you got through. The page comes back in 3 days.":
     "Några tvekanden eller små fel, men du tog dig igenom. Sidan kommer tillbaka om 3 dagar.",
   "What a rating changes:": "Det här ändrar betyget:",
-  "**Manzil:** the page comes back when the rating says, ahead of the rest.": "**Manzil:** sidan kommer tillbaka när betyget säger, före resten.",
-  "**Sabqi:** a weak page stays in sabqi 3 more days before it moves on to manzil.":
-    "**Sabqi:** en svag sida stannar i sabqi 3 dagar till innan den går vidare till manzil.",
+  "**Manzil:** an okay page comes back in 3 days and a weak one tomorrow, on top of that day's pages in the round.":
+    "**Manzil:** en okej sida kommer tillbaka om 3 dagar och en svag i morgon, utöver dagens sidor i varvet.",
+  "**Sabqi:** a page rated okay or weak stays in sabqi until you rate it strong, then moves on to manzil.":
+    "**Sabqi:** en sida som får okej eller svag stannar i sabqi tills du ger den stark, sedan går den vidare till manzil.",
   "**Sabaq:** if a new portion felt weak, the next one is lighter, so you can make it solid first.":
     "**Sabaq:** om en ny del kändes svag blir nästa lättare, så att du kan befästa den först.",
   "Continue where you left off": "Fortsätt där du slutade",
@@ -1015,8 +989,8 @@ const sv: Dict = {
     "Detta är Boken som det inte råder något tvivel om, en vägledning för dem som fruktar Allah.",
   "You've reached {n} whole pages!": { one: "Du har nått {n} hel sida!", other: "Du har nått {n} hela sidor!" },
   "You've reached {n} ayahs!": { one: "Du har nått {n} vers!", other: "Du har nått {n} verser!" },
-  "**Recite and check** listens through your microphone only while you recite. By default it uses your phone's own speech recognition (Google on Android and in Chrome, Apple on iPhone and in Safari): like voice typing, your recitation is sent to them to be turned into text. In private mode, the recognition runs on your device instead and your voice is never sent anywhere; the first time, its speech model (about 45–70 MB) downloads from Hugging Face. The app itself never records or keeps your voice. To help fix problems you can save a recording of a recitation: it holds only the text your phone heard and when, never sound, and it stays on your device unless you send it yourself.":
-    "**Recitera och kontrollera** lyssnar genom mikrofonen bara medan du reciterar. Som standard används telefonens egen taligenkänning (Google på Android och i Chrome, Apple på iPhone och i Safari): som vid röstinmatning skickas din recitation till dem för att bli text. I privat läge körs taligenkänningen i stället på din enhet och din röst skickas aldrig någonstans; första gången laddas talmodellen (ungefär 45–70 MB) ner från Hugging Face. Appen själv spelar aldrig in eller sparar din röst. För att hjälpa till att rätta problem kan du spara en inspelning av en recitation: den innehåller bara texten din telefon hörde och när, aldrig ljud, och den stannar på din enhet om du inte skickar den själv.",
+  "**Recite and check** listens through your microphone only while you recite. It uses your phone's own speech recognition (Google on Android and in Chrome, Apple on iPhone and in Safari): like voice typing, your recitation is sent to them to be turned into text. The app itself never records or keeps your voice. To help fix problems you can save a recording of a recitation: it holds only the text your phone heard and when, never sound, and it stays on your device unless you send it yourself.":
+    "**Recitera och kontrollera** lyssnar genom mikrofonen bara medan du reciterar. Den använder telefonens egen taligenkänning (Google på Android och i Chrome, Apple på iPhone och i Safari): som vid röstinmatning skickas din recitation till dem för att bli text. Appen själv spelar aldrig in eller sparar din röst. För att hjälpa till att rätta problem kan du spara en inspelning av en recitation: den innehåller bara texten din telefon hörde och när, aldrig ljud, och den stannar på din enhet om du inte skickar den själv.",
   "Previous page": "Föregående sida",
   "Next page": "Nästa sida",
   "You'll start on this page": "Du börjar på den här sidan",
@@ -1027,6 +1001,70 @@ const sv: Dict = {
   "Save a recording of this recitation": "Spara en inspelning av den här recitationen",
   "Something not right? The recording has what your phone heard and when (no sound). Send it along when you report a problem.":
     "Något som inte stämmer? Inspelningen innehåller vad din telefon hörde och när (inget ljud). Skicka med den när du rapporterar ett problem.",
+  "Hide the text": "Dölj texten",
+  "Show the text": "Visa texten",
+  "Start again": "Börja om",
+  "the text was shown": "texten visades",
+  "Open the app in Safari or Chrome (on iPhone, Safari or the home-screen app).": "Öppna appen i Safari eller Chrome (på iPhone: Safari eller appen på hemskärmen).",
+  "Recite and check uses your browser's speech recognition, and this browser has none.": "Recitera och kontrollera använder webbläsarens taligenkänning, och den här webbläsaren har ingen.",
+  "Speech recognition needs an internet connection. Check it and try again.": "Taligenkänningen behöver internetanslutning. Kontrollera den och försök igen.",
+  "Your phone's speech recognition isn't available here. On iPhone, turn on Dictation (Settings › General › Keyboard) and open the app in Safari.": "Telefonens taligenkänning är inte tillgänglig här. På iPhone: slå på Diktering (Inställningar › Allmänt › Tangentbord) och öppna appen i Safari.",
+  "{n} more pages are due, but they wait for the next days so today stays about the size you usually do. New and weak pages come first.": {
+    one: "{n} sida till ska repeteras, men den väntar till de närmaste dagarna så att dagen blir ungefär lika stor som du brukar. Nytt och svagt kommer först.",
+    other: "{n} sidor till ska repeteras, men de väntar till de närmaste dagarna så att dagen blir ungefär lika stor som du brukar. Nytt och svagt kommer först.",
+  },
+  "Do them today too": "Gör dem i dag också",
+  "**A day too full?** A day stays about the size you usually do. If pages pile up (ones you skipped, or brought back by your ratings), the rest waits for the next days: new and recent pages first, then weak ones, then the manzil round, then okay ones. Today says how many wait, and you can add them anyway.":
+    "**En för full dag?** En dag blir ungefär lika stor som du brukar. Om sidor hopar sig (sådana du hoppat över eller som dina betyg tagit tillbaka) väntar resten till de närmaste dagarna: nytt och nyligen memorerat först, sedan svaga sidor, sedan manzil-varvet, sedan okej sidor. I dag visar hur många som väntar, och du kan lägga till dem ändå.",
+  "Finish today's list to earn ayah {n} of {total} for your collection.": "Gör klart dagens lista för att få vers {n} av {total} till din samling.",
+  "Finish today's list to earn today's ayah.": "Gör klart dagens lista för att få dagens vers.",
+  "New in your collection: ayah {n} of {total}": "Nytt i din samling: vers {n} av {total}",
+  "Today's ayah": "Dagens vers",
+  "{n} days in a row!": { one: "{n} dag i rad!", other: "{n} dagar i rad!" },
+  "{n} more days to a {mark}-day streak.": { one: "{n} dag till en svit på {mark} dagar.", other: "{n} dagar till en svit på {mark} dagar." },
+  "Your collection": "Din samling",
+  "Each day you finish everything on your list earns an ayah about the Quran for your collection.":
+    "Varje dag du gör klart allt på din lista får du en vers om Koranen till din samling.",
+  "{n} more to collect: finish a day to earn the next.": "{n} kvar att samla: gör klart en dag för att få nästa.",
+  "You've collected them all. Masha'Allah! They now come round again, one each day you finish.":
+    "Du har samlat alla. Masha'Allah! Nu kommer de igen, en för varje dag du gör klart.",
+  "Show only the newest": "Visa bara den senaste",
+  "Show all {n}": "Visa alla {n}",
+  "We will make you recite, so you will not forget.": "Vi ska låta dig recitera, så att du inte glömmer.",
+  "Rather, it is clear verses in the hearts of those given knowledge. None reject Our verses except the wrongdoers.":
+    "Nej, den är tydliga verser i hjärtana hos dem som har fått kunskap. Ingen förnekar Våra verser utom de orättfärdiga.",
+  "Exalted is Allah, the True King. Do not hasten with the Quran before its revelation to you is complete, and say: My Lord, increase me in knowledge.":
+    "Upphöjd är Allah, den sanne Konungen. Skynda inte med Koranen innan dess uppenbarelse till dig är fullbordad, och säg: Min Herre, ge mig mer kunskap.",
+  "Upon Us is its gathering and its recitation.": "Det är Vår sak att samla den och låta den reciteras.",
+  "As for those who strive for Us, We will surely guide them to Our ways. Allah is with those who do good.":
+    "De som strävar för Vår skull ska Vi helt visst leda till Våra vägar. Allah är med dem som gör gott.",
+  "This Quran guides to what is most upright, and gives good news to the believers who do good that they will have a great reward.":
+    "Denna Koran vägleder till det som är rättast och ger de troende som gör goda gärningar det glada budskapet att de ska få en stor belöning.",
+  "The disbelievers say: Why was the Quran not sent down to him all at once? It is so, to make your heart firm with it, and We have set it out in stages.":
+    "De som förnekar säger: Varför sändes inte Koranen ned till honom på en gång? Så är det, för att styrka ditt hjärta med den, och Vi har lagt fram den steg för steg.",
+  "Those who recite the Book of Allah, keep up the prayer and give of what We have provided them, secretly and openly, hope for a trade that will never fail.":
+    "De som reciterar Allahs Bok, förrättar bönen och ger av det Vi har gett dem, i hemlighet och öppet, hoppas på en handel som aldrig går förlorad.",
+  "O you who believe, seek help through patience and prayer. Allah is with the patient.":
+    "Ni som tror, sök hjälp genom tålamod och bön. Allah är med de tålmodiga.",
+  "O people, there has come to you an admonition from your Lord, a healing for what is in the hearts, and guidance and mercy for the believers.":
+    "Människor, det har kommit till er en förmaning från er Herre, en bot för det som finns i hjärtana, och vägledning och nåd för de troende.",
+  "Say: In the grace of Allah and His mercy, in that let them rejoice. It is better than all they gather.":
+    "Säg: Över Allahs godhet och Hans nåd, över det ska de glädjas. Det är bättre än allt de samlar.",
+  "We send down in the Quran what is healing and mercy for the believers.": "Vi sänder ned i Koranen det som är bot och nåd för de troende.",
+  "And be patient, for Allah does not let the reward of those who do good be lost.": "Ha tålamod, för Allah låter inte lönen för dem som gör gott gå förlorad.",
+  "The believers are those whose hearts tremble when Allah is mentioned, whose faith grows when His verses are recited to them, and who rely on their Lord.":
+    "De troende är de vars hjärtan bävar när Allah nämns, vars tro växer när Hans verser reciteras för dem, och som förlitar sig på sin Herre.",
+  "When the Quran is recited, listen to it and be silent, so that you may receive mercy.": "När Koranen reciteras, lyssna på den och var tysta, så att ni kan få nåd.",
+  "Had We sent down this Quran on a mountain, you would have seen it humbled, split apart in awe of Allah. Such examples We give people so they may reflect.":
+    "Om Vi hade sänt ned denna Koran över ett berg skulle du ha sett det ödmjukt och klyvas av fruktan för Allah. Sådana liknelser ger Vi människorna så att de kan begrunda.",
+  "Do they not reflect on the Quran, or are there locks on their hearts?": "Begrundar de inte Koranen, eller finns det lås på deras hjärtan?",
+  "Read in the name of your Lord who created.": "Läs i din Herres namn, Han som skapade.",
+  "It is truly a noble Quran.": "Den är sannerligen en ädel Koran.",
+  "When you recite the Quran, seek refuge in Allah from Satan, the outcast.": "När du reciterar Koranen, sök skydd hos Allah mot Satan, den förvisade.",
+  "O you who believe, remember Allah often.": "Ni som tror, minns Allah ofta.",
+  "Whoever does an atom's weight of good will see it.": "Den som har gjort gott, så mycket som ett stoftkorn väger, ska få se det.",
+  "Our Lord, do not let our hearts swerve after You have guided us, and grant us mercy from You. You are the Giver.":
+    "Vår Herre, låt inte våra hjärtan vika av sedan Du har väglett oss, och skänk oss nåd från Dig. Du är Den som ger.",
 };
 
 export default sv;

@@ -5,17 +5,17 @@
  */
 import { addDays, diffDays, type IsoDate } from "../dates";
 import type { PlanConfig } from "../plan/schema";
-import type { MemUnit } from "../srs";
-import { comesBack, inSabqi } from "./day";
+import { UNTIL_STRONG, type MemUnit } from "../srs";
+import { manzilPool, roundOrder } from "./day";
 
 export type SabqiDay = {
   /** 1 = the day after it was memorized. */
   day: number;
   /** Days a page is revised in sabqi. */
   of: number;
-  /** First day it is part of manzil instead. */
-  manzilFrom: IsoDate;
-  /** Kept in sabqi past its usual days, after a weak rating. */
+  /** First day it is part of manzil instead (null: kept in sabqi until it's rated strong). */
+  manzilFrom: IsoDate | null;
+  /** Kept in sabqi past its usual days, until it's rated strong. */
   kept: boolean;
 };
 
@@ -24,7 +24,7 @@ export function sabqiDay(u: MemUnit, windowDays: number, today: IsoDate): SabqiD
   const of = Math.max(1, windowDays - 1);
   const usual = addDays(u.lastAdded, windowDays);
   const kept = !!u.holdUntil && u.holdUntil >= today && today >= usual;
-  const manzilFrom = u.holdUntil && u.holdUntil >= usual ? addDays(u.holdUntil, 1) : usual;
+  const manzilFrom = u.holdUntil === UNTIL_STRONG ? null : u.holdUntil && u.holdUntil >= usual ? addDays(u.holdUntil, 1) : usual;
   return { day: Math.min(of, Math.max(1, diffDays(u.lastAdded, today))), of, manzilFrom, kept };
 }
 
@@ -39,26 +39,20 @@ export type ManzilRound = {
   coming: number[];
 };
 
-const strengthOrder = (u: MemUnit) => (u.strength === "weak" ? 0 : u.strength === "okay" ? 1 : u.strength === null ? 2 : 3);
-
 export function manzilRound(config: PlanConfig, units: MemUnit[], today: IsoDate): ManzilRound {
-  const pool = units.filter((u) => u.lastAdded < today && !inSabqi(u, today, config.sabqiWindowDays));
+  const pool = manzilPool(config, units, today);
   const cycleDays = config.manzilCycleDays;
-  const recent = (u: MemUnit) => u.lastRevised !== null && diffDays(u.lastRevised, today) < cycleDays;
+  /** When it last had its turn (before the round, when it was last revised at all). */
+  const turn = (u: MemUnit) => u.lastRound ?? u.lastRevised;
+  const recent = (u: MemUnit) => !!turn(u) && diffDays(turn(u)!, today) < cycleDays;
 
   const revised = pool
     .filter(recent)
-    .map((u) => ({ page: u.page, date: u.lastRevised! }))
+    .map((u) => ({ page: u.page, date: turn(u)! }))
     .sort((a, b) => b.date.localeCompare(a.date) || a.page - b.page);
-  const coming = pool
+  // In the order the round takes them.
+  const coming = roundOrder(pool, today)
     .filter((u) => !recent(u))
-    .sort(
-      (a, b) =>
-        Number(comesBack(b, today)) - Number(comesBack(a, today)) ||
-        a.nextDue.localeCompare(b.nextDue) ||
-        strengthOrder(a) - strengthOrder(b) ||
-        a.page - b.page,
-    )
     .map((u) => u.page);
 
   return { cycleDays, total: pool.length, revised, coming };

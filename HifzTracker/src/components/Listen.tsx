@@ -4,7 +4,9 @@ import { createPortal } from "react-dom";
 import {
   audioUrl,
   newAudio,
+  playable,
   portionOrder,
+  prefetch,
   RECITERS,
   reciterById,
   segment,
@@ -100,7 +102,15 @@ export function ListenPlayer({
   const [rounds, setRounds] = useState(0);
   const [error, setError] = useState(false);
 
-  const audio = useRef<HTMLAudioElement | null>(null);
+  /**
+   * Two players taking turns: while one plays an ayah, the other has the next one loaded, and starts
+   * the moment it ends (no pause between ayahs).
+   */
+  const players = useRef<HTMLAudioElement[] | null>(null);
+  const cur = useRef(0);
+  /** The ayah file loaded in the other player, ready to go. */
+  const queued = useRef<string | null>(null);
+  const audio = () => players.current?.[cur.current] ?? null;
   const queue = useRef<number[]>([]);
   const qi = useRef(0);
   // The "ended" listener is created once; these keep it pointing at the current settings.
@@ -108,28 +118,63 @@ export function ListenPlayer({
   const playAtRef = useRef<() => void>(() => {});
 
   const stop = () => {
-    audio.current?.pause();
+    players.current?.forEach((p) => p.pause());
     setPhase("idle");
     setCurrent(null);
   };
-  useEffect(() => () => audio.current?.pause(), []);
+  useEffect(() => () => players.current?.forEach((p) => p.pause()), []);
+
+  const failed = () => {
+    setError(true);
+    setPhase("idle");
+  };
 
   const playAt = () => {
-    const a = audio.current!;
+    const ps = players.current!;
     const ayah = ayahs[queue.current[qi.current]];
-    a.src = audioUrl(reciter, ayah);
+    const url = audioUrl(reciter, ayah);
+    // Loaded in the other player already: switch to it.
+    const switched = queued.current === url;
+    queued.current = null;
+    if (switched) cur.current = 1 - cur.current;
+    else ps[cur.current].src = playable(url);
+    const a = ps[cur.current];
     a.playbackRate = speed;
     setCurrent(ayah);
     setPhase("playing");
     setError(false);
-    a.play().catch(() => {
-      setError(true);
-      setPhase("idle");
+    a.play().catch((e: Error) => {
+      if (!switched || e.name !== "NotAllowedError") return failed();
+      // Some phones only let a player start from a tap: the one that was playing plays it instead.
+      cur.current = 1 - cur.current;
+      const b = ps[cur.current];
+      b.src = playable(url);
+      b.playbackRate = speed;
+      b.play().catch(failed);
     });
-    // Warm up the next file so there's no gap.
-    const next = queue.current[qi.current + 1];
-    if (next !== undefined)
-      newAudio(audioUrl(reciter, ayahs[next])).preload = "auto";
+
+    // Get what comes next ready: downloaded ahead, and the very next one loaded in the other player.
+    // After the last ayah of a step, the step you'll likely go on to (the next ayah, or link's first).
+    const ahead = [qi.current + 1, qi.current + 2].map((k) => queue.current[k]).filter((k) => k !== undefined);
+    const after = mode === "repeat" ? pos + 1 : mode === "link" ? 0 : undefined;
+    if (!ahead.length && after !== undefined && after < n) ahead.push(after);
+    ahead.forEach((k) => void prefetch(audioUrl(reciter, ayahs[k])));
+    if (ahead.length) {
+      const nextUrl = audioUrl(reciter, ayahs[ahead[0]]);
+      const other = ps[1 - cur.current];
+      const load = () => {
+        if (queued.current !== nextUrl || !other.paused) return;
+        other.src = playable(nextUrl);
+        other.load();
+      };
+      queued.current = nextUrl;
+      other.preload = "auto";
+      load();
+      // Once its download is in, from the local copy (which starts at once, whatever the connection).
+      void prefetch(nextUrl).then(() => {
+        if (other.src !== playable(nextUrl)) load();
+      });
+    }
   };
 
   useEffect(() => {
@@ -138,25 +183,27 @@ export function ListenPlayer({
   });
 
   const startStep = (p: number) => {
-    if (!audio.current) {
-      // One element for the whole session: phones only allow sound that starts from a tap.
-      const a = newAudio();
-      a.addEventListener("ended", () => {
-        qi.current += 1;
-        if (qi.current < queue.current.length) return playAtRef.current();
-        if (waitsAfter(modeRef.current)) {
-          setPhase("waiting");
-          setRounds((r) => r + 1);
-        } else {
-          setPhase("finished");
-          setCurrent(null);
-        }
-      });
-      a.addEventListener("error", () => {
-        setError(true);
-        setPhase("idle");
-      });
-      audio.current = a;
+    if (!players.current) {
+      // Made (and first loaded) from a tap: phones only allow sound that starts from one.
+      const ps = [newAudio(), newAudio()];
+      for (const a of ps) {
+        a.addEventListener("ended", () => {
+          if (a !== audio()) return;
+          qi.current += 1;
+          if (qi.current < queue.current.length) return playAtRef.current();
+          if (waitsAfter(modeRef.current)) {
+            setPhase("waiting");
+            setRounds((r) => r + 1);
+          } else {
+            setPhase("finished");
+            setCurrent(null);
+          }
+        });
+        a.addEventListener("error", () => {
+          if (a === audio()) failed();
+        });
+      }
+      players.current = ps;
     }
     queue.current = segment(modeRef.current, n, p);
     qi.current = 0;
@@ -172,10 +219,10 @@ export function ListenPlayer({
 
   const main = () => {
     if (phase === "playing") {
-      audio.current?.pause();
+      audio()?.pause();
       setPhase("paused");
     } else if (phase === "paused") {
-      audio.current?.play().catch(() => setError(true));
+      audio()?.play().catch(() => setError(true));
       setPhase("playing");
     } else if (phase === "finished") go(0);
     else startStep(pos);
@@ -353,7 +400,7 @@ export function ListenPlayer({
                     aria-checked={sp === speed}
                     onClick={() => {
                       setSpeedStr(String(sp));
-                      if (audio.current) audio.current.playbackRate = sp;
+                      players.current?.forEach((p) => (p.playbackRate = sp));
                     }}
                     className={`rounded-full border px-2.5 py-0.5 ${sp === speed ? "border-accent text-accent" : "border-border hover:text-text"}`}
                   >

@@ -15,6 +15,9 @@ export function ayahWords(text: string): string[] {
   return text.split(/\s+/).filter((w) => w && !STANDALONE_MARK.test(w));
 }
 
+/** A sign standing on its own in the text (a pause mark, ۞), which isn't one of the words recited. */
+export const isMark = (piece: string): boolean => STANDALONE_MARK.test(piece);
+
 /** One word in a common spelling for comparing Uthmani text with plain Arabic. */
 export function fold(word: string): string {
   return word
@@ -337,15 +340,6 @@ export function similarity(a: string, b: string): number {
   return len ? 1 - editDistance(a, b) / len : 0;
 }
 
-/**
- * The forgiving check (the on-device model, without `known`): close enough to
- * count as the right word. Allows the usual script
- * differences and a misheard letter or two (the small model's typical slips,
- * e.g. ملك heard as تلك). Real mistakes are mostly other words or missing ones;
- * a false "mistake" is worse for the person than a missed one.
- */
-export const SAME = 0.5;
-
 export type WordStatus = "pending" | "correct" | "wrong" | "skipped";
 
 export type Alignment = {
@@ -372,7 +366,6 @@ const EXTRA = 0.8;
  * spelling matches, so a really skipped word is still caught. A little extra cost keeps a plain
  * one-to-one pairing first when both fit.
  */
-const JOIN_SAME = 0.8;
 const JOIN = 0.15;
 /**
  * Strict checking: a heard word that is no word of the Quran (a spelling the text doesn't have, a
@@ -397,7 +390,7 @@ const SOME_LETTERS = 0.2;
  * come first. Not the isti'adha or basmala, nor another surah's opening letters (that's a mistake).
  */
 const LOOSE_LETTERS = 0.3;
-/** How alike such a guess counts as: under `SAME`, so on its own it doesn't show where you started (see follow). */
+/** How alike such a guess counts as: low, so on its own it doesn't show where you started (see follow). */
 export const LOOSE_SCORE = 0.4;
 /** The first word after a pause heard without its و: right, at a little cost (a plain match comes first). */
 const CLIPPED = 0.1;
@@ -408,12 +401,11 @@ const AROUND = new Set(["اعوذ", "بالله", "من", "الشيطان", "ا�
 
 export type AlignOptions = {
   /**
-   * Every word of the Quran (`quranWords`): checks strictly, for recognition that writes real words
-   * (the phone's). A heard word then counts only when it's the same word, in some spelling; another
-   * word (الرحيم for الرحمن, تعلمون for يعلمون) is a mistake. Without it the check forgives a misheard
-   * letter or two (`SAME`), which the on-device model needs.
+   * Every word of the Quran (`quranWords`): the phone writes real words, so a heard word counts only
+   * when it's the same word, in some spelling; another word (الرحيم for الرحمن, تعلمون for يعلمون) is a
+   * mistake.
    */
-  known?: Set<string>;
+  known: Set<string>;
   /**
    * The reciter has stopped: paused (and may go on), or ended. The last words heard must fit too, so
    * a wrong word you stop on is a mistake; after a pause, a word that may be the start of the next one
@@ -425,7 +417,7 @@ export type AlignOptions = {
 };
 
 /** How a heard word fits an expected one: its cost in an alignment, how alike they are, and whether it's right. */
-function fitOf(w: Forms, x: Heard, known: Set<string> | undefined): { cost: number; score: number; ok: boolean; loose?: boolean } {
+function fitOf(w: Forms, x: Heard, known: Set<string>): { cost: number; score: number; ok: boolean; loose?: boolean } {
   if (sameWord(w, x)) return { cost: 0, score: 1, ok: true };
   if (w.letters) {
     const letters = x.letters ?? (OPENINGS.has(x.f) ? [x.f] : []);
@@ -443,9 +435,8 @@ function fitOf(w: Forms, x: Heard, known: Set<string> | undefined): { cost: numb
     if (v && sameWord(v, x)) return { cost: CLIPPED, score: 0.9, ok: true };
   }
   const s = w.p === w.f ? similarity(w.f, x.f) : Math.max(similarity(w.f, x.f), similarity(w.p, x.f));
-  if (!known) return { cost: 1.3 * (1 - s), score: s, ok: s >= SAME };
-  // Strict: another word of the Quran is a mistake; a spelling the Quran doesn't have (the phone's
-  // misspelling of what you said) counts when it sounds close.
+  // Another word of the Quran is a mistake; a spelling the Quran doesn't have (the phone's misspelling
+  // of what you said) counts when it sounds close.
   if (known.has(x.f) || known.has(x.b)) return { cost: 1.3 * (1 - s) + WRONG, score: s, ok: false };
   // "And" or "so" said in front of the word (وسوا for سَوَآءٌ): another word, not a misspelling.
   if ((x.f[0] === "و" || x.f[0] === "ف") && w.f[0] !== x.f[0] && soundsAlike(w, { f: x.f.slice(1), b: x.b.slice(1) }) >= CLOSE)
@@ -455,8 +446,8 @@ function fitOf(w: Forms, x: Heard, known: Set<string> | undefined): { cost: numb
   return { cost: 1.3 * (1 - alike) + (ok ? 0 : WRONG), score: alike, ok };
 }
 
-/** Whether a heard word is the expected word (strictly, with `known`, as phone recognition is checked). */
-export function wordFits(expected: string, heard: string, known?: Set<string>): boolean {
+/** Whether a heard word is the expected word. */
+export function wordFits(expected: string, heard: string, known: Set<string>): boolean {
   if (!fold(heard)) return false;
   const x = hear(heard);
   const letters = nameLetters(x.b);
@@ -528,7 +519,7 @@ export function findRun(expected: string[], run: string[], known: Set<string>): 
  * a heard word in the place of an expected one that doesn't match is "wrong".
  * Words after the last heard one stay pending.
  */
-export function align(expected: string[], heard: string[], from: number, opts: AlignOptions = {}): Alignment {
+export function align(expected: string[], heard: string[], from: number, opts: AlignOptions): Alignment {
   const { known, stopped, clipped } = opts;
   let h: Heard[] = [];
   let at: number[] = []; // which word of `heard` each one is
@@ -560,20 +551,15 @@ export function align(expected: string[], heard: string[], from: number, opts: A
 
   const fit = (w: Forms, x: Heard) => fitOf(w, x, known);
   /**
-   * Words joined or split differently: they must match as written or nearly; strictly, nearly only when
-   * put together they're no word of the Quran (تنظر هم for تُنذِرْهُمْ, ومن ما for وَمِمَّا), and only pieces
-   * (`pieces`: each shorter than the whole and no match by itself, so a wrong word next to a right one
-   * isn't taken in).
+   * Words joined or split differently: they must match as written, or nearly when put together they're no
+   * word of the Quran (تنظر هم for تُنذِرْهُمْ, ومن ما for وَمِمَّا) and they're pieces (`pieces`: each shorter
+   * than the whole and no match by itself, so a wrong word next to a right one isn't taken in).
    */
   const joinFit = (w: Forms, x: Heard, pieces: boolean) => {
     if (sameWord(w, x)) return { cost: JOIN, score: 1 };
-    if (known) {
-      if (!pieces || known.has(x.f) || known.has(x.b)) return null;
-      const s = soundsAlike(w, x);
-      return s >= CLOSE ? { cost: 1.3 * (1 - s) + JOIN, score: s } : null;
-    }
-    const s = Math.max(similarity(w.f, x.f), similarity(w.p, x.f));
-    return s >= JOIN_SAME ? { cost: 1.3 * (1 - s) + JOIN, score: s } : null;
+    if (!pieces || known.has(x.f) || known.has(x.b)) return null;
+    const s = soundsAlike(w, x);
+    return s >= CLOSE ? { cost: 1.3 * (1 - s) + JOIN, score: s } : null;
   };
   const pairs = Array.from({ length: n }, (_, i) => h.map((x) => fit(ex[off + i], x)));
   /** Expected words i-2 and i-1 written as one; heard words j-2 and j-1 as one. */
@@ -709,9 +695,6 @@ export function align(expected: string[], heard: string[], from: number, opts: A
   const last = statuses[statuses.length - 1];
   return { statuses, next: last ? last.index + 1 : from, ...(rest && { rest }) };
 }
-
-/** A match this close is trusted from a single pass (it locks the word in as right). */
-export const SURE = 0.75;
 
 export type Rating = "strong" | "okay" | "weak";
 

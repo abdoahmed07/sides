@@ -1,10 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { addDays, diffDays, formatDate } from "@/core/dates";
 import { useDayLog, useDayLogs, useMeta, usePlan, useToday, useUnits } from "@/data/hooks";
-import { ensureDayLog, extraOptions, forecastFor, q, recordExtra, updateItem } from "@/lib/app";
+import { addWaiting, ensureDayLog, extraOptions, forecastFor, q, recordExtra, updateItem } from "@/lib/app";
 import { AI_ENABLED } from "@/lib/ai-client";
 import type { DayItem } from "@/data/types";
 import { Button, Card, Notice, PageTitle } from "@/components/ui";
@@ -18,8 +18,8 @@ import { t, tp, tx } from "@/i18n";
 import { useLang } from "@/i18n/react";
 import { Rich } from "@/components/Language";
 import { manzilRound, sabqiDay, type ManzilRound } from "@/core/schedule/revision-info";
-import { ayahOfDay } from "@/lib/encourage";
-import { loadText } from "@/components/AyahText";
+import { AYAHS, ayahFor, finishedDates, nextStreakMark, STREAK_MARKS } from "@/lib/encourage";
+import { EarnedAyah } from "@/components/Collection";
 
 /** Rough reading speed for weekly readings (looking at the mushaf). */
 const READING_MINUTES_PER_PAGE = 2;
@@ -49,6 +49,16 @@ export default function TodayPage() {
   const todayGains = useMemo(() => (units && logs ? gains(units, logs, q, today, today) : null), [units, logs, today]);
   const total = useMemo(() => (units ? totals(units, q) : null), [units]);
   const extra = useMemo(() => (plan && units && log ? extraOptions(plan.config, units, log) : []), [plan, units, log]);
+  const finished = useMemo(() => (logs ? finishedDates(logs) : []), [logs]);
+
+  // Finishing the last item while the page is open is celebrated; opening a day already done is not.
+  const doneNow = !!log && log.items.length > 0 && log.items.every((i) => i.done);
+  const [wasDone, setWasDone] = useState<boolean | null>(null);
+  const [celebrate, setCelebrate] = useState(false);
+  if (log && doneNow !== wasDone) {
+    setWasDone(doneNow);
+    setCelebrate(wasDone === false && doneNow);
+  }
 
   if (plan === undefined) return null;
   if (plan === null) return <Welcome />;
@@ -86,7 +96,7 @@ export default function TodayPage() {
       const d = sabqiDay(u, config.sabqiWindowDays, today);
       detail +=
         " · " +
-        (d.kept ? t("kept a few days longer") : d.day >= d.of ? t("last day in sabqi") : t("day {day} of {of}", { day: d.day, of: d.of }));
+        (d.kept ? t("kept until it's strong") : d.day >= d.of ? t("last day in sabqi") : t("day {day} of {of}", { day: d.day, of: d.of }));
     }
     return { title: u ? q.rangeLabel(u.ayahs) : t("Page {n}", { n: i.page! }), detail };
   };
@@ -96,10 +106,7 @@ export default function TodayPage() {
     if (i.kind === "sabaq") return i.rating === "weak" ? t("Your next new portion will be lighter, so you can make this one solid.") : null;
     const u = unitByPage.get(i.page!);
     if (!u) return null;
-    if (i.kind === "sabqi") {
-      const left = u.holdUntil ? diffDays(today, u.holdUntil) : 0;
-      return i.rating === "weak" && left > 0 ? tp({ one: "It stays in sabqi {n} more day.", other: "It stays in sabqi {n} more days." }, left) : null;
-    }
+    if (i.kind === "sabqi") return i.rating !== "strong" ? t("It stays in sabqi until you rate it strong.") : null;
     const days = diffDays(today, u.nextDue);
     if (days <= 1) return t("It comes back tomorrow.");
     return i.rating === "strong"
@@ -211,13 +218,27 @@ export default function TodayPage() {
         </div>
       )}
 
+      {items.length > 0 && !allDone && (
+        <p className="-mt-2 text-xs text-muted">
+          {finished.length < AYAHS.length
+            ? t("Finish today's list to earn ayah {n} of {total} for your collection.", { n: finished.length + 1, total: AYAHS.length })
+            : t("Finish today's list to earn today's ayah.")}
+        </p>
+      )}
+
       <MissedDays config={config} logs={logs ?? []} units={units ?? []} today={today} />
 
       {(logs?.length ?? 0) >= 2 && <SignInNudge />}
 
-
       {allDone && todayGains && total && (
-        <DayDone gains={todayGains} streak={streak?.current ?? 0} today={today} ayahs={total.ayahs} pages={total.fullPages} />
+        <DayDone
+          gains={todayGains}
+          streak={streak?.current ?? 0}
+          earned={finished.includes(today) ? finished.indexOf(today) + 1 : finished.length + 1}
+          ayahs={total.ayahs}
+          pages={total.fullPages}
+          celebrate={celebrate}
+        />
       )}
 
       {checkinDue && (
@@ -257,6 +278,24 @@ export default function TodayPage() {
             tp({ one: "{n}-day cycle", other: "{n}-day cycle" }, config.manzilCycleDays),
             t("Recite these older pages from memory, check the text, then rate them."),
             round && round.total > 0 && <ManzilProgress round={round} onOpen={() => setRoundOpen(true)} />,
+          )}
+          {(log?.waiting?.length ?? 0) > 0 && (
+            <p className="px-1 text-xs leading-relaxed text-muted">
+              {tp(
+                {
+                  one: "{n} more page is due, but it waits for the next days so today stays about the size you usually do. New and weak pages come first.",
+                  other: "{n} more pages are due, but they wait for the next days so today stays about the size you usually do. New and weak pages come first.",
+                },
+                log!.waiting!.length,
+              )}{" "}
+              <button
+                onClick={() => act(() => addWaiting(today))}
+                disabled={busy}
+                className="font-medium text-accent underline-offset-2 hover:underline disabled:opacity-50"
+              >
+                {t("Do them today too")}
+              </button>
+            </p>
           )}
           {section("reading", tx("Reading"), t("Weekly"), t("Read from the mushaf; it doesn't count as revision. Tick it when you're done."))}
         </>
@@ -407,7 +446,7 @@ function ManzilDetails({
   return (
     <div className="space-y-5">
       <p className="text-sm text-muted">
-        {t("Manzil brings every older page round at least once every {days}. A page you rate weak comes back the next day, and one you rate okay after 3 days; overdue pages come first.", {
+        {t("Manzil goes through your older pages in mushaf order, each once every {days}. A page you rate okay also comes back after 3 days, and one you rate weak the next day, on top of the round.", {
           days: tp({ one: "{n} day", other: "{n} days" }, round.cycleDays),
         })}
       </p>
@@ -431,16 +470,28 @@ function ManzilDetails({
   );
 }
 
-const arabicDigits = (n: number) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)]);
-
-/** When everything today is done: what the day added, and an ayah to end on. */
-function DayDone({ gains: g, streak, today, ayahs, pages }: { gains: Gains; streak: number; today: string; ayahs: number; pages: number }) {
-  const [text, setText] = useState<string[] | null>(null);
+/** When everything today is done: what the day added, the streak, and the ayah it earned. */
+function DayDone({
+  gains: g,
+  streak,
+  earned,
+  ayahs,
+  pages,
+  celebrate,
+}: {
+  gains: Gains;
+  streak: number;
+  /** Which finished day this is: it earns that ayah of the collection. */
+  earned: number;
+  ayahs: number;
+  pages: number;
+  /** The last item was just done: show it off. */
+  celebrate: boolean;
+}) {
+  const box = useRef<HTMLElement>(null);
   useEffect(() => {
-    loadText().then(setText, () => {});
-  }, []);
-  const a = ayahOfDay(today);
-  const meaning = t(a.meaning);
+    if (celebrate) box.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [celebrate]);
   // A round number passed today: every 100 ayahs, every 10 whole pages.
   const passed = (now: number, added: number, step: number) => (Math.floor(now / step) > Math.floor((now - added) / step) ? Math.floor(now / step) * step : 0);
   const ayahMark = passed(ayahs, g.ayahs, 100);
@@ -450,47 +501,50 @@ function DayDone({ gains: g, streak, today, ayahs, pages }: { gains: Gains; stre
     g.pages > 0 && tp({ one: "+{n} whole page", other: "+{n} whole pages" }, g.pages),
     g.revised > 0 && tp({ one: "{n} page revised", other: "{n} pages revised" }, g.revised),
   ].filter(Boolean);
+  const next = nextStreakMark(streak);
+  // A milestone streak gets its own line; otherwise it's with the day's numbers.
+  const milestone = STREAK_MARKS.includes(streak);
+  const plainStreak = !milestone && streak > 1;
+  const marks = [
+    ...g.surahs.map((n) => t("You finished Surah {name}!", { name: q.surahName(n) })),
+    ...g.juz.map((n) => t("You finished Juz {n}!", { n })),
+    pageMark > 0 && tp({ one: "You've reached {n} whole page!", other: "You've reached {n} whole pages!" }, pageMark),
+    ayahMark > 0 && tp({ one: "You've reached {n} ayah!", other: "You've reached {n} ayahs!" }, ayahMark),
+    milestone && tp({ one: "{n} day in a row!", other: "{n} days in a row!" }, streak),
+  ].filter((m): m is string => !!m);
+  const isNew = earned <= AYAHS.length;
   return (
-    <section className="space-y-3 rounded-2xl bg-accent-soft p-4">
+    <section ref={box} className={`space-y-3 rounded-2xl bg-accent-soft p-4 ${celebrate ? "celebrate" : ""}`}>
       <div className="flex items-start gap-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-accent-text" aria-hidden>
+        <span className="done-badge relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-accent-text" aria-hidden>
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
             <path d="M5 12l5 5L20 7" />
           </svg>
+          {celebrate && Array.from({ length: 8 }, (_, k) => <i key={k} className="spark" style={{ "--a": `${k * 45}deg` } as React.CSSProperties} />)}
         </span>
         <div className="min-w-0">
           <p className="font-semibold">{t("Today is done. Masha'Allah!")}</p>
-          {(parts.length > 0 || streak > 1) && (
+          {(parts.length > 0 || plainStreak) && (
             <p className="text-sm text-muted">
-              {[...parts, streak > 1 && tp({ one: "{n} day in a row", other: "{n} days in a row" }, streak)].filter(Boolean).join(" · ")}
+              {[...parts, plainStreak && tp({ one: "{n} day in a row", other: "{n} days in a row" }, streak)].filter(Boolean).join(" · ")}
             </p>
           )}
-          {g.surahs.map((n) => (
-            <p key={`s${n}`} className="mt-1 text-sm font-medium text-accent">
-              {t("You finished Surah {name}!", { name: q.surahName(n) })}
+          {marks.map((m) => (
+            <p key={m} className="mt-1 text-sm font-medium text-accent">
+              {m}
             </p>
           ))}
-          {g.juz.map((n) => (
-            <p key={`j${n}`} className="mt-1 text-sm font-medium text-accent">
-              {t("You finished Juz {n}!", { n })}
-            </p>
-          ))}
-          {pageMark > 0 && (
-            <p className="mt-1 text-sm font-medium text-accent">{tp({ one: "You've reached {n} whole page!", other: "You've reached {n} whole pages!" }, pageMark)}</p>
+          {next && !milestone && streak > 0 && (
+            <p className="mt-1 text-xs text-muted">{tp({ one: "{n} more day to a {mark}-day streak.", other: "{n} more days to a {mark}-day streak." }, next - streak, { mark: next })}</p>
           )}
-          {ayahMark > 0 && <p className="mt-1 text-sm font-medium text-accent">{tp({ one: "You've reached {n} ayah!", other: "You've reached {n} ayahs!" }, ayahMark)}</p>}
         </div>
       </div>
-      {text && (
-        <figure className="border-t border-accent/20 pt-3 text-center">
-          <p className="quran leading-loose" style={{ fontSize: "1.3rem" }} lang="ar" dir="rtl">
-            {text[q.indexOf(a.surah, a.ayah)]} <span className="ayah-num">﴿{arabicDigits(a.ayah)}﴾</span>
-          </p>
-          <figcaption className="mt-1 text-xs text-muted">
-            {meaning && <>{meaning} </>}({q.surahName(a.surah)} {a.ayah})
-          </figcaption>
-        </figure>
-      )}
+      <div className="border-t border-accent/20 pt-3">
+        <p className="mb-1 text-center text-xs font-medium text-accent">
+          {isNew ? t("New in your collection: ayah {n} of {total}", { n: earned, total: AYAHS.length }) : t("Today's ayah")}
+        </p>
+        <EarnedAyah a={ayahFor(earned)} />
+      </div>
     </section>
   );
 }

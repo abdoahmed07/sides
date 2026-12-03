@@ -4,21 +4,23 @@ import { acceptAt, align, ayahWords, fold, heardKey, hintText, LOOSE_SCORE, qura
 import { q } from "./helpers";
 
 const quran = text as unknown as string[];
+const known = quranWords(quran);
+const strict = { known };
 const words = (surah: number, from = 1, to = q.surah(surah).ayahs) => {
   const [a] = q.surahRange(surah);
   return Array.from({ length: to - from + 1 }, (_, k) => ayahWords(quran[a + from - 1 + k])).flat();
 };
 
-describe("comparing Uthmani text with what the model writes", () => {
+describe("comparing Uthmani text with what the phone writes", () => {
   it("treats the Uthmani and plain spellings of a word as the same", () => {
-    // Al-Ikhlas 1–2 in plain Arabic, as a speech model would write it.
+    // Al-Ikhlas 1–2 in plain Arabic, as the phone writes it.
     const ikhlas = words(112, 1, 2);
     const plain = "قل هو الله احد الله الصمد".split(" ");
     ikhlas.forEach((w, k) => expect(similarity(fold(w), fold(plain[k]))).toBeGreaterThanOrEqual(0.7));
   });
 
   it("accepts the plain spelling of words the mushaf writes with a small alef", () => {
-    const score = (expected: string[], heard: string) => align(expected, [heard], 0).statuses[0].score;
+    const score = (expected: string[], heard: string) => align(expected, [heard], 0, strict).statuses[0].score;
     expect(score(["إِلَـٰهِ"], "إله")).toBe(1);
     expect(score(["هَـٰذَا"], "هذا")).toBe(1);
     expect(score(["عَلَىٰ"], "على")).toBe(1);
@@ -39,7 +41,7 @@ describe("aligning a recitation", () => {
 
   it("marks a correct recitation word by word", () => {
     const heard = "قل اعوذ برب الناس ملك الناس".split(" ");
-    const r = align(nas, heard, 0);
+    const r = align(nas, heard, 0, strict);
     expect(r.statuses.every((s) => s.status === "correct")).toBe(true);
     expect(r.next).toBe(6);
   });
@@ -47,72 +49,57 @@ describe("aligning a recitation", () => {
   it("finds a skipped word and a wrong word, and continues from where you are", () => {
     // Skips "ملك"; says "خير" instead of "شر".
     const heard = "قل اعوذ برب الناس الناس اله الناس من خير الوسواس".split(" ");
-    const r = align(nas, heard, 0);
+    const r = align(nas, heard, 0, strict);
     const by = Object.fromEntries(r.statuses.map((s) => [s.index, s.status]));
     expect(by[4]).toBe("skipped"); // ملك
     expect(by[9]).toBe("wrong"); // شر
     expect(r.statuses.filter((s) => s.status !== "correct")).toHaveLength(2);
     expect(r.next).toBe(11);
     // The next chunk carries on from there.
-    const r2 = align(nas, "الخناس الذي يوسوس".split(" "), r.next);
+    const r2 = align(nas, "الخناس الذي يوسوس".split(" "), r.next, strict);
     expect(r2.statuses.map((s) => s.status)).toEqual(["correct", "correct", "correct"]);
   });
 
   it("ignores extra words like the isti'adha and repeating yourself", () => {
     const heard = "اعوذ بالله من الشيطان الرجيم قل اعوذ اعوذ برب الناس".split(" ");
-    const r = align(nas, heard, 0);
+    const r = align(nas, heard, 0, strict);
     expect(r.statuses.filter((s) => s.status !== "correct")).toEqual([]);
     expect(r.next).toBe(4);
-  });
-
-  it("scores each pairing, so only confident matches are trusted from one pass", () => {
-    // A cut-off "الوسواس" ("الوس") looks a bit like "إله" but isn't a confident match.
-    const r = align(nas, ["الوس"], 6);
-    expect(r.statuses[0].score).toBeLessThan(0.75);
-    expect(align(nas, ["اله"], 6).statuses[0].score).toBeGreaterThanOrEqual(0.75);
-  });
-
-  it("forgives one misheard letter in a short word, but not a different word", () => {
-    const heard = "قل اعوذ برب الناس تلك الناس".split(" ");
-    expect(align(nas, heard, 0).statuses.every((s) => s.status === "correct")).toBe(true);
-    expect(align(nas, "قل اعوذ برب البيت".split(" "), 0).statuses[3].status).toBe("wrong");
   });
 
   it("accepts words the mushaf joins and plain Arabic splits (يا أيها), and the other way round", () => {
     // Al-Baqarah 21: يَٰٓأَيُّهَا is one word in the mushaf.
     const baqarah = words(2, 21, 21);
-    const r = align(baqarah, "يا ايها الناس اعبدوا ربكم".split(" "), 0);
+    const r = align(baqarah, "يا ايها الناس اعبدوا ربكم".split(" "), 0, strict);
     expect(r.statuses.map((s) => s.status)).toEqual(["correct", "correct", "correct", "correct"]);
     expect(r.next).toBe(4);
     // Two words heard as one.
-    const r2 = align(nas, "قل اعوذ بربالناس".split(" "), 0);
+    const r2 = align(nas, "قل اعوذ بربالناس".split(" "), 0, strict);
     expect(r2.statuses.map((s) => s.status)).toEqual(["correct", "correct", "correct", "correct"]);
   });
 
   it("pairs a repeated word with its first place, so a skipped ayah is the one flagged", () => {
     // Ayah 2, then ayah 4 (ayah 3 "إله الناس" skipped): "الناس" belongs to ayah 2.
-    const r = align(nas, "ملك الناس من شر الوسواس الخناس".split(" "), 4);
+    const r = align(nas, "ملك الناس من شر الوسواس الخناس".split(" "), 4, strict);
     const by = Object.fromEntries(r.statuses.map((s) => [s.index, s.status]));
     expect([by[4], by[5], by[6], by[7]]).toEqual(["correct", "correct", "skipped", "skipped"]);
     expect(r.next).toBe(12);
   });
 
   it("still catches a skipped word next to a word that was said", () => {
-    const by = Object.fromEntries(align(nas, "قل اعوذ الناس ملك".split(" "), 0).statuses.map((s) => [s.index, s.status]));
+    const by = Object.fromEntries(align(nas, "قل اعوذ الناس ملك".split(" "), 0, strict).statuses.map((s) => [s.index, s.status]));
     expect(by[2]).toBe("skipped"); // برب
     expect(by[3]).toBe("correct");
   });
 
   it("doesn't call the words you haven't reached yet skipped", () => {
-    const r = align(nas, ["قل"], 0);
+    const r = align(nas, ["قل"], 0, strict);
     expect(r.statuses).toEqual([{ index: 0, status: "correct", score: 1, heard: 0 }]);
     expect(r.next).toBe(1);
   });
 });
 
 describe("checking the phone's recognition strictly", () => {
-  const known = quranWords(quran);
-  const strict = { known };
   const at = (surah: number, ayah: number) => q.surahRange(surah)[0] + ayah - 1;
   /** Statuses for a recitation of whole ayahs, as words of the given ayahs (strict, as the phone is checked). */
   const check = (surah: number, ayah: number, heard: string, opts = {}) =>
@@ -122,7 +109,6 @@ describe("checking the phone's recognition strictly", () => {
     const fatiha = words(1, 1, 4); // بسم الله الرحمن الرحيم الحمد لله رب العالمين الرحمن الرحيم مالك يوم الدين
     const heard = "بسم الله الرحمن الرحيم الحمد لله رب العالمين الرحيم الرحيم مالك يوم الدين".split(" ");
     expect(align(fatiha, heard, 0, strict).statuses[8].status).toBe("wrong");
-    expect(align(fatiha, heard, 0).statuses[8].status).toBe("correct");
     // One letter off, but another word: يعلمون for تعلمون, عليه for عليهم, الذي for الذين.
     const baqarah216 = "كتب عليكم القتال وهو كره لكم وعسى أن تكرهوا شيئا وهو خير لكم وعسى أن تحبوا شيئا وهو شر لكم والله يعلم وأنتم لا";
     expect(check(2, 216, `${baqarah216} يعلمون`, { stopped: "end" }).at(-1)).toBe("wrong");

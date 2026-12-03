@@ -341,8 +341,8 @@ const ar: Dict = {
   "Everything you memorized in the last few days (7 by default). New material is fragile, so you recite it every day until it settles.":
     "كل ما حفظته في الأيام القليلة الماضية (7 أيام افتراضياً). الحفظ الجديد هش، لذا تسمّعه كل يوم حتى يثبت.",
   "Manzil (older)": "المراجعة البعيدة (المنزل)",
-  "Everything older, revised in rotation so all of it comes round once per cycle (30 days by default). This is what keeps what you know from fading.":
-    "كل ما هو أقدم، يُراجَع بالتناوب بحيث يمرّ عليه كله مرة في كل دورة (30 يوماً افتراضياً). هذا ما يحفظ ما تعرفه من النسيان.",
+  "Everything older, revised in mushaf order so all of it comes round once per cycle (30 days by default). This is what keeps what you know from fading.":
+    "كل ما هو أقدم، يُراجَع بترتيب المصحف بحيث يمرّ عليه كله مرة في كل دورة (30 يوماً افتراضياً). هذا ما يحفظ ما تعرفه من النسيان.",
   Juz: "الجزء",
   "One of the 30 equal parts of the Quran. Juz 30 is the last, from An-Naba to An-Nas.":
     "واحد من أجزاء القرآن الثلاثين المتساوية. الجزء 30 هو الأخير، من سورة النبأ إلى سورة الناس.",
@@ -393,12 +393,12 @@ const ar: Dict = {
     "قيّمها بصدق (انظر بالأسفل). هذا يحدد متى تعود الصفحة.",
   "Best of all is reciting to someone who can follow along: a teacher, a friend, or a family member. If nobody is around, record yourself and check the recording against the text.":
     "الأفضل على الإطلاق أن تسمّع لشخص يتابعك: معلم أو صديق أو أحد أفراد العائلة. إن لم يكن أحد موجوداً، سجّل صوتك وقارن التسجيل بالنص.",
-  "No mistakes, or one tiny slip you corrected yourself. The page comes back later each time.":
-    "بلا أخطاء، أو زلة صغيرة صححتها بنفسك. الصفحة تعود بعد مدة أطول في كل مرة.",
+  "No mistakes, or one tiny slip you corrected yourself. The page waits for its next turn in the manzil round.":
+    "بلا أخطاء، أو زلة صغيرة صححتها بنفسك. تنتظر الصفحة دورها التالي في جولة المراجعة البعيدة.",
   "You had to look, got stuck, or made several mistakes. The page comes back tomorrow.":
     "اضطررت للنظر، أو توقفت، أو أخطأت عدة مرات. الصفحة تعود غداً.",
-  "Be honest. If you rate Strong after only reading a page, the app spaces it out too far and it slips without you noticing. Even Strong pages come back at least once per manzil cycle.":
-    "كن صادقاً. إن قيّمت «قوي» بعد مجرد قراءة الصفحة، يباعد التطبيق بينها أكثر من اللازم فتضعف دون أن تشعر. حتى الصفحات القوية تعود مرة على الأقل في كل دورة مراجعة بعيدة.",
+  "Be honest. If you rate Strong after only reading a page, it waits a whole round and can slip without you noticing. Every page comes back once per manzil cycle, however you rate it.":
+    "كن صادقاً. إن قيّمت «قوي» بعد مجرد قراءة الصفحة، تنتظر جولة كاملة وقد تضعف دون أن تشعر. كل صفحة تعود مرة في كل دورة مراجعة بعيدة، مهما كان تقييمك.",
   "**Missed a day?** Nothing piles up. Today shows a notice where you choose: shift the plan, take a catch-up day, or pause new material for a while.":
     "**فاتك يوم؟** لا شيء يتراكم. تعرض صفحة اليوم تنبيهاً تختار فيه: تأجيل الخطة، أو يوم استدراك، أو إيقاف الحفظ الجديد مؤقتاً.",
   "**Revision behind?** Overdue pages come first. If the backlog grows, the app halves the new portion or makes the day revision-only until you catch up.":
@@ -733,7 +733,6 @@ const ar: Dict = {
     many: "بعد {n} سنة",
     other: "بعد {n} سنة",
   },
-  "Catch-up day": "يوم استدراك",
   "{from} to {to}": "من {from} إلى {to}",
   "the whole Quran": "القرآن كاملاً",
   "pages {from}–{to}": "الصفحات {from}–{to}",
@@ -937,25 +936,16 @@ const ar: Dict = {
   "Show text": "إظهار النص",
   "Slow and precise, good for memorizing": "بطيء ومتقن، مناسب للحفظ",
   Speed: "السرعة",
-  "Download and start": "نزّل وابدأ",
-  "Downloading… {pct}%": "جارٍ التنزيل… {pct}%",
-  "Getting ready…": "جارٍ التجهيز…",
   Hint: "تلميح",
-  "It checks words (skipped or wrong), not tajweed. It can mishear sometimes, especially with background noise.":
-    "يفحص الكلمات (المتروكة أو الخاطئة)، لا التجويد. قد يخطئ في السماع أحياناً، خاصة مع الضوضاء.",
   "No mistakes. Masha'Allah!": "لا أخطاء. ما شاء الله!",
   Rating: "التقييم",
   "Recite and check couldn't start. Check your internet connection and try again.":
     "تعذّر بدء التسميع والتصحيح. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.",
-  "Recite from memory and the app checks every word.":
-    "سمّع غيباً والتطبيق يتحقق من كل كلمة.",
   Recite: "تسميع",
   "Save as done: {rating}": "احفظ كمنجز: {rating}",
   "Saved ✓": "تم الحفظ ✓",
   "Start reciting": "ابدأ التسميع",
   "Suggested rating:": "التقييم المقترح:",
-  "The microphone is blocked. Allow it for this site in your browser settings, then try again.":
-    "الميكروفون محظور. اسمح به لهذا الموقع من إعدادات المتصفح، ثم حاول مرة أخرى.",
   "{n} hints": {
     zero: "{n} تلميح",
     one: "تلميح واحد",
@@ -1011,25 +1001,13 @@ const ar: Dict = {
     "يُبثّ صوت التلاوة من موقع EveryAyah (everyayah.com) عندما تضغط تشغيل.",
   "Speech recognition is blocked. Allow the microphone (and speech recognition) for this site in your settings, then try again.":
     "التعرّف على الكلام محظور. اسمح بالميكروفون (وبالتعرّف على الكلام) لهذا الموقع من الإعدادات، ثم حاول مرة أخرى.",
-  "Your phone's speech recognition isn't available here. On iPhone, turn on Dictation (Settings › General › Keyboard) and open the app in Safari, or use private mode.":
-    "التعرّف على الكلام في هاتفك غير متاح هنا. على الآيفون: فعّل الإملاء (الإعدادات › عام › لوحة المفاتيح) وافتح التطبيق في Safari، أو استخدم الوضع الخاص.",
-  "Speech recognition needs an internet connection. Check it, or use private mode, which works offline.":
-    "التعرّف على الكلام يحتاج إلى اتصال بالإنترنت. تحقّق منه، أو استخدم الوضع الخاص الذي يعمل دون إنترنت.",
   "No microphone was found.": "لم يُعثر على ميكروفون.",
-  "Use phone recognition instead": "استخدم التعرّف على الكلام في الهاتف بدلاً من ذلك",
-  "Recognized by your phone's speech recognition.": "تمّ التعرّف بواسطة خدمة التعرّف على الكلام في هاتفك.",
-  "Uses your phone's speech recognition (Google or Apple), like voice typing: nothing to download.":
-    "يستخدم التعرّف على الكلام في هاتفك (Google أو Apple)، مثل الكتابة بالصوت: لا شيء لتنزيله.",
-  "Private mode: everything stays on this device.": "الوضع الخاص: كل شيء يبقى على هذا الجهاز.",
-  "Use private mode": "استخدم الوضع الخاص",
   "I can't hear anything. Is the microphone allowed and not muted? Try speaking a little louder.":
     "لا أسمع شيئاً. هل الميكروفون مسموح به وغير مكتوم؟ جرّب أن تتكلم بصوت أعلى قليلاً.",
   "Ayah {n} of {total}": "الآية {n} من {total}",
   "Checking the last part…": "جارٍ التحقق من الجزء الأخير…",
   "Continue reciting": "تابع التسميع",
   Finish: "إنهاء",
-  "It needs a one-time download of about 45–70 MB (best on Wi-Fi). It listens on this device: your voice is never sent anywhere.":
-    "يحتاج إلى تنزيل لمرة واحدة بحجم 45–70 ميغابايت تقريباً (يفضَّل عبر Wi-Fi). يستمع على هذا الجهاز: صوتك لا يُرسل إلى أي مكان.",
   "Listen to {ayah}": "استمع إلى {ayah}",
   "Listening… recite at your normal pace.":
     "جارٍ الاستماع… سمّع بسرعتك المعتادة.",
@@ -1041,15 +1019,6 @@ const ar: Dict = {
     "اضغط على الميكروفون وابدأ التسميع. استخدم المصباح إن توقفت.",
   "The text is hidden. Recite from memory.": "النص مخفي. سمّع غيباً.",
   "What the app heard": "ما سمعه التطبيق",
-  "Speed: about {s} s per check, using the graphics chip.": "السرعة: نحو {s} ث لكل فحص، باستخدام معالج الرسوميات.",
-  "Speed: about {s} s per check, using {n} processor cores.": {
-    zero: "السرعة: نحو {s} ث لكل فحص.",
-    one: "السرعة: نحو {s} ث لكل فحص، باستخدام نواة واحدة من المعالج.",
-    two: "السرعة: نحو {s} ث لكل فحص، باستخدام نواتين من المعالج.",
-    few: "السرعة: نحو {s} ث لكل فحص، باستخدام {n} أنوية من المعالج.",
-    many: "السرعة: نحو {s} ث لكل فحص، باستخدام {n} نواة من المعالج.",
-    other: "السرعة: نحو {s} ث لكل فحص، باستخدام {n} نواة من المعالج.",
-  },
   "{n} mistakes": {
     zero: "لا أخطاء",
     one: "خطأ واحد",
@@ -1141,25 +1110,18 @@ const ar: Dict = {
     many: "{n} سورة كاملة",
     other: "{n} سورة كاملة",
   },
-  "kept a few days longer": "باقية بضعة أيام إضافية",
+  "kept until it's strong": "باقية حتى تثبت",
   "Your next new portion will be lighter, so you can make this one solid.": "سيكون حفظك الجديد التالي أخفّ، لتتمكن من تثبيت هذا.",
   "It comes back tomorrow.": "تعود غداً.",
   "Done today": "المنجز اليوم",
   "Your week in review is ready: what you learned and revised.": "ملخص أسبوعك جاهز: ما حفظته وما راجعته.",
   "See your week": "اطّلع على أسبوعك",
-  "Manzil brings every older page round at least once every {days}. A page you rate weak comes back the next day, and one you rate okay after 3 days; overdue pages come first.":
-    "المراجعة البعيدة تمرّ على كل صفحة قديمة مرة على الأقل كل {days}. الصفحة التي تقيّمها ضعيفة تعود في اليوم التالي، والمقبولة بعد 3 أيام؛ والمتأخرة تأتي أولاً.",
+  "Manzil goes through your older pages in mushaf order, each once every {days}. A page you rate okay also comes back after 3 days, and one you rate weak the next day, on top of the round.":
+    "المراجعة البعيدة تمرّ على صفحاتك القديمة بترتيب المصحف، كل صفحة مرة كل {days}. والصفحة التي تقيّمها مقبولة تعود أيضاً بعد 3 أيام، والضعيفة في اليوم التالي، زيادةً على الدورة.",
   "Today is done. Masha'Allah!": "أنجزت ورد اليوم. ما شاء الله!",
   "You finished Surah {name}!": "أتممت حفظ سورة {name}!",
   "You finished Juz {n}!": "أتممت حفظ الجزء {n}!",
-  "It stays in sabqi {n} more days.": {
-    zero: "تبقى في المراجعة القريبة {n} يوم إضافي.",
-    one: "تبقى في المراجعة القريبة يوماً إضافياً.",
-    two: "تبقى في المراجعة القريبة يومين إضافيين.",
-    few: "تبقى في المراجعة القريبة {n} أيام إضافية.",
-    many: "تبقى في المراجعة القريبة {n} يوماً إضافياً.",
-    other: "تبقى في المراجعة القريبة {n} يوم إضافي.",
-  },
+  "It stays in sabqi until you rate it strong.": "تبقى في المراجعة القريبة حتى تقيّمها قوية.",
   "Next time in about {n} days.": {
     zero: "المرة القادمة بعد {n} يوم تقريباً.",
     one: "المرة القادمة بعد يوم واحد.",
@@ -1217,10 +1179,10 @@ const ar: Dict = {
   "A few hesitations or small mistakes, but you got through. The page comes back in 3 days.":
     "بعض التردد أو أخطاء صغيرة، لكنك أكملت. تعود الصفحة بعد 3 أيام.",
   "What a rating changes:": "ما الذي يغيّره التقييم:",
-  "**Manzil:** the page comes back when the rating says, ahead of the rest.":
-    "**المراجعة البعيدة:** تعود الصفحة في الموعد الذي يحدده التقييم، قبل غيرها.",
-  "**Sabqi:** a weak page stays in sabqi 3 more days before it moves on to manzil.":
-    "**المراجعة القريبة:** تبقى الصفحة الضعيفة فيها 3 أيام إضافية قبل أن تنتقل إلى المراجعة البعيدة.",
+  "**Manzil:** an okay page comes back in 3 days and a weak one tomorrow, on top of that day's pages in the round.":
+    "**المراجعة البعيدة:** تعود الصفحة المتوسطة بعد 3 أيام والضعيفة غداً، زيادةً على صفحات ذلك اليوم في الجولة.",
+  "**Sabqi:** a page rated okay or weak stays in sabqi until you rate it strong, then moves on to manzil.":
+    "**المراجعة القريبة:** الصفحة التي تقيّمها متوسطة أو ضعيفة تبقى فيها حتى تقيّمها قوية، ثم تنتقل إلى المراجعة البعيدة.",
   "**Sabaq:** if a new portion felt weak, the next one is lighter, so you can make it solid first.":
     "**الحفظ الجديد:** إن كان المقطع الجديد ضعيفاً، يكون التالي أخفّ لتثبّته أولاً.",
   "Continue where you left off": "تابع من حيث توقفت",
@@ -1249,8 +1211,8 @@ const ar: Dict = {
     many: "وصلت إلى {n} آية!",
     other: "وصلت إلى {n} آية!",
   },
-  "**Recite and check** listens through your microphone only while you recite. By default it uses your phone's own speech recognition (Google on Android and in Chrome, Apple on iPhone and in Safari): like voice typing, your recitation is sent to them to be turned into text. In private mode, the recognition runs on your device instead and your voice is never sent anywhere; the first time, its speech model (about 45–70 MB) downloads from Hugging Face. The app itself never records or keeps your voice. To help fix problems you can save a recording of a recitation: it holds only the text your phone heard and when, never sound, and it stays on your device unless you send it yourself.":
-    "**التسميع والتصحيح** يستمع عبر الميكروفون فقط أثناء التسميع. افتراضياً يستخدم خدمة التعرّف على الكلام في هاتفك (Google على أندرويد وفي Chrome، وApple على الآيفون وفي Safari): كما في الكتابة بالصوت، تُرسَل تلاوتك إليهم لتحويلها إلى نص. في الوضع الخاص يعمل التعرّف على الكلام على جهازك بدلاً من ذلك ولا يُرسل صوتك إلى أي مكان؛ وفي المرة الأولى يُنزَّل نموذج الكلام (حوالي 45–70 ميغابايت) من Hugging Face. التطبيق نفسه لا يسجّل صوتك ولا يحتفظ به. وللمساعدة في إصلاح المشكلات يمكنك حفظ تسجيل لتسميع ما: فيه فقط النص الذي سمعه هاتفك ومتى، دون أي صوت، ويبقى على جهازك إلا إذا أرسلته بنفسك.",
+  "**Recite and check** listens through your microphone only while you recite. It uses your phone's own speech recognition (Google on Android and in Chrome, Apple on iPhone and in Safari): like voice typing, your recitation is sent to them to be turned into text. The app itself never records or keeps your voice. To help fix problems you can save a recording of a recitation: it holds only the text your phone heard and when, never sound, and it stays on your device unless you send it yourself.":
+    "**التسميع والتصحيح** يستمع عبر الميكروفون فقط أثناء التسميع. يستخدم خدمة التعرّف على الكلام في هاتفك (Google على أندرويد وفي Chrome، وApple على الآيفون وفي Safari): كما في الكتابة بالصوت، تُرسَل تلاوتك إليهم لتحويلها إلى نص. التطبيق نفسه لا يسجّل صوتك ولا يحتفظ به. وللمساعدة في إصلاح المشكلات يمكنك حفظ تسجيل لتسميع ما: فيه فقط النص الذي سمعه هاتفك ومتى، دون أي صوت، ويبقى على جهازك إلا إذا أرسلته بنفسك.",
   "Previous page": "الصفحة السابقة",
   "Next page": "الصفحة التالية",
   "You'll start on this page": "ستبدأ من هذه الصفحة",
@@ -1261,6 +1223,76 @@ const ar: Dict = {
   "Save a recording of this recitation": "احفظ تسجيلاً لهذا التسميع",
   "Something not right? The recording has what your phone heard and when (no sound). Send it along when you report a problem.":
     "هل هناك خلل؟ يحتوي التسجيل على ما سمعه هاتفك ومتى (دون صوت). أرسله مع بلاغك عن المشكلة.",
+  "Hide the text": "إخفاء النص",
+  "Show the text": "إظهار النص",
+  "Start again": "ابدأ من جديد",
+  "the text was shown": "ظهر النص",
+  "Open the app in Safari or Chrome (on iPhone, Safari or the home-screen app).": "افتح التطبيق في Safari أو Chrome (على الآيفون: Safari أو التطبيق من الشاشة الرئيسية).",
+  "Recite and check uses your browser's speech recognition, and this browser has none.": "التسميع والتصحيح يستخدم خدمة التعرّف على الكلام في المتصفح، وهذا المتصفح لا يوفّرها.",
+  "Speech recognition needs an internet connection. Check it and try again.": "التعرّف على الكلام يحتاج إلى اتصال بالإنترنت. تحقّق منه وحاول مرة أخرى.",
+  "Your phone's speech recognition isn't available here. On iPhone, turn on Dictation (Settings › General › Keyboard) and open the app in Safari.": "التعرّف على الكلام في هاتفك غير متاح هنا. على الآيفون فعّل الإملاء (الإعدادات › عام › لوحة المفاتيح) وافتح التطبيق في Safari.",
+  "{n} more pages are due, but they wait for the next days so today stays about the size you usually do. New and weak pages come first.": {
+    zero: "لا صفحات أخرى مستحقة.",
+    one: "صفحة أخرى مستحقة، لكنها تنتظر الأيام القادمة كي يبقى يومك بحجمه المعتاد. الجديد والضعيف أولاً.",
+    two: "صفحتان أخريان مستحقتان، لكنها تنتظر الأيام القادمة كي يبقى يومك بحجمه المعتاد. الجديد والضعيف أولاً.",
+    few: "{n} صفحات أخرى مستحقة، لكنها تنتظر الأيام القادمة كي يبقى يومك بحجمه المعتاد. الجديد والضعيف أولاً.",
+    many: "{n} صفحة أخرى مستحقة، لكنها تنتظر الأيام القادمة كي يبقى يومك بحجمه المعتاد. الجديد والضعيف أولاً.",
+    other: "{n} صفحة أخرى مستحقة، لكنها تنتظر الأيام القادمة كي يبقى يومك بحجمه المعتاد. الجديد والضعيف أولاً.",
+  },
+  "Do them today too": "راجعها اليوم أيضاً",
+  "**A day too full?** A day stays about the size you usually do. If pages pile up (ones you skipped, or brought back by your ratings), the rest waits for the next days: new and recent pages first, then weak ones, then the manzil round, then okay ones. Today says how many wait, and you can add them anyway.":
+    "**يوم مزدحم أكثر من اللازم؟** يبقى يومك بالحجم الذي اعتدته تقريباً. إذا تراكمت الصفحات (ما تخطيته، أو ما أعادته تقييماتك)، ينتظر الباقي الأيام القادمة: الجديد والحديث أولاً، ثم الضعيف، ثم جولة المراجعة البعيدة، ثم المتوسط. تُظهر صفحة اليوم كم صفحة تنتظر، ويمكنك إضافتها رغم ذلك.",
+  "Finish today's list to earn ayah {n} of {total} for your collection.": "أكمل قائمة اليوم لتنال الآية {n} من {total} في مجموعتك.",
+  "Finish today's list to earn today's ayah.": "أكمل قائمة اليوم لتنال آية اليوم.",
+  "New in your collection: ayah {n} of {total}": "جديد في مجموعتك: الآية {n} من {total}",
+  "Today's ayah": "آية اليوم",
+  "{n} days in a row!": {
+    zero: "{n} يوم متتالٍ!",
+    one: "يوم واحد!",
+    two: "يومان متتاليان!",
+    few: "{n} أيام متتالية!",
+    many: "{n} يوماً متتالياً!",
+    other: "{n} يوم متتالٍ!",
+  },
+  "{n} more days to a {mark}-day streak.": {
+    zero: "بقي {n} يوم لتصل إلى {mark} يوماً متتالياً.",
+    one: "بقي يوم واحد لتصل إلى {mark} يوماً متتالياً.",
+    two: "بقي يومان لتصل إلى {mark} يوماً متتالياً.",
+    few: "بقيت {n} أيام لتصل إلى {mark} يوماً متتالياً.",
+    many: "بقي {n} يوماً لتصل إلى {mark} يوماً متتالياً.",
+    other: "بقي {n} يوم لتصل إلى {mark} يوماً متتالياً.",
+  },
+  "Your collection": "مجموعتك",
+  "Each day you finish everything on your list earns an ayah about the Quran for your collection.":
+    "كل يوم تُكمل فيه كل ما في قائمتك تنال آية عن القرآن تُضاف إلى مجموعتك.",
+  "{n} more to collect: finish a day to earn the next.": "بقي {n} لتجمعها: أكمل يوماً لتنال التالية.",
+  "You've collected them all. Masha'Allah! They now come round again, one each day you finish.":
+    "جمعتها كلها، ما شاء الله! وهي الآن تعود من جديد، آية لكل يوم تُكمله.",
+  "Show only the newest": "اعرض الأحدث فقط",
+  "Show all {n}": "اعرض الـ{n} كلها",
+  "We will make you recite, so you will not forget.": "",
+  "Rather, it is clear verses in the hearts of those given knowledge. None reject Our verses except the wrongdoers.": "",
+  "Exalted is Allah, the True King. Do not hasten with the Quran before its revelation to you is complete, and say: My Lord, increase me in knowledge.": "",
+  "Upon Us is its gathering and its recitation.": "",
+  "As for those who strive for Us, We will surely guide them to Our ways. Allah is with those who do good.": "",
+  "This Quran guides to what is most upright, and gives good news to the believers who do good that they will have a great reward.": "",
+  "The disbelievers say: Why was the Quran not sent down to him all at once? It is so, to make your heart firm with it, and We have set it out in stages.": "",
+  "Those who recite the Book of Allah, keep up the prayer and give of what We have provided them, secretly and openly, hope for a trade that will never fail.": "",
+  "O you who believe, seek help through patience and prayer. Allah is with the patient.": "",
+  "O people, there has come to you an admonition from your Lord, a healing for what is in the hearts, and guidance and mercy for the believers.": "",
+  "Say: In the grace of Allah and His mercy, in that let them rejoice. It is better than all they gather.": "",
+  "We send down in the Quran what is healing and mercy for the believers.": "",
+  "And be patient, for Allah does not let the reward of those who do good be lost.": "",
+  "The believers are those whose hearts tremble when Allah is mentioned, whose faith grows when His verses are recited to them, and who rely on their Lord.": "",
+  "When the Quran is recited, listen to it and be silent, so that you may receive mercy.": "",
+  "Had We sent down this Quran on a mountain, you would have seen it humbled, split apart in awe of Allah. Such examples We give people so they may reflect.": "",
+  "Do they not reflect on the Quran, or are there locks on their hearts?": "",
+  "Read in the name of your Lord who created.": "",
+  "It is truly a noble Quran.": "",
+  "When you recite the Quran, seek refuge in Allah from Satan, the outcast.": "",
+  "O you who believe, remember Allah often.": "",
+  "Whoever does an atom's weight of good will see it.": "",
+  "Our Lord, do not let our hearts swerve after You have guided us, and grant us mercy from You. You are the Giver.": "",
 };
 
 export default ar;

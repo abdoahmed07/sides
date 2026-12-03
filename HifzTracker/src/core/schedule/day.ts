@@ -3,18 +3,22 @@
  *   - Sabaq:  the next new portion (respecting weekday/exception intensity),
  *             lighter after a new portion that was rated weak.
  *   - Sabqi:  pages that received new material in the last N days, and pages
- *             kept there a few days longer after a weak rating.
- *   - Manzil: pages rated weak or okay come back on the day they're due, on top
- *             of a slice of older pages sized so all of them come round once
- *             per cycle, most overdue (and weak) first.
- * Overdue revision takes priority: a large backlog halves or pauses new work.
+ *             kept there after an okay or weak rating, until rated strong.
+ *   - Manzil: a round through all older pages in mushaf order, each once per
+ *             cycle: as many pages a day as that takes, at least one. The round
+ *             goes on from where it left off (a missed day just waits). Pages
+ *             rated okay or weak come back on top (in 3 days, or tomorrow).
+ * Revision far behind halves or pauses new work.
+ *
+ * A day doesn't grow much past its usual size: what's piled up (come-backs, pages kept in sabqi) waits for
+ * the next days, in order of priority (see `limitDay`).
  */
 import { addDays, diffDays, type IsoDate } from "../dates";
 import type { QuranIndex } from "../quran";
 import { dayIntensity, type DayIntensity } from "../plan/engine";
 import type { PlanConfig, RevisionLevel } from "../plan/schema";
 import { buildSequence, takePortion } from "../plan/sequence";
-import { OKAY_DAYS, type MemUnit } from "../srs";
+import type { MemUnit } from "../srs";
 import { tx } from "@/i18n";
 
 export type DayPlan = {
@@ -24,7 +28,11 @@ export type DayPlan = {
   /** Why the sabaq is smaller than usual (or missing), if it is. */
   sabaqNote: string | null;
   sabqi: number[]; // pages
-  manzil: number[]; // pages
+  manzil: number[]; // pages: today's turn of the round, then come-backs
+  /** Of manzil, the pages back early after an okay or weak rating (not their turn in the round). */
+  comebacks: number[];
+  /** Pages due today that wait for another day, so the day stays about its usual size (by priority). */
+  waiting: number[];
   overdueLines: number;
   manzilQuotaLines: number;
 };
@@ -41,7 +49,7 @@ export function unitLines(u: MemUnit, q: QuranIndex): number {
   return q.linesOf(u.ayahs);
 }
 
-/** Whether a page is in sabqi on a day: new material in the last N days, or kept there after a weak rating. */
+/** Whether a page is in sabqi on a day: new material in the last N days, or kept there until rated strong. */
 export function inSabqi(u: MemUnit, date: IsoDate, windowDays: number): boolean {
   if (u.lastAdded >= date) return false;
   return u.lastAdded > addDays(date, -windowDays) || (!!u.holdUntil && u.holdUntil >= date);
@@ -52,10 +60,90 @@ export function comesBack(u: MemUnit, date: IsoDate): boolean {
   return u.lastRevised !== null && (u.strength === "weak" || u.strength === "okay") && u.nextDue <= date;
 }
 
+/** A fixed day to count from, so the pages a day come out evenly (some days one more) over the cycle. */
+const EPOCH: IsoDate = "2024-01-01";
+
+/**
+ * How many pages of the round today: all of them once per cycle, at least one a day (so with fewer pages
+ * than days, one a day and the round comes sooner). With more, some days one more, evenly.
+ */
+export function roundSize(pages: number, cycleDays: number, date: IsoDate): number {
+  if (pages <= cycleDays) return Math.min(1, pages);
+  const d = diffDays(EPOCH, date);
+  return Math.floor(((d + 1) * pages) / cycleDays) - Math.floor((d * pages) / cycleDays);
+}
+
+/**
+ * The round's order from today: manzil's pages in mushaf order, starting after the last page revised as
+ * its turn before today (and round again from the start).
+ */
+export function roundOrder(pool: MemUnit[], date: IsoDate): MemUnit[] {
+  const sorted = [...pool].sort((a, b) => a.page - b.page);
+  // Before any page has had a round turn (data from before the round), go on from the last page revised.
+  const anyTurn = sorted.some((u) => u.lastRound);
+  const turnOf = (u: MemUnit) => (anyTurn ? u.lastRound : u.lastRevised);
+  let latest = "";
+  let after = 0;
+  for (const u of sorted) {
+    const t = turnOf(u);
+    if (t && t < date && (t > latest || (t === latest && u.page > after))) {
+      latest = t;
+      after = u.page;
+    }
+  }
+  return [...sorted.filter((u) => u.page > after), ...sorted.filter((u) => u.page <= after)];
+}
+
+/** Manzil's pages on a day: older than sabqi. */
+export function manzilPool(config: PlanConfig, units: MemUnit[], date: IsoDate): MemUnit[] {
+  return units.filter((u) => u.lastAdded < date && !inSabqi(u, date, config.sabqiWindowDays));
+}
+
 export type DayOptions = {
   /** The last new portion was rated weak: make today's lighter, so it can be made solid first. */
   lighterSabaq?: boolean;
+  /**
+   * How many things you usually do in a day (from your recent days): the day can be that big. Without
+   * it (or when it's less), the plan's usual day and one more. `Infinity`: everything due, nothing waits.
+   */
+  usual?: number;
 };
+
+/** The order things are kept in when a day is too full (first kept first). */
+type Due = { page: number; rank: number };
+const RANK = {
+  /** Sabqi's pages with material from the last few days: new, so the most fragile. */
+  fresh: 0,
+  /** Kept in sabqi after a weak rating, then after an okay one. */
+  keptWeak: 1,
+  keptOkay: 2,
+  /** Back early in manzil after a weak rating. */
+  backWeak: 3,
+  /** Today's turn of the manzil round. */
+  turn: 4,
+  /** Back early in manzil after an okay rating. */
+  backOkay: 5,
+} as const;
+
+/**
+ * Which of the day's pages fit in `limit` things (the new portion counts as one, and always comes first),
+ * by priority: what was memorized lately, then what's weak, then the round, then what was only okay.
+ * Fresh sabqi pages and the new portion are never left out. The rest waits: a come-back or a page kept
+ * in sabqi stays due, and the round goes on from a page that waited, so nothing is lost, only later.
+ */
+export function limitDay(due: Due[], sabaq: boolean, limit: number): { kept: Set<number>; waiting: number[] } {
+  const order = [...due].sort((a, b) => a.rank - b.rank);
+  let room = limit - (sabaq ? 1 : 0);
+  const kept = new Set<number>();
+  const waiting: number[] = [];
+  for (const d of order) {
+    if (d.rank === RANK.fresh || room > 0) {
+      kept.add(d.page);
+      room--;
+    } else waiting.push(d.page);
+  }
+  return { kept, waiting };
+}
 
 export function buildDay(config: PlanConfig, q: QuranIndex, units: MemUnit[], date: IsoDate, opts: DayOptions = {}): DayPlan {
   const intensity = dayIntensity(config, date);
@@ -63,46 +151,24 @@ export function buildDay(config: PlanConfig, q: QuranIndex, units: MemUnit[], da
 
   const sabqiUnits = units.filter((u) => inSabqi(u, date, config.sabqiWindowDays));
   const sabqiPages = new Set(sabqiUnits.map((u) => u.page));
-  const older = units.filter((u) => !sabqiPages.has(u.page) && u.lastAdded < date);
+  const older = manzilPool(config, units, date);
 
-  // Manzil: quota of lines per day so the whole older portion cycles in manzilCycleDays.
-  const olderLines = older.reduce((s, u) => s + unitLines(u, q), 0);
-  const manzilQuotaLines = Math.ceil((olderLines / config.manzilCycleDays) * MANZIL_FACTOR[intensity.revision]);
-  const byPriority = [...older].sort(
-    (a, b) =>
-      Number(comesBack(b, date)) - Number(comesBack(a, date)) ||
-      a.nextDue.localeCompare(b.nextDue) ||
-      weakFirst(a) - weakFirst(b) ||
-      a.page - b.page,
-  );
-  const manzil: number[] = [];
-  let taken = 0;
-  for (const u of byPriority) {
-    const l = unitLines(u, q);
-    const isDue = u.nextDue <= date;
-    // A page rated weak or okay that's due: always, on top of the day's share (it was promised, and the
-    // rest of the round keeps its pace).
-    if (comesBack(u, date)) {
-      manzil.push(u.page);
-      continue;
-    }
-    // Catch-up day: every due page.
-    if (intensity.revision === "extra" && isDue) {
-      manzil.push(u.page);
-      taken += l;
-      continue;
-    }
-    if (manzilQuotaLines <= 0) break;
-    if (taken >= manzilQuotaLines) break;
-    // Not due yet and revised in the last few days: don't bring it forward (it comes back when its rating says).
-    if (!isDue && u.lastRevised && diffDays(u.lastRevised, date) < OKAY_DAYS) continue;
-    manzil.push(u.page);
-    taken += l;
-  }
-  // Backlog = overdue pages that did not fit today.
-  const inManzil = new Set(manzil);
+  // Manzil: today's turn of the round, then pages back early after an okay or weak rating.
+  const factor = MANZIL_FACTOR[intensity.revision];
+  const size = roundSize(older.length, config.manzilCycleDays, date);
+  const turn = roundOrder(older, date).slice(0, factor === 0 ? 0 : Math.max(1, Math.round(size * factor)));
+  const inTurn = new Set(turn.map((u) => u.page));
+  const comebacks = older
+    .filter((u) => comesBack(u, date) && !inTurn.has(u.page))
+    .map((u) => u.page)
+    .sort((a, b) => a - b);
+  const manzil = [...turn.map((u) => u.page), ...comebacks];
+  const manzilQuotaLines = turn.reduce((s, u) => s + unitLines(u, q), 0);
+  // Behind: pages whose last turn was well over a cycle ago (and aren't today's). A page that hasn't had a
+  // turn yet isn't behind: the round gets to it.
+  const longAgo = addDays(date, -(config.manzilCycleDays + 7));
   const overdueLines = older
-    .filter((u) => u.nextDue < date && !inManzil.has(u.page))
+    .filter((u) => !inTurn.has(u.page) && !!u.lastRound && u.lastRound < longAgo)
     .reduce((s, u) => s + unitLines(u, q), 0);
 
   // New material, reduced when revision is behind.
@@ -136,13 +202,35 @@ export function buildDay(config: PlanConfig, q: QuranIndex, units: MemUnit[], da
 
   const sabqi = [...sabqiPages].sort((a, b) => a - b);
   if (intensity.revision === "none") {
-    return { date, intensity, sabaq, sabaqNote, sabqi: [], manzil: [], overdueLines, manzilQuotaLines: 0 };
+    return { date, intensity, sabaq, sabaqNote, sabqi: [], manzil: [], comebacks: [], waiting: [], overdueLines, manzilQuotaLines: 0 };
   }
-  return { date, intensity, sabaq, sabaqNote, sabqi, manzil, overdueLines, manzilQuotaLines };
-}
 
-function weakFirst(u: MemUnit) {
-  return u.strength === "weak" ? 0 : u.strength === "okay" ? 1 : u.strength === null ? 2 : 3;
+  // Not much more than a usual day: the rest waits (not on a catch-up day, which is for doing more).
+  const fresh = (u: MemUnit) => u.lastAdded > addDays(date, -config.sabqiWindowDays);
+  const due: Due[] = [
+    ...sabqiUnits.map((u) => ({ page: u.page, rank: fresh(u) ? RANK.fresh : u.strength === "weak" ? RANK.keptWeak : RANK.keptOkay })),
+    ...turn.map((u) => ({ page: u.page, rank: RANK.turn })),
+    ...older
+      .filter((u) => comebacks.includes(u.page))
+      .map((u) => ({ page: u.page, rank: u.strength === "weak" ? RANK.backWeak : RANK.backOkay })),
+  ];
+  const usualDay = (sabaq ? 1 : 0) + sabqiUnits.filter(fresh).length + turn.length;
+  const limit = intensity.revision === "extra" ? Infinity : Math.max(usualDay + 1, opts.usual ?? 0);
+  const { kept, waiting } = limitDay(due, !!sabaq, limit);
+  const keep = (p: number) => kept.has(p);
+  const keptTurn = turn.filter((u) => keep(u.page));
+  return {
+    date,
+    intensity,
+    sabaq,
+    sabaqNote,
+    sabqi: sabqi.filter(keep),
+    manzil: manzil.filter(keep),
+    comebacks: comebacks.filter(keep),
+    waiting: waiting.sort((a, b) => a - b),
+    overdueLines,
+    manzilQuotaLines: keptTurn.reduce((s, u) => s + unitLines(u, q), 0),
+  };
 }
 
 /** Recent additions (for the forecast's sabqi estimate). */

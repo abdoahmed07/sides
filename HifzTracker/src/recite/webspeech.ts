@@ -3,7 +3,7 @@
  * Google on Android and in Chrome, Apple on iPhone and in Safari. Nothing to
  * download, it's trained on all kinds of voices, and words come back while
  * you're still speaking. Like voice typing, the audio is processed by Google
- * or Apple; the private mode (on-device model) is the alternative.
+ * or Apple.
  *
  * Browsers differ, so this smooths them out:
  *  - Chrome sends the text in pieces, each marked final once it's settled.
