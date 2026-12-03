@@ -81,6 +81,24 @@ describe("following what the phone writes", () => {
     expect(status).toEqual(Array(6).fill("correct"));
   });
 
+  it("counts a word the phone keeps writing as another when you say you said it right, and goes on", () => {
+    // Al-Baqarah 2:8: an iPhone writes ءَامَنَّا as "أما", however often it's said.
+    const { h, status } = hearing(words(2, 8, 8));
+    h.hear("ومن الناس من يقول أما");
+    h.settle(false);
+    expect(status[4]).toBe("wrong");
+    h.newSession();
+    h.hear("أما");
+    h.settle(false);
+    expect(status[4]).toBe("wrong");
+    h.markRight(4);
+    expect(status[4]).toBe("correct");
+    h.newSession();
+    h.hear("بالله وباليوم الآخر وما هم بمؤمنين");
+    h.settle(true);
+    expect(status.every((s) => s === "correct")).toBe(true);
+  });
+
   it("still calls a wrong word a mistake", () => {
     const { h, status } = hearing(words(114, 1, 2));
     h.hear("قل أعوذ برب الفلق ملك الناس");

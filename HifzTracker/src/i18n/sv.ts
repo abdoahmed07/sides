@@ -1065,6 +1065,8 @@ const sv: Dict = {
   "Whoever does an atom's weight of good will see it.": "Den som har gjort gott, så mycket som ett stoftkorn väger, ska få se det.",
   "Our Lord, do not let our hearts swerve after You have guided us, and grant us mercy from You. You are the Giver.":
     "Vår Herre, låt inte våra hjärtan vika av sedan Du har väglett oss, och skänk oss nåd från Dig. Du är Den som ger.",
+  "The phone didn't catch that word. Say it again, or:": "Telefonen uppfattade inte ordet. Säg det igen, eller:",
+  "I said it right": "Jag sa det rätt",
 };
 
 export default sv;

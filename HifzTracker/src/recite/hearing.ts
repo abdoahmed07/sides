@@ -221,6 +221,12 @@ export class Hearing {
     if (fixed.length) this.turnRight(fixed, "said-again");
   }
 
+  /** You say you said a word right that the phone didn't catch: it's right, and you go on from it. */
+  markRight(index: number) {
+    this.right.add(index);
+    this.turnRight([index], "marked-right");
+  }
+
   /** Words settled as mistakes that turn out right. */
   private turnRight(indices: number[], why: string) {
     const fixed = indices.filter((i) => this.mistakes.has(i));

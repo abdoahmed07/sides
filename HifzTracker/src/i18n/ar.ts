@@ -1293,6 +1293,8 @@ const ar: Dict = {
   "O you who believe, remember Allah often.": "",
   "Whoever does an atom's weight of good will see it.": "",
   "Our Lord, do not let our hearts swerve after You have guided us, and grant us mercy from You. You are the Giver.": "",
+  "The phone didn't catch that word. Say it again, or:": "لم يلتقط الهاتف هذه الكلمة. أعِدها، أو:",
+  "I said it right": "قلتها صحيحة",
 };
 
 export default ar;

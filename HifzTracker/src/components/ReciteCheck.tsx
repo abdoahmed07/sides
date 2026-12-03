@@ -599,6 +599,15 @@ export function ReciteCheck({
   };
 
   const done = phase === "done";
+  /**
+   * Waiting on a word the phone wrote as something else (it's settled as a mistake, but you haven't gone
+   * on): you may have said it right. Not marking mistakes only; marking, it shows as a mistake already.
+   */
+  const notCaught =
+    !mark &&
+    (phase === "listening" || phase === "paused") &&
+    view.next < words.length &&
+    (status[view.next] === "wrong" || status[view.next] === "skipped");
   // The next word still hidden: where you are, and where the hint helps.
   const nextHidden = view.next;
 
@@ -621,6 +630,13 @@ export function ReciteCheck({
     },
     [],
   );
+
+  /** "I said it right" while waiting on a word: it counts, and the phone's spelling counts there next time. */
+  const saidRight = () => {
+    const i = view.next;
+    hearing.current?.markRight(i);
+    fix(i);
+  };
 
   /** The page shown: while reciting, the one you're on; otherwise the one picked (where you paused or finished). */
   const shownPage = phase === "listening" || phase === "finishing" ? pageOf(Math.min(nextHidden, words.length - 1)) : Math.min(page, pages.length - 1);
@@ -821,6 +837,13 @@ export function ReciteCheck({
             <p className="text-center text-xs text-muted" aria-live="polite">
               {phase === "finishing" ? (
                 t("Checking the last part…")
+              ) : notCaught ? (
+                <>
+                  {t("The phone didn't catch that word. Say it again, or:")}{" "}
+                  <button className="font-medium text-accent underline underline-offset-2" onClick={saidRight}>
+                    {t("I said it right")}
+                  </button>
+                </>
               ) : quiet && listening ? (
                 <span className="text-warn">
                   {t(
