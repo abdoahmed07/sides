@@ -1,0 +1,25 @@
+{
+  // The mailbox to read. iCloud is imap.mail.me.com, Gmail is imap.gmail.com.
+  "mailHost": "imap.mail.me.com",
+  "mailPort": 993,
+  "mailUser": "",
+  // The password is in the Mac's Keychain under this name, never in this file.
+  "keychainService": "inbox-mail",
+
+  // Folders never read. Junk, trash and drafts are skipped anyway.
+  "skipFolders": [],
+
+  // How far back to keep email for search the first time (0 is all of it),
+  // and how far back the local AI sorts the inbox. Older email only gets the rules.
+  "searchDaysBack": 365,
+  "sortDaysBack": 30,
+  "checkMinutes": 15,
+
+  // The local AI.
+  "ollamaUrl": "http://127.0.0.1:11434",
+  "model": "gemma4:12b",
+  // Your name, at the end of reply drafts.
+  "name": "",
+  // A line about you, so the AI knows what matters to you. For example "I study at a university and I'm looking for a job".
+  "aboutMe": ""
+}

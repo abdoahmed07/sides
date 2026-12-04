@@ -1,0 +1,32 @@
+{
+  "total": { "value": 4 },
+  "hits": [
+    {
+      "id": "100",
+      "headline": "  Junior utvecklare  ",
+      "webpage_url": "https://arbetsformedlingen.se/platsbanken/annonser/100",
+      "description": { "text": "Vi söker en junior utvecklare som kan TypeScript och React. Erfarenhet är inget krav." },
+      "employer": { "name": "Testbolaget AB", "email": "hr@testbolaget.se", "phone_number": "070-000 00 00" },
+      "application_details": { "url": "https://jobs.testbolaget.se/100", "email": null },
+      "application_contacts": [ { "name": "Anna Andersson", "email": "anna@testbolaget.se", "telephone": "070-111 11 11" } ],
+      "working_hours_type": { "label": "Deltid" },
+      "workplace_model": { "label": "Hybridarbete" },
+      "workplace_address": { "municipality": "Stockholm", "region": "Stockholms län" },
+      "experience_required": false,
+      "publication_date": "2026-12-01T09:00:00",
+      "application_deadline": "2026-12-20T23:59:59",
+      "removed": false
+    },
+    {
+      "id": "101",
+      "headline": "Senior arkitekt",
+      "webpage_url": "https://arbetsformedlingen.se/platsbanken/annonser/101",
+      "description": { "text": "Du har minst 8 års erfarenhet av Java." },
+      "workplace_address": { "municipality": "Göteborg", "region": "Västra Götalands län" },
+      "experience_required": true,
+      "application_deadline": "2026-12-10T23:59:59"
+    },
+    { "headline": "No id, so this one is skipped", "webpage_url": "https://example.com" },
+    { "id": "103", "headline": "Removed ad", "webpage_url": "https://example.com/103", "removed": true }
+  ]
+}

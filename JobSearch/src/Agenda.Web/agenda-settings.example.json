@@ -1,0 +1,19 @@
+{
+  // Your iCloud account. The app-specific password is in the Mac's Keychain
+  // under keychainService, never in this file.
+  "user": "",
+  "keychainService": "agenda-icloud",
+  "timeZone": "Europe/Stockholm",
+
+  // Where new events go until you pick another one on the page.
+  "defaultCalendar": "",
+
+  // Send yourself an email with one of these words in the subject, and a
+  // screenshot, a photo or some text, and it becomes an event.
+  "mailWords": ["cal", "kalender", "calendar"],
+  "mailCheckMinutes": 2,
+
+  // The local AI that reads pictures and text.
+  "ollamaUrl": "http://127.0.0.1:11434",
+  "model": "gemma4:12b"
+}

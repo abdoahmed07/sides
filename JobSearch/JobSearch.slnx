@@ -1,0 +1,18 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Agenda.Core/Agenda.Core.csproj" />
+    <Project Path="src/Agenda.Web/Agenda.Web.csproj" />
+    <Project Path="src/Dashboard.Web/Dashboard.Web.csproj" />
+    <Project Path="src/Inbox.Core/Inbox.Core.csproj" />
+    <Project Path="src/Inbox.Web/Inbox.Web.csproj" />
+    <Project Path="src/JobSearch.Cli/JobSearch.Cli.csproj" />
+    <Project Path="src/JobSearch.Core/JobSearch.Core.csproj" />
+    <Project Path="src/JobSearch.Web/JobSearch.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Agenda.Tests/Agenda.Tests.csproj" />
+    <Project Path="tests/Dashboard.Tests/Dashboard.Tests.csproj" />
+    <Project Path="tests/Inbox.Tests/Inbox.Tests.csproj" />
+    <Project Path="tests/JobSearch.Tests/JobSearch.Tests.csproj" />
+  </Folder>
+</Solution>

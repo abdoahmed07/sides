@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inbox</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Inbox</h1>
+    <div class="status">
+      <span id="statusText" aria-live="polite"></span>
+      <button class="btn" id="checkNow" type="button">Check now</button>
+    </div>
+  </header>
+
+  <main>
+    <p class="problem" id="problem" role="alert" hidden></p>
+
+    <section class="setup" id="setup" hidden>
+      <h2>Connect your mailbox</h2>
+      <p id="setupText"></p>
+      <ol class="steps" id="setupSteps"></ol>
+    </section>
+
+    <form class="search" id="searchForm" role="search">
+      <input id="q" type="search" placeholder="Search all your email" aria-label="Search all your email" autocomplete="off">
+      <label class="check"><input type="checkbox" id="qImportant"> Only important</label>
+      <select id="qSort" aria-label="Sort results">
+        <option value="best">Best match</option>
+        <option value="newest">Newest first</option>
+      </select>
+    </form>
+
+    <nav class="tabs" role="tablist" id="tabs">
+      <button type="button" role="tab" data-view="important" aria-selected="true">Important <b id="nImportant"></b></button>
+      <button type="button" role="tab" data-view="all" aria-selected="false">Everything <b id="nAll"></b></button>
+      <button type="button" role="tab" data-view="search" aria-selected="false" id="searchTab" hidden>Search results</button>
+      <select id="category" aria-label="Category" hidden>
+        <option value="">All kinds</option>
+      </select>
+    </nav>
+
+    <p class="message" id="message"></p>
+    <ul class="mails" id="mails"></ul>
+    <button class="btn more" id="more" type="button" hidden>Show more</button>
+  </main>
+
+  <template id="mailRow">
+    <li class="mail">
+      <button class="star" type="button"></button>
+      <button class="open" type="button">
+        <span class="line"><span class="from"></span><span class="date"></span></span>
+        <span class="subject"></span>
+        <span class="summary"></span>
+      </button>
+      <button class="done" type="button">✓</button>
+      <div class="detail" hidden>
+        <p class="meta"></p>
+        <div class="actions"></div>
+        <div class="text"></div>
+        <div class="reply">
+          <h3>Reply</h3>
+          <div class="row">
+            <input class="note" placeholder="What should it say? For example: yes, Tuesday at 10 works" aria-label="What should the reply say?">
+            <button class="btn small write" type="button">Write with AI</button>
+          </div>
+          <textarea rows="8" placeholder="Your reply. Write it yourself, or let the AI write it first."></textarea>
+          <div class="row">
+            <button class="btn small primary open-mail" type="button">Open in Mail</button>
+            <button class="btn small copy" type="button">Copy</button>
+            <span class="hint"></span>
+          </div>
+        </div>
+      </div>
+    </li>
+  </template>
+
+  <script src="app.js"></script>
+</body>
+</html>

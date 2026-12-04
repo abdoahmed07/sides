@@ -1,0 +1,15 @@
+{
+  // Your first name, for the greeting.
+  "name": "",
+
+  // The apps in the side bar, in this order. "kind" tells the home page what
+  // to sum up from it: jobs, inbox, calendar or hifz. Leave it out for an app that
+  // only opens. Add more here later. Apps on this Mac (localhost) open
+  // through the dashboard, so they work from the phone too.
+  "apps": [
+    { "id": "jobs", "name": "Jobs", "url": "http://localhost:5317", "kind": "jobs" },
+    { "id": "inbox", "name": "Email", "url": "http://localhost:5318", "kind": "inbox" },
+    { "id": "calendar", "name": "Calendar", "url": "http://localhost:5319", "kind": "calendar" },
+    { "id": "hifz", "name": "Hifz", "url": "https://hafiz-two.vercel.app", "kind": "hifz" }
+  ]
+}

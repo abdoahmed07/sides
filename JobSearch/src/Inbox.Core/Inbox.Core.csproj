@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <!-- Reading mail, the Keychain and the local AI come from the job tool. -->
+  <ItemGroup>
+    <ProjectReference Include="..\JobSearch.Core\JobSearch.Core.csproj" />
+  </ItemGroup>
+
+</Project>

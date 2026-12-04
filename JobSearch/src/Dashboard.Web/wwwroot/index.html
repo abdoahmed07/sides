@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Dashboard</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-512.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0d0d10" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f7f7f8" media="(prefers-color-scheme: light)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Dashboard">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="side" aria-label="Apps">
+    <div class="brand"><img src="icon.svg" alt="" width="26" height="26"><span>Dashboard</span></div>
+    <ul id="nav">
+      <li><a href="#home" data-id="home"><span class="ico" data-icon="home"></span><span class="label">Home</span><span class="badge" hidden></span></a></li>
+    </ul>
+    <a class="open-out" id="openOut" href="#" target="_blank" rel="noopener" hidden>Open in its own tab ↗</a>
+  </nav>
+
+  <main id="views">
+    <section class="view home" id="home" aria-labelledby="hello">
+      <div class="wrap">
+        <header class="hello">
+          <div>
+            <p class="date" id="today"></p>
+            <h1 id="hello">Hello</h1>
+          </div>
+          <div class="ring" id="ring" role="img" aria-label="">
+            <svg viewBox="0 0 44 44" aria-hidden="true"><circle class="track" cx="22" cy="22" r="18"/><circle class="fill" id="ringFill" cx="22" cy="22" r="18"/></svg>
+            <span id="ringText"></span>
+          </div>
+        </header>
+
+        <section class="hero" id="hero" aria-live="polite"></section>
+
+        <section class="block" id="todayBlock" hidden>
+          <div class="block-head">
+            <h2>Today</h2>
+            <span class="muted" id="todayCount"></span>
+          </div>
+          <div class="bar"><span id="barFill"></span></div>
+          <ul class="tasks" id="tasks"></ul>
+          <ul class="tasks done-list" id="doneList"></ul>
+        </section>
+
+        <div class="grid">
+          <section class="block" id="cardCalendar" hidden>
+            <div class="block-head"><h2><button type="button" class="go" data-go="calendar">Coming up</button></h2></div>
+            <div class="body"></div>
+          </section>
+          <section class="block" id="cardJobs" hidden>
+            <div class="block-head"><h2><button type="button" class="go" data-go="jobs">Jobs</button></h2></div>
+            <div class="body"></div>
+          </section>
+          <section class="block" id="cardInbox" hidden>
+            <div class="block-head"><h2><button type="button" class="go" data-go="inbox">Email</button></h2></div>
+            <div class="body"></div>
+          </section>
+        </div>
+
+        <p class="foot muted"><span id="updated"></span> <button class="link" id="refresh" type="button">Refresh</button></p>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" hidden><span id="toastText"></span><button class="link" id="toastUndo" type="button">Undo</button></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

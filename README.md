@@ -15,6 +15,7 @@ The source code for my side projects. Each folder is a self-contained project wi
 | [HifzTracker](HifzTracker/) | Next.js, Claude API | Hifz Tracker: an AI-assisted Quran memorization planner with spaced revision. |
 | [Code Review](Summer%202026/project-01-code-review/) | React, Node | Paste code, share the link and comment on any line in real time. |
 | [HeroFight](HeroFight/) | C# | A text RPG: pick a class, clear seven rooms, beat the Ancient Dragon. |
+| [JobSearch](JobSearch/) | C#, ASP.NET Core, SQLite | A website on my Mac that finds the Swedish job ads that fit me, with points and the reasons, and tracks what I apply to. |
 
 ### Built from scratch
 

@@ -1,0 +1,116 @@
+{
+  // Points for each ad. Change any number, or set it to 0 to turn it off.
+  // Ads below minPoints are hidden.
+  "minPoints": 6,
+
+  // Data/IT. Other fields have their own ids in Arbetsförmedlingen's taxonomy.
+  "occupationFields": ["apaJ_2ja_LuF"],
+
+  "places": {
+    "Stockholms län": 3,
+    "Västra Götalands län": 3,
+    "Norrbottens län": 2
+  },
+  "otherPlaces": 0,
+  "remote": 2,
+
+  "fullTime": 0,
+  "partTime": 1,
+
+  // Skills I can show proof of. Together they give at most maxSkillPoints.
+  "skills": {
+    "TypeScript": 3,
+    "JavaScript": 2,
+    "React": 2,
+    "Node.js": 1,
+    "C#": 2,
+    ".NET": 1,
+    "Java": 2,
+    "Python": 2,
+    "C++": 2,
+    "SQL": 1,
+    "PostgreSQL": 1,
+    "Git": 1,
+    "Linux": 1
+  },
+  "maxSkillPoints": 8,
+
+  // Other words. Plus is good, minus is bad. Each counts once,
+  // or titleTimes as much when it's in the ad's title.
+  "words": {
+    "junior": 3,
+    "trainee": 3,
+    "student": 3,
+    "nyexaminerad": 3,
+    "nyutexaminerad": 3,
+    "nyligen tagit examen": 3,
+    "graduate": 3,
+    "entry level": 3,
+    "entry-level": 3,
+    "early career": 3,
+    "i början av din karriär": 3,
+    "extrajobb": 2,
+    "sommarjobb": 2,
+    "deltid": 1,
+
+    "senior": -4,
+    "principal": -4,
+    "flerårig erfarenhet": -3,
+    "several years": -3,
+    "extensive experience": -3,
+    "gedigen erfarenhet": -3,
+    "lång erfarenhet": -3,
+    "djup erfarenhet": -2,
+    "specialist": -2,
+    "lead": -2,
+    "arkitekt": -2,
+    "architect": -2,
+    "projektledare": -2,
+    "manager": -2
+  },
+
+  "titleTimes": 2,
+
+  // Words that only count in the title. "Erfaren utvecklare" in the title
+  // means the job, while "erfarna kollegor" in the text is often a junior
+  // role with experienced people around you.
+  "titleWords": {
+    "erfaren": -6,
+    "erfarna": -6,
+    "experienced": -6,
+    "staff": -6,
+    "principal": -6,
+    "head of": -6,
+    "chief": -8,
+    "cto": -8,
+    "ai trainer": 2
+  },
+
+  // Ads that ask for more years of experience than maxYears lose points.
+  "maxYears": 2,
+  "tooManyYears": -8,
+  "noExperienceNeeded": 2,
+
+  // Remote jobs from anywhere, from Himalayas. Only ones open to remoteCountry,
+  // with working hours in remoteTimezones (UTC+1 and +2 is Swedish time), and
+  // no contractor roles unless remoteContractors is true. Ads that ask for US or
+  // UK work rights, residence there or a security clearance are left out.
+  "remoteAbroad": true,
+  "remoteSearches": ["developer", "software engineer", "frontend", "backend", "full stack", "data engineer", "ai trainer"],
+  "remoteMaxPages": 5,
+  "remoteCountry": "Sweden",
+  "remoteTimezones": [1, 2],
+  "remoteContractors": false,
+
+  // The AI on this Mac that writes cover letters (Ollama).
+  "ollamaUrl": "http://127.0.0.1:11434",
+  "letterModel": "gemma4:12b",
+
+  // The mail to read for answers (iCloud). An empty mailUser means the email
+  // under Your details. The password is in the Keychain, never here.
+  "mailHost": "imap.mail.me.com",
+  "mailPort": 993,
+  "mailUser": "",
+  "mailFolders": ["INBOX", "Junk"],
+  "mailDaysBack": 60
+}

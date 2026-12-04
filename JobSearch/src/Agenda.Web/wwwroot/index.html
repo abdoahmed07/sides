@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Calendar</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="nav">
+      <button class="btn" id="today" type="button" title="Today (T)">Today</button>
+      <button class="icon" id="prev" type="button" aria-label="Back" title="Back (←)">‹</button>
+      <button class="icon" id="next" type="button" aria-label="Forward" title="Forward (→)">›</button>
+      <h1 id="title" aria-live="polite"></h1>
+    </div>
+    <div class="nav">
+      <div class="views" role="tablist" aria-label="View">
+        <button type="button" role="tab" data-view="month" title="Month (M)">Month</button>
+        <button type="button" role="tab" data-view="week" title="Week (W)">Week</button>
+        <button type="button" role="tab" data-view="list" title="List (L)">List</button>
+      </div>
+      <button class="btn primary" id="newEvent" type="button" title="New event (N)">New event</button>
+    </div>
+  </header>
+
+  <p class="problem" id="problem" role="alert" hidden></p>
+
+  <div class="layout">
+    <main id="main" aria-busy="false"></main>
+
+    <aside class="side">
+      <section class="panel setup" id="setup" hidden>
+        <h2>Connect iCloud</h2>
+        <p id="setupText"></p>
+        <code class="cmd" id="setupCmd"></code>
+      </section>
+
+      <section class="panel add" id="addPanel">
+        <h2>Add from a screenshot</h2>
+        <div class="drop" id="drop" tabindex="0" aria-label="Paste or drop a screenshot or photo here">
+          <textarea id="addText" rows="3" placeholder="Paste a screenshot (Cmd-V), drop a photo here, or type: Dentist Friday 14:30"></textarea>
+          <div class="thumbs" id="thumbs"></div>
+        </div>
+        <div class="row">
+          <button class="btn primary" id="find" type="button">Find events</button>
+          <label class="btn" for="pick">Choose picture</label>
+          <input type="file" id="pick" accept="image/*,.heic" multiple hidden>
+          <button class="link" id="clearAdd" type="button" hidden>Clear</button>
+        </div>
+        <p class="hint" id="addStatus">It reads it on your Mac and shows what it found. Nothing is added until you press Add.</p>
+        <div id="found"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Calendars</h2>
+        <ul class="cals" id="cals"></ul>
+      </section>
+
+      <section class="panel">
+        <h2>Added lately</h2>
+        <ul class="recent" id="recent"></ul>
+      </section>
+
+      <details class="panel phone">
+        <summary>Add from your phone</summary>
+        <ol>
+          <li>Take a screenshot or a photo of the thing.</li>
+          <li>Tap Share, then Mail.</li>
+          <li>Send it to yourself (<b id="phoneUser"></b>) with <b id="phoneWord">cal</b> as the subject. You can add words too, like "cal dentist".</li>
+        </ol>
+        <p class="hint">Within a couple of minutes it shows up here and on your phone, with a notification on the Mac. Undo it under Added lately if it got something wrong.</p>
+        <p class="hint">Quicker: in the Shortcuts app, make a shortcut with "Receive images and text from Share Sheet" and "Send Email" to yourself with the subject <b>cal</b> and "Show Compose Sheet" off. Then it's one tap from the share menu.</p>
+        <p class="hint" id="mailStatus"></p>
+      </details>
+    </aside>
+  </div>
+
+  <dialog id="edit" aria-labelledby="eTitleHead">
+    <form id="eForm" method="dialog">
+      <h2 id="eTitleHead">New event</h2>
+      <p class="hint" id="eRepeat" hidden>This event repeats. Change or delete it in the Calendar app, so the other days stay right.</p>
+      <label class="full">Title <input id="eTitle" required autocomplete="off"></label>
+      <label class="check"><input type="checkbox" id="eAllDay"> All day</label>
+      <div class="times">
+        <label>Starts <input type="date" id="eStartDate" required></label>
+        <label class="time">at <input type="time" id="eStartTime" step="300"></label>
+        <label>Ends <input type="date" id="eEndDate" required></label>
+        <label class="time">at <input type="time" id="eEndTime" step="300"></label>
+      </div>
+      <label class="full">Place <input id="eLocation" autocomplete="off"></label>
+      <label class="full">Notes <textarea id="eNotes" rows="3"></textarea></label>
+      <label class="full">Calendar <select id="eCalendar"></select></label>
+      <p class="problem" id="eProblem" hidden></p>
+      <div class="actions">
+        <button class="btn primary" id="eSave" type="submit" value="save">Save</button>
+        <button class="btn" type="button" id="eCancel">Cancel</button>
+        <button class="btn done" type="button" id="eDone" title="Done: it leaves the calendar, and you can undo it">Done ✓</button>
+        <button class="btn danger" type="button" id="eDelete">Delete</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" hidden><span id="toastText"></span><button class="link" id="toastUndo" type="button">Undo</button></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,467 @@
+{
+ "total": {
+  "value": 17
+ },
+ "hits": [
+  {
+   "id": "31785264",
+   "headline": "Älskar du TypeScript & React? Ansök via SSH!",
+   "webpage_url": "https://arbetsformedlingen.se/platsbanken/annonser/31785264",
+   "description": {
+    "text": "Vill du jobba med TypeScript och React? Älskar du open source? Då vill vi gärna jobba med dig.\nAnsök direkt i terminalen genom att SSH:a till join.5monkeys.se!\nFrån vårt kontor i Stockholm tar vi fram storskaliga digitala tjänster åt våra kunder.\nVi har utvecklat några av Sveriges allra största digitala tjänster med Python/Django-baserad backend och TypeScript/React-baserad frontend. Genom att all utveckling sker tillsammans i team kan vi upprätthålla en mycket hög gemensam kunskaps- och kvalitetsnivå där vi lär oss av varandra.\nVi gillar modern testdriven utveckling med byggstenar såsom Docker, CI-verktyg och hög coverage.\nVi bidrar aktivt till flera open source-projekt. Du hittar några av våra projekt på GitHub: https://github.com/5monkeys\nPS. Är du student så finns motsvarande tjänst även att söka som sommarjobb, extrajobb, exjobb eller på deltid. För rätt person hittar vi en lösning som passar. Hör av dig!\nDu ansöker direkt i terminalen genom att SSH:a till join.5monkeys.se.\nVälkommen!"
+   },
+   "employer": {
+    "name": "5 Monkeys Agency AB"
+   },
+   "application_details": {
+    "url": null
+   },
+   "working_hours_type": {
+    "label": "Heltid"
+   },
+   "workplace_model": {
+    "label": "Arbete på plats"
+   },
+   "workplace_address": {
+    "municipality": "Stockholm",
+    "region": "Stockholms län"
+   },
+   "experience_required": true,
+   "publication_date": "2026-11-27T09:13:30",
+   "application_deadline": "2026-12-03T23:59:59"
+  },
+  {
+   "id": "31768067",
+   "headline": "Junior Fullstackutvecklare",
+   "webpage_url": "https://arbetsformedlingen.se/platsbanken/annonser/31768067",
+   "description": {
+    "text": "Är du i början av karriären, har hobbyprojekt och ett stort intresse för fullstackutveckling? I den här rollen får du arbeta med både backend och frontend i en produkt med flera integrationer och funktioner där bolaget utvecklar ett affärssystem som används genom hela kundens arbetsflöde. Vi söker dig som har kommit igång med C# och .NET samt TypeScript och HTML, genom arbete eller egna projekt, och som vill fortsätta sin utvecklingsresa.\nOM TJÄNSTEN\nDu blir en del av ett utvecklingsteam med 12 utvecklare, där du utgår från kontoret här i Göteborg. Teamet består blandade erfarenhetsnivår med mycket erfarenhet vilket innebär att man här får möjligheten att lära sig av duktiga och erfarna kollegor. Du får en ordentlig introduktion och en mentor som stöttar dig när du lär känna produkten, koden och arbetssätten, men det förutsätter även att du har viss erfarenhet av området sedan tidigare.\nSystemet innehåller flera delar som behöver fungera tillsammans och kopplas även ihop med externa tjänster. Det ger dig möjlighet att förstå hur olika delar av en produkt hänger samman och hur dina lösningar används i praktiken. Idag används AI som stöd i utvecklingsarbetet, där dem ser positivt på framtida utvecklingsområden inom AI så om man även har ett intresse för detta så är det ett stort plus.\nDu har möjlighet att till stor del kunna påverka dina arbetstider där de utgår från ett hybridupplägg med minst två dagar i veckan på kontoret och möjlighet att arbeta hemifrån övriga dagar.\nARBETSUPPGIFTER\nUtveckla och vidareutveckla funktioner i backend med C# och .NET\nArbeta med användargränssnitt i TypeScript och HTML\nFelsöka och förbättra funktioner i en befintlig produkt\nSamarbeta med utvecklare och andra kollegor för att förstå behov och ta fram lösningar\nSätta dig in i hur produktens olika delar och integrationer fungerar tillsammans\n\nVI SÖKER DIG SOM\nHar en eftergymnasial utbildning, ex. en YH eller kandidatexamen, inom programmering eller motsvarande område\nHar praktisk erfarenhet av backendprogrammering i C# och .NET\nHar praktisk erfarenhet av frontendprogrammering i TypeScript och HTML\nHar fått erfarenheten genom arbete eller egna hobbyprojekt\n\nStor vikt kommer läggas på personliga egenskaper där vi ser att du är nyfiken, tycker om att lära dig och vågar testa dig fram. Du frågar när något är oklart och trivs med att lösa problem tillsammans med andra.\nÖVRIG INFORMATION\nOmfattning: Heltid\nStart: Så snart som möjligt, med hänsyn till eventuell uppsägningstid\nPlacering: Göteborg.\nAnsök genom att klicka på länken nedan. Vi gör löpande urval och annonsen kan stängas innan tjänsten är tillsatt.\nOM ANSTÄLLNINGEN\nDetta är ett konsultuppdrag där du initialt blir anställd av Friday. Ambitionen är att du efter cirka 12 månader går över till en anställning hos kunden.\nOM FRIDAY\nPå Friday brinner vi för att ge dig som Tech-talang en riktigt bra start på karriären. Genom att lyssna på vad just du vill och drivs av matchar vi dig med företag och möjligheter som får dig att se fram emot att gå till jobbet.\nVi värderar ambition och potential högt och arbetar aktivt för en fördomsfri rekrytering där alla ges samma möjlighet att lyckas.\nVi finns i Stockholm, Göteborg, Malmö, Linköping och Örebro. Varje år genomför vi över 5 000 karriärmöten och matchar kandidater med allt från globala företag till innovativa startups."
+   },
+   "employer": {
+    "name": "Friday Väst AB"
+   },
+   "application_details": {
+    "url": "https://pnty-apply.ponty-system.se/friday?id=5440&pnty_src=platsbanken"
+   },
+   "working_hours_type": {
+    "label": "Heltid"
+   },
+   "workplace_model": {
+    "label": null
+   },
+   "workplace_address": {
+    "municipality": "Göteborg",
+    "region": "Västra Götalands län"
+   },
+   "experience_required": true,
+   "publication_date": "2026-11-23T15:51:27",
+   "application_deadline": "2027-01-31T23:59:59"
+  },
+  {
+   "id": "31768820",
+   "headline": "Junior Frontend-utvecklare",
+   "webpage_url": "https://arbetsformedlingen.se/platsbanken/annonser/31768820",
+   "description": {
+    "text": "Om Faverli\n\nFaverli är en svensk startup som grundades vid Stockholms universitet. Vi bygger en app som hjälper studenter och nyexaminerade att hitta och få sitt första jobb, och vi gör det som studenter själva. I appen finns Faverli Buddy, vår AI-assistent som skickar jobbtips som matchar varje användare. Arbetsgivare använder Faverli för att nå unga talanger. Vi är ett litet team i tidig fas med höga ambitioner. Under 2026 är vi semifinalister i BLINGs tävling För-orten.\n\nOm tjänsten\n\nVi söker en junior frontendutvecklare som vill vara med och forma en produkt som tusentals studenter ska använda. Du jobbar nära grundarteamet och design, och det du bygger når användarna snabbt. Hos oss får du stort ansvar tidigt och lär dig mycket på kort tid.\n\nArbetsuppgifter\n\nDu bygger och vidareutvecklar gränssnitt i vår app och på webben, bland annat för profiler, jobbmatchning och prenumerationer. Du gör om designskisser till responsiva och tillgängliga komponenter. Du kopplar frontend till våra API:er tillsammans med backend. Du deltar i kodgranskning, testning och löpande förbättringar baserat på feedback från användarna.\n\nRequirements Vi söker dig som\n\nhar en avslutad eller pågående utbildning inom systemvetenskap, datavetenskap, frontendutveckling eller liknande, eller motsvarande kunskaper genom egna projekt har grundläggande erfarenhet av HTML, CSS och JavaScript/TypeScript kan använda Git kommunicerar obehindrat på svenska och/eller engelska Meriterande\n\nErfarenhet av mobilutveckling Intresse för UX och design, gärna med erfarenhet av Figma Egna projekt eller en portfolio som du kan visa upp Erfarenhet av startupmiljö Som person är du nyfiken och driven, och du gillar att ta egna initiativ. Du trivs med att saker går fort och att planerna ibland ändras.\n\nVi erbjuder\n\nEn central roll i ett växande bolag med möjlighet att påverka produkten på riktigt Snabb utveckling och nära samarbete med grundarna Ett ungt team med fokus på studenters framtid\n"
+   },
+   "employer": {
+    "name": "Faverli AB"
+   },
+   "application_details": {
+    "url": "https://faverli.com/jobs/faverli/junior-frontend-utvecklare?src=platsbanken"
+   },
+   "working_hours_type": {
+    "label": "Heltid"
+   },
+   "workplace_model": {
+    "label": "Arbete på plats"
+   },
+   "workplace_address": {
+    "municipality": "Stockholm",
+    "region": "Stockholms län"
+   },
+   "experience_required": true,
+   "publication_date": "2026-11-23T18:18:51",
+   "application_deadline": "2026-12-23T23:59:59"
+  },
+  {
+   "id": "31697916",
+   "headline": "Fullstack webbutvecklare (React) till Unipower",
+   "webpage_url": "https://arbetsformedlingen.se/platsbanken/annonser/31697916",
+   "description": {
+    "text": "Unipower är ett svenskt produktföretag med rötter i ABB. Vi utvecklar och säljer digitala mätinstrument för elkvalitetsmätningar i distributionsnätet. Vi är ett av de ledande företagen i vår bransch, med kunder och återförsäljare runt om i världen. De senaste tre åren har vi sålt i 46 länder.\nVi bygger vidare på en nyutvecklad webbplattform. Våra kunder använder plattformen för att övervaka elkvalitet, analysera störningar och ta fram rapporter. Samma kodbas körs som webbapp, Android-/iOS-app och desktopapp.\n\n\nDet här kommer du att göra\nUtveckla och förbättra vår webbplattform: grafer, tabeller, kartor, dashboards och rapportvyer. Du bidrar också i backend när det behövs.\nUtveckla fler funktioner kring mätpunkter, mätare, händelseanalys och rapportgenerering.\nHålla gränssnittet snabbt och lättanvänt på både desktop och mobil.\nSkriva tester, vara med i kodgranskning och förbättra verktygskedjan.\n\n\n\nVi söker dig som\nhar minst 3 års erfarenhet av webbutveckling med React och TypeScript.\nbryr dig om användarupplevelsen, prestanda och kodkvalitet, och tycker det är inspirerande att koppla kundbehov till smarta lösningar.\när nyfiken på att lära dig nya saker och vill hjälpa oss hitta nya verktyg och arbetssätt som förbättrar vår utvecklingsprocess.\nhar erfarenhet av att integrera mot REST-API:er.\nhar jobbat fullstack, från UI till databas, eller vill växa in i det. Hos oss handlar det om att utveckla funktioner i vårt REST-API som hämtar data från vår SQL-databas.\nser AI-verktyg som ett användbart stöd i utvecklingen och vill hitta bra sätt att använda dem.\nuttrycker dig bra på svenska och engelska.\n\n \nMeriterande\nErfarenhet av Capacitor, Electron eller annan cross-platform-utveckling.\nErfarenhet av datavisualisering, kartor eller tidsserier.\nErfarenhet av arbete med något av:\nEntity Framework\nVite\nOpenAPI\nTailwind CSS\nOpenLayers\nC# och ASP.NET Core, som vårt REST-API är byggt i\nSQL-databaser\nhämta och bearbeta data\nutforma databasstruktur\nOAuth/OIDC, Microsoft Entra ID eller JWT\nAutomatiserad testning\n\n \nVi erbjuder\nVi är ett litet företag med stora ambitioner där varje enskild anställd får stort inflytande.\nEngagerade och kunniga kollegor. Vi stöttar varandra och har kul ihop. Det är lätt att fråga och dela kunskap. Många av oss har varit här länge och trivs.\nSom lönsamt produktbolag kan vi lägga tid på en långsiktigt effektiv utvecklingsprocess. Jobbar vi smart behöver vi inte stressa fram våra leveranser.\nEn bra balans mellan arbete och fritid. Oavsett var man är i livet ska det fungera att jobba hos Unipower.\nVi satsar på moderna verktyg och ger dig utrymme att prova nya, till exempel AI-stöd i utvecklingen.\nDu får lära dig om elnät och elbolagens utmaningar. \nEn bransch i tillväxt som är avgörande för framtidens elnät.\nMöjlighet att påverka arkitektur och teknikval i en ny plattform.\nDu kommer att ingå i vårt utvecklingsteam som idag består av 8 personer.\nFina nya lokaler centralt i Alingsås.\n\n \nAnställningsform: Heltid, tillsvidare\nOrt: Alingsås\nVi går igenom ansökningar löpande."
+   },
+   "employer": {
+    "name": "Unipower AB"
+   },
+   "application_details": {
+    "url": null
+   },
+   "working_hours_type": {
+    "label": "Heltid"
+   },
+   "workplace_model": {
+    "label": "Arbete på plats"
+   },
+   "workplace_address": {
+    "municipality": "Alingsås",
+    "region": "Västra Götalands län"
+   },
+   "experience_required": true,
+   "publication_date": "2026-11-06T15:13:40",
+   "application_deadline": "2027-01-10T23:59:59"
+  },
+  {
+   "id": "31711103",
+   "headline": "Software Developer",
+   "webpage_url": "https://arbetsformedlingen.se/platsbanken/annonser/31711103",
+   "description": {
+    "text": "READY TO BUILD WHAT'S NEXT?\nJoin us as a Software Developer at Centiro. Curious? Creative? Ready to build the technology that moves the world? At Centiro, Software Developers are at the heart of it - turning ideas into scalable solutions that power global commerce and the brands you know, love and can’t live without. You’ll work where innovation meets real-world impact. Where cloud-native engineering, modern architectures and global-scale systems come together. Shape the future of supply chain tech - one line of code, one solution and one breakthrough at a time. \nThe impact you’ll make\nAs a Software Developer at Centiro, you will help build the next generation of our Supply Chain Network Cloud - a central force in the world of digital trade, logistics and e-commerce.\nYour everyday work spans new development, enhancements and continuous innovation across our product environment: web development, backend services, web services and more. You will work closely with Application Specialists and fellow Developers, collaborating across borders to deliver solutions used by customers worldwide.\nOur teams consist of individuals with varied skills who solves the complete assignment, from analysis, design and development to test and commissioning. You’ll build solutions together in a Microsoft environment, implementing them in code that scales, performs and stands the test of time.\nAnd the role? It’s as broad and exciting as you want it to be. Backend, frontend or full stack. Customer-facing work, R&D or project-specific initiatives. You shape your path. You set the direction. At Centiro, the opportunities are endless.\nOur architecture gives you the direction and your creativity brings the innovation.  We give you the space and you make the impact.  \nThe work you’ll do\n\nDevelop, enhance and scale products that power global brands.\n\n\nBuild solutions that meet high standards for quality, accessibility and performance.\n\n\nTurn requirements into clean, robust and maintainable code.\n\n\nWork across the full development cycle - design, code, test and deploy.\n\n\nContribute to architecture and solution design in a Microsoft environment.\n\n\nBuild and containerize cloud-native apps in Azure and GCP using modern CI/CD.\n\n\nThrive in an autonomous, self-led team where decisions happen close to the action. \n\n\nYour vibe You are driven by curiosity, craftsmanship and a desire to build things that matter.  You love solving complex problems, exploring new tech and turning ideas into reliable, scalable solutions.\nYou thrive in a collaborative environment where experimentation is encouraged, ownership is shared and learning never stops. You are a team player who understands the importance of cooperation and helping each other. You’re not afraid to challenge old patterns, rethink solutions or push boundaries. You see opportunities everywhere and you seize them.\n\nA true team player who values collaboration over prestige.\n\n\nConfident working independently in a self-led environment.\n\n\nNaturally curious, proactive and eager to learn.\n\n\nSomeone who sees continuous improvement as a mindset, not a task.\n\n\nComfortable communicating with clarity across teams and stakeholders.\n\n\nExcited about technology, cloud engineering and building modern digital products.\n\n\nAn experienced or newly graduated developer - the right fit matters more than years of experience.\n\n\n\nCompetences and skills\nYou build scalable, modern solutions and feel at home in the Microsoft stack - especially C#, .NET and Angular - supported by today’s engineering toolbox.\nYou are comfortable working with:\n\nModern cloud platforms like Azure and GCP\n\n\nContainers & Kubernetes\n\n\nCloud-native engineering practices\n\n\nCI/CD automation\n\n\nClean architecture and distributed systems\n\n\nYou’re also interested in, or already using AI-assisted development tools to accelerate delivery, increase quality and elevate creativity. Whether you’re exploring or fully onboard, you view AI as a powerful partner in your workflow.  \nJoin Centiro – where tech meets life-life balance\nJoin a successful and growing tech company shaping the digital backbone behind the brands you know, love and can’t live without. At Centiro you will work with purpose, building products and services that power the future of supply chain and digital commerce. You will thrive in a culture that values autonomous teams, experimentation and constant learning. Collaborate with passionate, sharp and future-focused colleagues. Enjoy the flexibility and speed of an agile organization with short decision paths.  \nSo. Don’t linger, procrastinate or let anything hold you back. Apply now 😉\n\nCentiro is an award-winning Swedish tech company with more than 650 employees, founded in 1998. Our solutions power digital commerce and logistics in 175+ countries, enabling marquee brands and finer supply chains worldwide. With a human-centric strategy and a long-standing commitment to innovation, Centiro has ranked in the top 10 as a Great Place to Work® in Sweden for 15 consecutive years. Offices in Sweden, India, US, Canada, Spain and the UK. Read more at centiro.com"
+   },
+   "employer": {
+    "name": "Centiro Solutions Aktiebolag"
+   },
+   "application_details": {
+    "url": "https://career.centiro.com/jobs/8698355-software-developer/applications/new?promotion=2289682-arbetsformedlingen"
+   },
+   "working_hours_type": {
+    "label": "Heltid"
+   },
+   "workplace_model": {
+    "label": null
+   },
+   "workplace_address": {
+    "municipality": "Borås",
+    "region": "Västra Götalands län"
+   },
+   "experience_required": true,
+   "publication_date": "2026-11-10T14:36:04",
+   "application_deadline": "2027-05-09T23:59:59"
+  },
+  {
+   "id": "31785526",
+   "headline": "Forskningsingenjör inom tillämpad kvantteknik",
+   "webpage_url": "https://arbetsformedlingen.se/platsbanken/annonser/31785526",
+   "description": {
+    "text": "Arbetsuppgifter\nInstitutionen för tillämpad fysik söker en forskningsingejör för arbete med forskning inom kvantteknologi. Den som får tjänsten kommer att arbeta tillsammans med doktorander och postdoktorer med uppgifter som kan omfatta: simulation, design, mikro och nano-fabrikation, kryoteknik, mikrovågselektronik, optiskmätteknik och dataanalys. Aktiv forskningsprojekt inom institutionen syftar på kvantbegränsadmätningar kvantkommunikationen och kvantinformationbehandling.\nVi erbjuder praktisk erfarenhet av avancerad utrustning och experimentell fysik samt träning i avancerade mätmetoder och nanofabrikationstekniker.\nKvalifikationer\nKrav\nAvlagd examen på grundnivå eller avancerad nivå (högskoleutbildning) inom ämnet för anställningen eller motsvarande kompetens.\n\nMeriterande\nErfarenhet i tillämpad fysik, elektroteknik eller ett motsvarande område.\nMedvetenhet om mångfalds- och likabehandlingsfrågor med särskild fokus på jämställdhet.\nSamarbetsförmåga\nSjälvständighet\n\nVi kommer lägga stor vikt vid personliga egenskaper.\nBli en del av KTH  \nKTH formar framtiden genom utbildning, forskning och innovation. Som ett ledande internationellt tekniskt universitet spelar vi en aktiv roll i att driva och medverka i omställningen till ett hållbart samhälle. Här erbjuds du möjligheten att växa och utvecklas på en kreativ och dynamisk arbetsplats med goda arbetsvillkor och förmåner. Jämställdhet, mångfald och lika villkor är en kvalitetsfråga och en självklar del av KTH:s värdegrund som universitet och statlig myndighet.\nLäs mer om våra förmåner och hur det är att arbeta och utvecklas på KTH.\nFackliga representanter\nKontaktuppgiftertill fackliga representanter. \nAnsökan\nDu ansöker via KTH:s rekryteringssystem. Du som sökande har huvudansvaret för att din ansökan är komplett när den skickas in.\nAnsökan ska innehålla:\nCV inklusive relevant yrkeserfarenhet och kunskap.\nKopia av examensbevis och betyg från dina tidigare universitetsstudier. Översättningar till engelska eller svenska om de ursprungliga dokumenten inte utfärdas på något av dessa språk. \n\nAnsökan ska vara KTH tillhanda senast sista ansökningsdagen vid midnatt, CET/CEST (CentralEuropean Time/Central European Summer Time).\nOm anställningen \nAnställningen gäller tidsbegränsat enligt avtal - i upp till 3 mån, med tillträde enligt överenskommelse.\nÖvrigt\nFör information om behandling av personuppgifter i samband med rekrytering.\nDet kan förekomma att en anställning hos KTH är placerad i säkerhetsklass. Om så är fallet för just denna anställning görs en säkerhetsprövning av sökande i enlighet med säkerhetsskyddslagen (2018:585) efter samtycke. I dessa fall är en förutsättning för anställning att sökande blir godkänd efter säkerhetsprövning.\nVi undanber oss direktkontakt med bemannings- och rekryteringsföretag samt försäljare av platsannonser."
+   },
+   "employer": {
+    "name": "Kungliga Tekniska Högskolan"
+   },
+   "application_details": {
+    "url": "https://kth.varbi.com/se/what:job/jobID:995260/type:job/where:125/apply:1"
+   },
+   "working_hours_type": {
+    "label": "Deltid"
+   },
+   "workplace_model": {
+    "label": null
+   },
+   "workplace_address": {
+    "municipality": "Stockholm",
+    "region": "Stockholms län"
+   },
+   "experience_required": false,
+   "publication_date": "2026-11-27T09:51:22",
+   "application_deadline": "2026-12-18T23:59:59"
+  },
+  {
+   "id": "31787175",
+   "headline": "Integrationsutvecklare Hybrid Logic Apps/BizTalk  Stockholm",
+   "webpage_url": "https://arbetsformedlingen.se/platsbanken/annonser/31787175",
+   "description": {
+    "text": "Soros Consulting AB söker en integrationsutvecklare till migreringsprojekt hos en stor aktör inom energisektorn i Stockholm.\nOm uppdraget\nIntegrationer ska flyttas från Microsoft BizTalk till Microsoft Hybrid Logic Apps. Du utvecklar och förvaltar integrationerna, genomför migreringen och felsöker så att miljön fungerar stabilt, i ett internationellt team.\nObligatoriska krav\nSamtliga krav behöver kunna styrkas tydligt med beskrivningar och hänvisningar till uppdrag i CV.\nMycket goda kunskaper i Microsoft Logic Apps/Hybrid Logic Apps\n 5 års erfarenhet av integrationsutveckling och BizTalk\n 5 års erfarenhet av utveckling i Visual Studio Code\n 5 års erfarenhet av Git och YAML-baserade CI/CD-pipelines i Azure DevOps\n 5 års erfarenhet av övervakningsverktyg som Prometheus, Grafana eller liknande\n 5 års erfarenhet av Azure Arc och Azure Container Apps\n God analys- och felsökningsförmåga samt god kommunikations- och samarbetsförmåga\n Engelska (svenska är ett plus)\n Kandidat- eller masterexamen inom datavetenskap eller liknande\n\nUppdragsinformation\nRoll: Integrationsutvecklare Hybrid Logic Apps\nPlacering: Stockholm\nOmfattning: 100%\nOm Soros Consulting\nSoros Consulting arbetar med kvalificerad konsultförmedling inom IT, teknik och verksamhetsutveckling. Vi matchar erfarna specialister med uppdrag där deras kompetens skapar tydliga resultat. Vårt fokus är kvalitet, långsiktighet och att skapa goda förutsättningar både för konsulter och uppdragsgivare genom tydlighet, professionalism och hållbara relationer.\nTveka inte på att skicka in din ansökan redan idag!\nfölj oss på Linkedin för fler jobbmöjligheter:\nHemsida – https://sorosconsulting.se/\nInstagram – https://www.instagram.com/sorosconsulting\nLinkedIn – https://www.linkedin.com/compan"
+   },
+   "employer": {
+    "name": "Soros Consulting AB"
+   },
+   "application_details": {
+    "url": "https://sorosconsulting.se/2026/11/27/integrationsutvecklare-hybrid-logic-apps-biztalk-stockholm/"
+   },
+   "working_hours_type": {
+    "label": "Heltid"
+   },
+   "workplace_model": {
+    "label": "Arbete på plats"
+   },
+   "workplace_address": {
+    "municipality": "Stockholm",
+    "region": "Stockholms län"
+   },
+   "experience_required": true,
+   "publication_date": "2026-11-27T13:15:30",
+   "application_deadline": "2026-12-12T23:59:59"
+  },
+  {
+   "id": "31805490",
+   "headline": "RPA-utvecklare / UiPath",
+   "webpage_url": "https://arbetsformedlingen.se/platsbanken/annonser/31805490",
+   "description": {
+    "text": "Vi söker en erfaren RPA-utvecklare med kompetens inom UiPath till ett uppdrag i Linköping. Du driver självständigt utvecklingsinitiativ från analys till driftsättning, ansvarar för support, felsökning och förvaltning av befintliga automationer, samt installation, uppgradering och förvaltning av UiPath-plattformen.\nVi söker dig med minst fyra års dokumenterad erfarenhet av professionell RPA-utveckling i UiPath samt aktuell UiPath-certifiering.\nObligatoriska krav\nVi söker dig som har:\nMinst 4 års dokumenterad erfarenhet av professionell RPA-utveckling (UiPath)\n Relevant och aktuell UiPath-certifiering\n Praktisk erfarenhet av REFramework, Orchestrator, Queues och Assets\n Erfarenhet av installation/uppgradering/förvaltning av UiPath-plattformen\n Erfarenhet av teknisk dokumentation och versionshantering med Git\n\nMeritvärdeskrav\nDet är särskilt meriterande om du har:\nErfarenhet av lösningsarkitektur för komplexa automationslösningar\n Erfarenhet från energibolag eller ekonomiprocesser\n Erfarenhet av Power Automate/Power BI\n\nViktigt\nOmfattning: 100%\n Plats: Linköping\n Distans/arbetsform: Ej specificerat\n Option/förlängning: Förlängning 3+3+3 månader\n Sista ansökningsdag: 4 december 2026\n\nOm Soros Consulting\nSoros Consulting arbetar med kvalificerad konsultförmedling inom IT, teknik och verksamhetsutveckling. Vi matchar erfarna specialister med uppdrag där deras kompetens skapar tydliga resultat. Vårt fokus är kvalitet, långsiktighet och att skapa goda förutsättningar både för konsulter och uppdragsgivare genom tydlighet, professionalism och hållbara relationer.\nTveka inte på att skicka in din ansökan redan idag!\nHemsida – https://sorosconsulting.se\nInstagram – https://www.instagram.com/sorosconsulting\nLinkedIn – https://www.linkedin.com/company/soros-consulting-ab"
+   },
+   "employer": {
+    "name": "Soros Consulting AB"
+   },
+   "application_details": {
+    "url": "https://sorosconsulting.se/2026/12/02/rpa-utvecklare-uipath/"
+   },
+   "working_hours_type": {
+    "label": "Heltid"
+   },
+   "workplace_model": {
+    "label": "Arbete på plats"
+   },
+   "workplace_address": {
+    "municipality": "Linköping",
+    "region": "Östergötlands län"
+   },
+   "experience_required": true,
+   "publication_date": "2026-12-02T12:19:06",
+   "application_deadline": "2026-12-04T23:59:59"
+  },
+  {
+   "id": "31801362",
+   "headline": "QA Engineer  Web & Mobile",
+   "webpage_url": "https://arbetsformedlingen.se/platsbanken/annonser/31801362",
+   "description": {
+    "text": "Soros Consulting AB söker en erfaren QA Engineer för ett konsultuppdrag i Stockholm hos en kund med kundvända digitala produkter och e-handelsverksamhet. I rollen ansvarar du för kvalitetssäkring av webb- och mobilapplikationer, inklusive test av native iOS- och Android-appar, API-testning och felsökning i agila utvecklingsteam. Vi söker dig med 3–7 års erfarenhet av QA inom webb och mobil, god förståelse för testmetodik och defekthantering, samt erfarenhet av verktyg som Postman och arbete i Scrum-miljö. Du har starka analytiska färdigheter och god kommunikationsförmåga gentemot olika intressenter.\nObligatoriska krav\nVi söker dig som har:\n3-7 års erfarenhet av QA för webb/mobil\n erfarenhet testning av native iOS/Android-appar\n erfarenhet e-handelsplattformar och kundvända digitala produkter\n förståelse testmetodik och defekthantering\n API-testning (t.ex. Postman)\n nätverksdebugging/logganalys\n Agile/Scrum-erfarenhet.\n\nViktigt\nOmfattning: 100%\n Plats: Stockholm\n Distans/arbetsform: N/A (ej specificerat)\n Option/förlängning: Ej angivet\n Sista ansökningsdag: 20 december 2026\n\nOm Soros Consulting\nSoros Consulting arbetar med kvalificerad konsultförmedling inom IT, teknik och verksamhetsutveckling. Vi matchar erfarna specialister med uppdrag där deras kompetens skapar tydliga resultat. Vårt fokus är kvalitet, långsiktighet och att skapa goda förutsättningar både för konsulter och uppdragsgivare genom tydlighet, professionalism och hållbara relationer.\nTveka inte på att skicka in din ansökan redan idag!\nHemsida – https://sorosconsulting.se\nInstagram – https://www.instagram.com/sorosconsulting\nLinkedIn – https://www.linkedin.com/company/soros-consulting-ab"
+   },
+   "employer": {
+    "name": "Soros Consulting AB"
+   },
+   "application_details": {
+    "url": "https://sorosconsulting.se/2026/12/01/qa-engineer-web-mobile/"
+   },
+   "working_hours_type": {
+    "label": "Heltid"
+   },
+   "workplace_model": {
+    "label": "Arbete på plats"
+   },
+   "workplace_address": {
+    "municipality": "Stockholm",
+    "region": "Stockholms län"
+   },
+   "experience_required": true,
+   "publication_date": "2026-12-01T14:33:20",
+   "application_deadline": "2026-12-20T23:59:59"
+  },
+  {
+   "id": "31792850",
+   "headline": "Projektledare / Business Analyst inom ekonomiska flöden",
+   "webpage_url": "https://arbetsformedlingen.se/platsbanken/annonser/31792850",
+   "description": {
+    "text": "Vi söker en senior projektledare och business analyst som vill utveckla och modernisera ekonomiska flöden i en komplex verksamhet i Malmö.\nVill du leda förändringsarbete i skärningspunkten mellan verksamhet, IT och ekonomi? I den här rollen får du skapa struktur i komplexa ekonomiska flöden och bidra till en framtidssäkrad systemmiljö.\nOm rollen\nDu arbetar som projektledare och business analyst inom ekonomiska flöden.\nUppdraget omfattar en genomlysning och omstrukturering av befintliga arbetssätt och lösningar.\nEn central del är att stötta övergången till en moderniserad ekonomisystemlösning.\n\nDet här kommer du göra\nKartlägga, dokumentera och analysera ekonomiska flöden och beroenden.\n behov av beslutsstöd, rapportering och utdata från ekonomisystem.\nTa fram åtgärds- och prioriteringsförslag för fortsatt utveckling.\nSamordna verksamhet, IT och externa leverantörer.\nLeda förändrings-, implementations- och införandearbete.\n\nVi söker dig som har\nMinst fem års erfarenhet av projektledning inom IT och systemimplementering.\nErfarenhet av uppgraderingar, migreringar eller införande av verksamhetskritiska system.\nErfarenhet av kravinsamling, testning och driftsättning vid systemförändringar.\nFörmåga att samordna flera intressenter i komplexa förändringsinitiativ.\nMeriterande erfarenhet av ekonomistyrning, prognoser och ekonomisk rapportering.\n\nTeknik & Verktyg\nRaindance 2.0 och ekonomisystem.\nSystemintegration och migrering.\nKravhantering, testning och driftsättning.\nEkonomisk rapportering och beslutsstöd.\n\nMinst fem års erfarenhet av IT-projektledning och systemimplementering, inklusive samordning, migrering eller införande av verksamhetskritiska system. Svenska används i uppdraget.\nUppdragets period och omfattning\n"
+   },
+   "employer": {
+    "name": "Agile Resources AB"
+   },
+   "application_details": {
+    "url": "https://recruit.agile.nu/apply/jp-064e27f42bd1c32a?source=platsbanken"
+   },
+   "working_hours_type": {
+    "label": "Heltid"
+   },
+   "workplace_model": {
+    "label": null
+   },
+   "workplace_address": {
+    "municipality": "Malmö",
+    "region": "Skåne län"
+   },
+   "experience_required": true,
+   "publication_date": "2026-11-30T10:56:07",
+   "application_deadline": "2026-12-30T23:59:59"
+  },
+  {
+   "id": "31768318",
+   "headline": "Senior PTC Windchill PDMLink Application Specialist - 20962",
+   "webpage_url": "https://arbetsformedlingen.se/platsbanken/annonser/31768318",
+   "description": {
+    "text": "Veritaz is a leading IT staffing solutions provider in Sweden, committed to advancing individual careers and aiding employers in ensuring the perfect talent fit. With a proven track record of successful partnerships with top companies, we have rapidly grown our presence in the USA, Europe, and Sweden as a dependable and trusted resource within the IT industry.\nRole Summary\nOur client is seeking an experienced PTC Windchill PDMLink Application Specialist for a consulting assignment focused on application support, maintenance, and continuous improvement. The specialist will provide both functional and technical support for a production Windchill environment, resolving issues across the user interface, application layer, services, integrations, and backend systems.\nThe assignment requires hands-on administration and configuration expertise, together with a strong understanding of product lifecycle management processes. The role will help maintain a stable, secure, and reliable PDMLink environment while implementing sustainable solutions to recurring operational issues.\nKey Responsibilities\nProvide functional and technical support for PTC Windchill PDMLink in a production environment.\nInvestigate and resolve issues affecting the user interface, application services, integrations, and backend components.\nAdminister users, roles, access controls, object types, attributes, lifecycles, workflows, and system preferences.\nAnalyze application and service logs and troubleshoot Windchill services, including MethodServer-related issues.\nPerform application maintenance, patching, upgrades, health monitoring, and operational checks.\nTroubleshoot integrations and, where applicable, PTC Creo and Windchill Workgroup Manager.\nConduct root-cause analysis and implement sustainable solutions for recurring incidents and technical problems.\nCreate and maintain accurate technical and operational documentation.\nContribute to the continuous improvement of PDMLink support, maintenance, and operational processes.\nCollaborate with end users and technical IT teams to diagnose issues and coordinate resolutions.\n\nTechnical Stack & Requirements\nPTC Windchill PDMLink: Hands-on administration, configuration, production support, and maintenance experience.\nWindchill platform services: Experience troubleshooting MethodServer, application services, logs, and backend components.\nPLM configuration: Practical knowledge of lifecycles, workflows, access controls, object types, attributes, roles, and preferences.\nApplication lifecycle operations: Experience performing upgrades, patching, maintenance, and health monitoring.\nPTC Creo and Workgroup Manager: Experience supporting these tools is advantageous.\nIntegrations: Experience diagnosing and resolving system integration issues is preferred.\nJava/JDK: Knowledge relevant to Windchill troubleshooting and support is advantageous.\nSQL: Experience with database queries and database-level troubleshooting is preferred.\nAutomation and ITSM: Scripting or automation experience and familiarity with ServiceNow or a comparable IT service management platform are advantageous.\n\nQualifications & Experience\nAt least five years of relevant professional experience is required for this senior role.\nThe successful consultant will have several years of hands-on experience with PTC Windchill PDMLink, including administration, configuration, and support of production environments. The role requires the ability to troubleshoot functional, application-level, service-level, and backend issues. A solid understanding of PLM processes, workflows, lifecycles, and access-control concepts is essential. Experience with PTC Creo, Workgroup Manager, integrations, Java/JDK, SQL, scripting, automation, and ITSM platforms is beneficial. The specialist must also be able to communicate effectively with end users and collaborate with technical IT teams.\nEligibility: We are currently considering applications from candidates who are eligible to work in Sweden. Thank you for your understanding."
+   },
+   "employer": {
+    "name": "Veritaz AB"
+   },
+   "application_details": {
+    "url": "https://veritaz.se/jobs/senior-ptc-windchill-pdmlink-application-specialist-20962-1661"
+   },
+   "working_hours_type": {
+    "label": "Heltid"
+   },
+   "workplace_model": {
+    "label": "Arbete på plats"
+   },
+   "workplace_address": {
+    "municipality": "Örebro",
+    "region": "Örebro län"
+   },
+   "experience_required": true,
+   "publication_date": "2026-11-23T16:15:15",
+   "application_deadline": "2026-12-23T23:59:59"
+  },
+  {
+   "id": "31759122",
+   "headline": "Onsite tekniker för uppdrag",
+   "webpage_url": "https://arbetsformedlingen.se/platsbanken/annonser/31759122",
+   "description": {
+    "text": "Är du en serviceinriktad IT-tekniker som trivs nära användarna och gillar att lösa problem där de faktiskt uppstår? Vi söker nu en Onsite IT-tekniker för ett konsultuppdrag i Luleå på 40 %, motsvarande två dagar i veckan.\nI rollen arbetar du på plats hos kunden och bidrar till en stabil och välfungerande IT-miljö för medarbetarna. Det här passar dig som tycker om kombinationen av teknik, problemlösning och mycket kontakt med människor.\nTjänsten är säkerhetsklassad och innebär att du som kandidat kommer att genomgå en säkerhetsprövning innan uppdraget kan påbörjas.\nOm rollen\nSom Onsite IT-tekniker ger du support till användare i deras dagliga arbete. Du hanterar både incidenter och praktiska IT-frågor som behöver lösas på plats, från datorer och annan hårdvara till skrivare och teknik i konferensrum. Du hjälper även till med installationer, dokumentation och olika IT-relaterade projekt. Rollen innebär fysisk närvaro på kontoret i Luleå och kan vid behov även innebära support på andra siter.\nDina huvudsakliga arbetsuppgifter\nGe onsite-support och lösa incidenter som inte kan hanteras via fjärrsupport\n\n\nInstallera, konfigurera och leverera datorer och annan klientnära IT-utrustning\n\n\nSäkerställa att register över IT-hårdvara är uppdaterade\n\n\nGe support kring skrivare, konferensrum och annan arbetsplatsnära teknik\n\n\nHantera prioriterade supportärenden och VIP-ärenden\n\n\nDelta i IT-projekt, exempelvis installation och montering av arbetsplatser\n\n\nDokumentera ärenden, instruktioner och lösningar i ärendehanteringssystem och kunskapsdatabas\n\n\nStötta andra IT-kollegor vid exempelvis större driftstörningar eller säkerhetsrelaterade incidenter\n\n\nBidra till en hög och stabil servicenivå inom den lokala Onsite Support-funktionen\n\nVem är du?\nVi söker dig som har relevant erfarenhet inom IT-support och som framför allt tycker om att hjälpa människor. Du behöver kunna sätta dig in i användarens situation, förklara lösningar på ett pedagogiskt sätt och skapa förtroende även när något inte fungerar som det ska.\nDu är självgående och tar ansvar för att driva dina ärenden framåt, samtidigt som du trivs med att samarbeta och dela kunskap med andra. Du är serviceinriktad och lösningsorienterad och uppmärksammar gärna potentiella problem innan de hinner växa. Du kommer också gärna med förbättringsförslag och bidrar till att utveckla arbetssätt och service.\nVi ser att du har\nRelevant erfarenhet av IT-support eller liknande arbete\n\n\nGoda kunskaper i svenska och engelska, både i tal och skrift\n\n\nErfarenhet av dokumentation och administrativ hantering av IT-ärenden\n\n\nB-körkort\n\n\nDet är meriterande om du har tidigare erfarenhet av att arbeta i en större organisation eller koncern med komplexa IT-miljöer.\nOm uppdraget\nDetta är ett konsultuppdrag där du blir anställd som konsult och arbetar på plats hos kunden i Luleå. Uppdraget omfattar 40 procent, motsvarande två dagar i veckan, och kräver fysisk närvaro på plats.\nTjänsten är placerad i säkerhetsklass. Som en del av processen kommer därför en säkerhetsprövning att genomföras innan uppdraget kan påbörjas. Godkänd säkerhetsprövning är en förutsättning för tjänsten.\nUrval och presentation av kandidater sker löpande, så skicka gärna in din ansökan så snart som möjligt."
+   },
+   "employer": {
+    "name": "Poolia AB"
+   },
+   "application_details": {
+    "url": "https://karriar.poolia.se/jobs/8767891-onsite-tekniker-for-uppdrag/applications/new?promotion=2304284-arbetsformedlingen"
+   },
+   "working_hours_type": {
+    "label": "Deltid"
+   },
+   "workplace_model": {
+    "label": null
+   },
+   "workplace_address": {
+    "municipality": "Luleå",
+    "region": "Norrbottens län"
+   },
+   "experience_required": true,
+   "publication_date": "2026-11-20T13:32:19",
+   "application_deadline": "2026-12-06T23:59:59"
+  },
+  {
+   "id": "31794128",
+   "headline": "IT-Tekniker till Boden!",
+   "webpage_url": "https://arbetsformedlingen.se/platsbanken/annonser/31794128",
+   "description": {
+    "text": "Vill du spela en nyckelroll i att skapa en fungerande och modern IT-arbetsplats? Vi söker nu en serviceinriktad och strukturerad person till rollen som IT-Tekniker i Boden! Sök idag, urval sker löpande!\nOm tjänsten\nI den här rollen är ditt huvudfokus att säkerställa tillgänglig IT-support och välfungerande arbetsplatsutrustning i en verksamhetsnära miljö. Målet är att ge medarbetarna bästa möjliga förutsättningar i sin vardag genom snabb problemlösning, enhetliga arbetssätt och tydlig dokumentation.\nArbetsuppgifter\nGe användare kvalificerat stöd och vägledning i IT-relaterade frågor \nSjälvständigt felsöka och åtgärda problem i den användarnära miljön\nAnsvara för och hantera beställningar av datorklienter, mobiler och övrig kontorsutrustning\nSäkerställa att gemensam utrustning såsom konferensrumssystem, skrivare och annan arbetsplatsnära teknik fungerar friktionsfritt\nHa löpande kontakt med leverantörer och samordna ärenden och åtgärder med andra IT-funktioner vid behov\n\nVi söker dig som\nHar praktisk erfarenhet av användarnära IT-support \nHar god förmåga att självständigt felsöka och åtgärda fel på datorklienter, mobiler, skrivare och konferensrumsutrustning.\nErfarenhet av inköp och beställningar av IT- och kontorsutrustning samt vana av leverantörskontakter.\nBor eller har anknytning till Boden med omnejd\nHar god kommunikativ förmåga på svenska i både tal och skrift\nHar B-körkort\n\nFör att lyckas i rollen har du följande personliga egenskaper:\nAnsvarstagande\nPedagogisk\nStrukturerad\n\nVår rekryteringsprocess\nDenna rekryteringsprocess hanteras av Academic Work och vår kunds önskemål är att alla frågor rörande tjänsten skickas till Academic Work.\nVi tillämpar löpande urval och kommer plocka ner annonsen när tillräckligt många kandidater har nått slutskedet i rekryteringsprocessen. Vid ansökan efterfrågas ett CV. Personligt brev använder vi inte som urvalsmetod och behöver därför inte bifogas. Du som kandidat bär huvudansvaret för att din ansökan är komplett när den skickas in. Rekryteringsprocessen innehåller två urvalstest: ett personlighetstest och ett test i kognitiv förmåga. Testerna är ett verktyg för att kunna hitta den kandidat med högst potential för tjänsten samt främja jämlikhet, mångfald och en rättvis rekryteringsprocess.\nFör våra deltidstjänster behöver du som sökande en annan huvudsaklig sysselsättning på minst 50 %. Exempel på detta är studier, annan anställning, eget företagande, föräldraledighet eller liknande."
+   },
+   "employer": {
+    "name": "Academic Work Sweden AB"
+   },
+   "application_details": {
+    "url": "https://www.academicwork.se/lediga-jobb/p/platsbanken/91X9JW"
+   },
+   "working_hours_type": {
+    "label": "Deltid"
+   },
+   "workplace_model": {
+    "label": null
+   },
+   "workplace_address": {
+    "municipality": "Boden",
+    "region": "Norrbottens län"
+   },
+   "experience_required": true,
+   "publication_date": "2026-11-30T13:25:01",
+   "application_deadline": "2027-05-29T23:59:59"
+  },
+  {
+   "id": "31605088",
+   "headline": "Senior Pascal Developer  PostgreSQL / Legacy Systems",
+   "webpage_url": "https://arbetsformedlingen.se/platsbanken/annonser/31605088",
+   "description": {
+    "text": "About the Role\nWe are looking for an experienced Senior Pascal Developer with strong database skills and experience maintaining, developing, and troubleshooting legacy enterprise applications.\nThe ideal candidate will have hands-on experience with Pascal programming, PostgreSQL databases, and forms-based user interface systems. Familiarity with OpenVMS, Linux, or Unix-like operating systems is highly desirable.\nYou will work on business-critical applications, ensuring system stability, performance, maintainability, and reliable integration between application modules and database components.\nKey Responsibilities\nDevelop, maintain, and troubleshoot applications written in Pascal.\n\n\nCompile, link, debug, and optimize compiled applications in enterprise environments.\n\n\nDesign, develop, and maintain PostgreSQL database objects, including stored procedures, queries, and relational schemas.\n\n\nPerform SQL query optimization and troubleshoot database performance issues.\n\n\nEnsure transactional integrity, data consistency, and reliable database operations.\n\n\nMaintain and support DEC Forms or equivalent forms-based user interface systems.\n\n\nManage concurrent execution sessions and interactions between front-end forms and back-end application modules.\n\n\nDiagnose and resolve application, database, and runtime issues.\n\n\nWork with legacy systems running on OpenVMS, Linux, or Unix-like operating systems.\n\n\nCollaborate with technical teams to ensure reliable application delivery and ongoing system support.\n\nRequired Technical Skills\nPascal: Strong hands-on programming experience, including compilation, linking, debugging, and runtime troubleshooting.\n\n\nPostgreSQL: Advanced SQL knowledge, stored procedures, query optimization, transaction management, and relational database design.\n\n\nForms-based UI systems: Experience with DEC Forms or comparable terminal-based or forms-processing frameworks.\n\n\nOperating systems: Practical experience with OpenVMS, Linux, Unix, or similar enterprise environments.\n\n\nTroubleshooting: Ability to investigate complex issues across application, database, and operating system layers.\n\nPreferred Qualifications\nExperience maintaining legacy enterprise applications.\n\n\nKnowledge of concurrent application sessions and communication between UI and back-end modules.\n\n\nExperience with production support, performance tuning, and application modernization.\n\n\nAbility to work independently in a remote, distributed team.\n\n\nGood communication and analytical problem-solving skills."
+   },
+   "employer": {
+    "name": "Click to Hire AB"
+   },
+   "application_details": {
+    "url": null
+   },
+   "working_hours_type": {
+    "label": "Heltid"
+   },
+   "workplace_model": {
+    "label": "Distansarbete"
+   },
+   "workplace_address": {
+    "municipality": null,
+    "region": null
+   },
+   "experience_required": true,
+   "publication_date": "2026-10-16T09:57:20",
+   "application_deadline": "2026-12-31T23:59:59"
+  },
+  {
+   "id": "31795350",
+   "headline": "Systemanalytiker Electronics Development Applications",
+   "webpage_url": "https://arbetsformedlingen.se/platsbanken/annonser/31795350",
+   "description": {
+    "text": "Vi söker en erfaren systemanalytiker med intresse för kravställning till en växande förvaltningsorganisation hos en aktör inom tillverkningsindustrin.\nOm uppdraget\nUppdraget innebär att stärka ett team som arbetar med applikationer inom elektronik- och elkablageutveckling, med fokus på att forma framtidens lösningar inom området. Rollen värdesätter samarbete över avdelningsgränser och en pragmatisk inställning där teori möter praktik, med flexibel placeringsort.\nArbetsuppgifter\nSamarbeta med användare och intressenter för att identifiera och dokumentera behov\n Analysera och översätta användarbehov till detaljerade kravspecifikationer\n Utvärdera och rekommendera lösningar för elektriska system\n Bidra till utveckling av testplaner och genomförande av systemtester\n Dokumentera systemarkitektur, processer och procedurer\n\nObligatoriska krav\nSamtliga krav behöver kunna styrkas tydligt med beskrivningar och hänvisningar till uppdrag i CV.\nGedigen erfarenhet av systemanalys och kravställning\n Kunskap om elektriska system och applikationer\n Utpräglad analytisk förmåga och ett strukturerat arbetssätt\n Mycket god kommunikationsförmåga på svenska och engelska, i tal och skrift\n\nMeriterande\nTidigare erfarenhet av projektledning\n\nUppdragsinformation\nRoll: Systemanalytiker Electronics Development Applications\nPlacering: Flexibel placeringsort\nOmfattning: 40 h/vecka\nOm Soros Consulting\nSoros Consulting arbetar med kvalificerad konsultförmedling inom IT, teknik och verksamhetsutveckling. Vi matchar erfarna specialister med uppdrag där deras kompetens skapar tydliga resultat. Vårt fokus är kvalitet, långsiktighet och att skapa goda förutsättningar både för konsulter och uppdragsgivare genom tydlighet, professionalism och hållbara relationer.\nTveka inte på att skicka in din ansökan redan idag!\nfölj oss på Linkedin för fler jobbmöjligheter:\nHemsida – https://sorosconsulting.se/\nInstagram – https://www.instagram.com/sorosconsulting\nLinkedIn – https://www.linkedin.com/company/soros-consulting-ab"
+   },
+   "employer": {
+    "name": "Soros Consulting AB"
+   },
+   "application_details": {
+    "url": "https://sorosconsulting.se/2026/11/30/systemanalytiker-electronics-development-applications/"
+   },
+   "working_hours_type": {
+    "label": "Heltid"
+   },
+   "workplace_model": {
+    "label": "Distansarbete"
+   },
+   "workplace_address": {
+    "municipality": null,
+    "region": null
+   },
+   "experience_required": true,
+   "publication_date": "2026-11-30T15:18:05",
+   "application_deadline": "2026-12-03T23:59:59"
+  },
+  {
+   "id": "31600952",
+   "headline": "QA-testare till Axis i Lund",
+   "webpage_url": "https://arbetsformedlingen.se/platsbanken/annonser/31600952",
+   "description": {
+    "text": "Har du nyligen tagit examen – eller tar du examen under 2026 eller i början av 2027 – och vill arbeta med spännande tekniska utmaningar? Gillar du att koda, analysera system och hitta smarta lösningar? Då kan detta vara nästa steg i din karriär som QA-testare hos Axis i Lund!\nOm rollen\nSom QA-testare blir du en viktig del av teamet och bidrar till att Axis produkter håller högsta kvalitet innan de når kunder världen över. Rollen handlar inte bara om att hitta buggar, utan också om att förstå helheten, analysera detaljer och utveckla genomtänkta testlösningar i nära samarbete med utvecklare och andra QA-specialister.\nDu arbetar genom hela produktutvecklingsprocessen och kombinerar manuella och automatiserade tester. Här finns goda möjligheter att koda, experimentera och utvecklas tekniskt. En erfaren testare beskriver rollen så här:\n”Om du gillar att koda, ska du bli testare – inte programmerare!”\nDu kommer bland annat att arbeta med:\n\nSystemtestning i både Windows- och Linuxmiljöer\n\n\nAutomatiserad och manuell testning, både scriptad och utforskande\n\n\nTeknikområden som nätverk (TCP/IP, DNS, DHCP, Proxy) och testautomation\n\n\nNära samarbete med utvecklingsteam i en agil miljö\n\nVem är du?\nDu har nyligen tagit examen, eller tar examen under 2026 eller i början av 2027, inom datateknik, programmering, IT eller annan teknisk högskole- eller universitetsutbildning. Civilingenjörsexamen är meriterande.\n\n\nDu har god teknisk förståelse och ett genuint intresse för kodning och system.\n\n\nDu är kommunikativ och trivs med att samarbeta i team.\n\n\nDu vill utvecklas inom QA, testning och testautomation.\n\n\nTidigare erfarenhet av testning är meriterande, men inget krav. Vi värdesätter framför allt din tekniska nyfikenhet, ditt ansvarstagande och din vilja att lära dig och utvecklas.\nOm Gigget\nDetta är ett konsultuppdrag via Gigstep där du inledningsvis blir anställd av oss, med ambitionen att på sikt gå över till en fast anställning hos Axis. Urval sker löpande.\nLåter det som något för dig? Sök redan idag och ta första steget mot en spännande karriär inom QA tillsammans med Axis!"
+   },
+   "employer": {
+    "name": "Gigstep AB"
+   },
+   "application_details": {
+    "url": "https://jobs.gigstep.se/jobs/8545306-qa-testare-till-axis-i-lund/applications/new?promotion=2247918-arbetsformedlingen"
+   },
+   "working_hours_type": {
+    "label": null
+   },
+   "workplace_model": {
+    "label": null
+   },
+   "workplace_address": {
+    "municipality": "Lund",
+    "region": "Skåne län"
+   },
+   "experience_required": true,
+   "publication_date": "2026-10-15T12:54:33",
+   "application_deadline": "2026-12-31T23:59:59"
+  },
+  {
+   "id": "31763344",
+   "headline": "Systemingenjör inom cybersäkerhet och CRA i Strängnäs",
+   "webpage_url": "https://arbetsformedlingen.se/platsbanken/annonser/31763344",
+   "description": {
+    "text": "Om uppdraget\nVi söker en erfaren systemingenjör inom cybersäkerhet till ett uppdrag i Strängnäs. Du säkerställer att produktportföljen uppfyller kraven i Cyber Resilience Act (CRA). Omfattningen är 80–100 procent, med start januari–mars 2027 och planerad längd minst till årsskiftet 2027/2028. Du arbetar på plats minst tre dagar i veckan inledningsvis.\nArbetsuppgifter\nDriva efterlevnaden av CRA för produktportföljen\nGenomföra TARA, hotmodellering och riskanalyser\nKravhantering, dokumentation och regulatorisk efterlevnad\nKoordinera flera intressenter och driva arbetet självständigt\n\nVi söker dig som har\nErfarenhet av cybersäkerhet inom produktutveckling, industriella produkter eller OT-miljöer\nGod kunskap om CRA och IEC 62443\nErfarenhet av TARA, hotmodellering och riskanalyser\nErfarenhet av kravhantering, dokumentation och regulatorisk efterlevnad\nGoda kunskaper i svenska, i tal och skrift\nMöjlighet att arbeta på plats i Strängnäs minst tre dagar i veckan\n\nMeriterande\nCE-märkning och Declaration of Conformity (DoC)\nSårbarhetsanalyser och penetrationstester\nErfarenhet från industriell automation\nGoda kunskaper i engelska\n"
+   },
+   "employer": {
+    "name": "NDP IT AB"
+   },
+   "application_details": {
+    "url": null
+   },
+   "working_hours_type": {
+    "label": "Heltid"
+   },
+   "workplace_model": {
+    "label": "Arbete på plats"
+   },
+   "workplace_address": {
+    "municipality": "Strängnäs",
+    "region": "Södermanlands län"
+   },
+   "experience_required": true,
+   "publication_date": "2026-11-22T18:02:55",
+   "application_deadline": "2026-12-18T23:59:59"
+  }
+ ],
+ "_note": "Real ads from Arbetsförmedlingen's JobSearch API, 3 December 2026 (open data). Lines with emails, phone numbers or contact people are removed."
+}
