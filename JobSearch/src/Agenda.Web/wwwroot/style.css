@@ -125,8 +125,6 @@ body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 var
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
 .panel h2 { margin: 0 0 10px; font-size: 15px; }
 .panel summary { font-weight: 600; font-size: 15px; cursor: pointer; }
-.phone ol { padding-left: 18px; margin: 10px 0 0; }
-.phone li { margin-bottom: 4px; }
 .cmd { display: block; font: 12px ui-monospace, Menlo, monospace; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; overflow-x: auto; white-space: nowrap; }
 .drop { border: 2px dashed var(--border); border-radius: 10px; padding: 6px; transition: border-color .15s; }
 .drop.over, .drop:focus-within { border-color: var(--accent); }

@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Dashboard</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icon-512.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#0d0d10" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#f7f7f8" media="(prefers-color-scheme: light)">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Dashboard">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -36,6 +36,16 @@
             <span id="ringText"></span>
           </div>
         </header>
+
+        <aside class="install" id="install" hidden>
+          <img src="icons/apple-touch-icon.png" alt="" width="44" height="44">
+          <div>
+            <b>Put it on your Home Screen</b>
+            <span id="installHow"></span>
+          </div>
+          <button class="btn primary small" id="installBtn" type="button" hidden>Install</button>
+          <button class="close" id="installClose" type="button" aria-label="Not now">✕</button>
+        </aside>
 
         <section class="hero" id="hero" aria-live="polite"></section>
 

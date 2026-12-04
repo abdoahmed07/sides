@@ -115,10 +115,16 @@ textarea { width: 100%; resize: vertical; line-height: 1.5; }
 dialog h3 { margin: 20px 0 8px; font-size: 1rem; }
 
 @media (max-width: 600px) {
-  /* On a phone: the title on its own line, the buttons in a row under it that scrolls sideways. */
+  /* On a phone: the title on its own line, the buttons under it. */
   .top { padding-top: 16px; gap: 10px; }
-  .status { width: 100%; overflow-x: auto; flex-wrap: nowrap; gap: 8px; padding-bottom: 2px; scrollbar-width: none; }
-  .status .btn, .status > span { white-space: nowrap; flex: none; }
+  /* Three buttons side by side, the last check on its own line above them. */
+  .status { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .status > span { grid-column: 1 / -1; }
+  .status .btn { padding-left: 6px; padding-right: 6px; font-size: 13px; text-align: center; line-height: 1.25; }
+  .status { align-items: stretch; }
+  /* The list tabs wrap onto two lines instead of scrolling sideways. */
+  .tabs { flex-wrap: wrap; overflow: visible; row-gap: 0; }
+  .tabs button { padding-left: 8px; padding-right: 8px; }
   .form { grid-template-columns: 1fr; }
   .copy { grid-template-columns: minmax(0, 1fr) auto; }
   .copy dt { grid-column: 1 / -1; margin-top: 4px; }

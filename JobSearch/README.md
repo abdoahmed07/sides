@@ -186,10 +186,16 @@ How it fits together:
 - The apps on this Mac are passed through the dashboard under `/apps/<id>/` (with YARP), so anything that can reach the dashboard can use all of them. The apps use relative addresses, so they work both on their own port and under the prefix.
 - Home reads the apps' own data. Ticks go straight to the app (the calendar removes the event, the inbox marks the email done, the job site marks the job). Only the Hifz tick is kept by the dashboard, in `~/.dashboard/hifz.json`, since Hifz keeps its progress in its own app.
 - If an app isn't running, its card says so and the rest still show.
-- Hifz opens the live app (hafiz-two.vercel.app). Inside the dashboard it has its own storage, so sign in to Hifz there once to get your progress.
-- To make it an app in the Dock: open it in Safari, then File > Add to Dock. On the iPhone: Share, then Add to Home Screen.
+- Hifz opens the live app (hafiz-two.vercel.app). Inside the dashboard it has its own storage, so sign in to Hifz there once to get your progress. Inside a frame Hifz puts its own tabs at the top, so they don't stack on the dashboard's tabs at the bottom.
+- **It installs like an app**, the same way the Hifz tracker does. On the iPhone: open it in Safari, tap Share, then Add to Home Screen. On Android: Install in the browser menu. On the Mac: Safari, File > Add to Dock. Home shows a short hint until it's installed or closed. From the Home Screen it opens full screen with its own icon, and `sw.js` keeps a copy of the page so it opens even when the Mac can't be reached (data and the apps are always fetched fresh).
 - The apps are listed in `~/.dashboard/settings.json`, so adding one later is a new line there. `kind` says what Home sums up from it. Restart the dashboard after changing it.
-- It only listens on this Mac. To use it from the phone, keep it that way and put Tailscale in front (`tailscale serve`), so only my own devices reach it, over HTTPS. Its allowed host names include `*.ts.net` for that.
+- **On the phone, through Tailscale.** The dashboard only listens on this Mac, since it can read my email. Tailscale links my own devices, so the phone reaches it on Wi-Fi or mobile data and nobody else can. Set up once:
+  1. `brew install --cask tailscale-app`, open Tailscale and sign in.
+  2. Install Tailscale on the iPhone from the App Store and sign in with the same account.
+  3. `tailscale serve --bg 5300` on the Mac. It gives an address like `https://<mac-name>.<tailnet>.ts.net`, HTTPS, only for my devices. The first time it may ask to turn on HTTPS certificates for the tailnet, with a link.
+  4. Open that address in Safari on the phone and add it to the Home Screen.
+
+  The dashboard's allowed host names include `*.ts.net` for this. The Mac has to be on and awake for the phone to reach it.
 
 ```
 src/Dashboard.Web/      the side bar, the home page, /api/home that reads the other apps, and the pass-through

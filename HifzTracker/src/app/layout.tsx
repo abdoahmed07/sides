@@ -35,17 +35,21 @@ export const viewport: Viewport = {
 // Applies the saved theme before paint to avoid a flash.
 const themeScript = `(function(){try{var t=localStorage.getItem('hifz:theme')||'system';var d=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}})();`;
 
+// Inside a frame (the dashboard), the tab bar goes to the top so it doesn't sit on the dashboard's own tabs.
+const embedScript = `(function(){try{if(window.self!==window.top)document.documentElement.classList.add('embedded');}catch(e){document.documentElement.classList.add('embedded');}})();`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${geistSans.variable} ${amiriQuran.variable} ${notoArabic.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <script dangerouslySetInnerHTML={{ __html: languageScript }} />
+        <script dangerouslySetInnerHTML={{ __html: embedScript }} />
       </head>
       <body className="min-h-full">
         <ServiceWorker />
         <LanguageStarter />
-        <div className="mx-auto flex min-h-dvh max-w-2xl flex-col px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))] sm:pb-8 sm:pt-20">
+        <div className="mx-auto flex min-h-dvh max-w-2xl flex-col px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))] sm:pb-8 sm:pt-20 embedded:pb-8 embedded:pt-20">
           <Nav />
           <main className="flex-1">
             <MovedBanner />

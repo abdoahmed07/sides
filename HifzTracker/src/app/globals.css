@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
+/* Shown inside another page (the dashboard), which has its own tabs at the bottom. */
+@custom-variant embedded (&:where(.embedded, .embedded *));
 
 :root {
   --bg: #f7f5f0;

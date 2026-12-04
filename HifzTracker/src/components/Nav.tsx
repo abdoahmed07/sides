@@ -34,7 +34,7 @@ export function Logo({ className = "h-7 w-7" }: { className?: string }) {
 
 /**
  * The tab bar: at the bottom on phones (above the home bar on iPhone, which it leaves room for),
- * across the top on wider screens.
+ * across the top on wider screens and inside the dashboard.
  */
 export function Nav() {
   const path = usePathname();
@@ -44,7 +44,7 @@ export function Nav() {
   return (
     <nav
       aria-label={t("Main")}
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:top-0 sm:bottom-auto sm:border-t-0 sm:border-b sm:pb-0"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:top-0 sm:bottom-auto sm:border-t-0 sm:border-b sm:pb-0 embedded:top-0 embedded:bottom-auto embedded:border-t-0 embedded:border-b embedded:pb-0"
     >
       <div className="mx-auto flex max-w-2xl items-stretch px-1 sm:h-14 sm:items-center sm:gap-0.5 sm:px-4 lg:max-w-4xl">
         <Link href="/" className="me-auto hidden items-center gap-2.5 pe-3 sm:flex" aria-label="Hifz Tracker">

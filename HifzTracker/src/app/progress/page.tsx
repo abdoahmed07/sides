@@ -150,7 +150,7 @@ export default function ProgressPage() {
           ))}
         </div>
         {look && (
-          <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-10 mt-3 rounded-xl border border-border bg-surface-2 p-3 shadow-lg sm:bottom-4">
+          <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-10 mt-3 rounded-xl border border-border bg-surface-2 p-3 shadow-lg sm:bottom-4 embedded:bottom-4">
             <div className="flex items-baseline justify-between gap-3 text-sm">
               <label htmlFor="look-ahead" className="font-medium">
                 {t("Look ahead")}

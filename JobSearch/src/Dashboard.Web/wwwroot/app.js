@@ -86,6 +86,7 @@ async function loadApps() {
   for (const a of apps) {
     const link = el("a", { href: `#${a.id}` });
     link.dataset.id = a.id;
+    if (a.kind === "hifz") link.classList.add("hifz");
     link.innerHTML = `<span class="ico">${svg(a.kind || a.id)}</span><span class="label"></span><span class="badge" hidden></span>`;
     link.querySelector(".label").textContent = a.name;
     $("nav").append(el("li", {}, link));
@@ -360,6 +361,7 @@ function drawHero(tasks, done, allDone) {
   if (tasks.length) {
     const t = tasks[0];
     const left = tasks.length - 1;
+    if (t.key === "hifz") hero.classList.add("hifz");
     const actions = [];
     if (t.tick) actions.push(el("button", { type: "button", className: "hbtn", onclick: () => tickTask(t) }, "Done ✓"));
     actions.push(el("button", { type: "button", className: t.tick ? "hbtn ghost" : "hbtn", onclick: () => open(t.app) }, t.open || "Open"));
@@ -396,7 +398,7 @@ function drawHero(tasks, done, allDone) {
 }
 
 function taskRow(t) {
-  const li = el("li", { className: "task" + (t.urgent ? " urgent" : "") });
+  const li = el("li", { className: "task" + (t.urgent ? " urgent" : "") + (t.key === "hifz" ? " hifz" : "") });
   const tick = el("button", { type: "button", className: "tick" + (t.tick ? "" : " placeholder"), textContent: "✓" });
   if (t.tick) {
     tick.title = "Done";
@@ -565,6 +567,48 @@ function jobsCard(p) {
   out.push(ul);
   return out;
 }
+
+// ---- Installing it as an app ----
+
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+let installEvent = null;
+
+function showInstall() {
+  if (standalone || localStorage.getItem("dashboard.install") === "no") return;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const how = $("installHow");
+  if (installEvent) {
+    how.textContent = "It opens full screen, like an app.";
+    $("installBtn").hidden = false;
+  } else if (ios) {
+    how.innerHTML = 'In Safari, tap Share <svg class="share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Share"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>, then Add to Home Screen.';
+  } else if (matchMedia("(max-width: 760px)").matches) {
+    how.textContent = "In the browser menu, choose Add to Home screen.";
+  } else {
+    return; // On the Mac, Safari's File > Add to Dock does it; no need to nag.
+  }
+  $("install").hidden = false;
+}
+
+window.addEventListener("beforeinstallprompt", (ev) => {
+  ev.preventDefault();
+  installEvent = ev;
+  showInstall();
+});
+$("installBtn").onclick = async () => {
+  if (!installEvent) return;
+  installEvent.prompt();
+  await installEvent.userChoice;
+  installEvent = null;
+  $("install").hidden = true;
+};
+$("installClose").onclick = () => {
+  localStorage.setItem("dashboard.install", "no");
+  $("install").hidden = true;
+};
+showInstall();
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => { /* works without it */ });
 
 $("refresh").onclick = loadHome;
 

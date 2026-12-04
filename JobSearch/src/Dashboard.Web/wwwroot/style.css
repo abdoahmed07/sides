@@ -64,6 +64,27 @@ main { flex: 1; min-width: 0; position: relative; }
 .ring.full .fill { stroke: var(--good); }
 .ring span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
+/* Installing it as an app */
+.install {
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 16px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+}
+.install img { border-radius: 10px; flex: none; }
+.install div { flex: 1; min-width: 0; }
+.install b { display: block; }
+.install span { color: var(--muted); font-size: 13.5px; }
+.install .close { border: 0; background: none; color: var(--muted); cursor: pointer; width: 32px; height: 32px; border-radius: 8px; flex: none; }
+.install .close:hover { background: var(--surface-2); }
+.btn.small { padding: 6px 12px; font-size: 13px; }
+.share { display: inline-block; width: 15px; height: 15px; vertical-align: -2px; }
+
+/* Opened from the Home Screen: full screen, so keep clear of the clock and the home bar. */
+@media (display-mode: standalone) {
+  .view:not(.home) { top: var(--safe-t); }
+  /* A solid strip under the clock, so the page doesn't show through it when you scroll. */
+  body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-t); background: var(--bg); z-index: 25; }
+}
+
 /* ---- The hero: the one thing that matters most right now ---- */
 .hero {
   position: relative; overflow: hidden; border-radius: 20px; padding: 22px 22px 20px; margin-bottom: 18px;
@@ -74,6 +95,11 @@ main { flex: 1; min-width: 0; position: relative; }
   content: ""; position: absolute; right: -60px; top: -60px; width: 200px; height: 200px; border-radius: 50%;
   background: rgba(255,255,255,.12); pointer-events: none;
 }
+/* Hifz keeps its own green, so its tab and its card match the Hifz app. */
+.hifz { --accent: #2f6b4f; --accent-2: #3f8a66; --on-accent: #fff; }
+@media (prefers-color-scheme: dark) { .hifz { --accent: #6fbf95; --accent-2: #8fd1ad; --on-accent: #0d1a13; } }
+.hero.hifz { --accent: #2f6b4f; --accent-2: #3f8a66; box-shadow: 0 10px 30px -12px rgba(47, 107, 79, .55); }
+.hero.hifz .hbtn:not(.ghost) { color: #1f4a36; }
 .hero.clear { background: linear-gradient(135deg, #15803d 0%, #22c55e 100%); box-shadow: 0 10px 30px -12px rgba(21, 128, 61, .55); }
 .hero.calm { background: var(--surface); color: var(--text); border: 1px solid var(--border); box-shadow: none; }
 .hero.calm::after { background: var(--surface-2); }
@@ -192,17 +218,17 @@ main { flex: 1; min-width: 0; position: relative; }
 
 /* ---- Phones: tabs at the bottom, one column ---- */
 @media (max-width: 760px) {
-  :root { --tabbar: calc(58px + var(--safe-b)); }
+  :root { --tabbar: calc(52px + var(--tabpad)); --tabpad: max(calc(var(--safe-b) - 16px), 4px); }
   body { flex-direction: column; }
   .side {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; width: auto; height: var(--tabbar);
-    flex-direction: row; padding: 0 4px var(--safe-b); border-right: 0; border-top: 1px solid var(--border);
+    flex-direction: row; padding: 0 4px var(--tabpad); border-right: 0; border-top: 1px solid var(--border);
     background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
   }
   .brand, .open-out { display: none; }
   #nav { display: flex; width: 100%; gap: 0; }
   #nav li { flex: 1; }
-  #nav a { flex-direction: column; gap: 2px; padding: 7px 0 0; border-radius: 0; font-size: 10.5px; font-weight: 600; color: var(--muted); height: 58px; }
+  #nav a { flex-direction: column; gap: 2px; padding: 6px 0 0; border-radius: 0; font-size: 10.5px; font-weight: 600; color: var(--muted); height: 52px; }
   #nav a:hover { background: none; }
   #nav a[aria-current="page"] { background: none; color: var(--accent); }
   .ico, .ico svg { width: 24px; height: 24px; }
