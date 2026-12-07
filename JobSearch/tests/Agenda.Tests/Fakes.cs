@@ -11,6 +11,8 @@ public sealed class FakeCalendar : ICalendarSource
         new("home", "Home", "#E6C800", "https://cal/home/"),
     ];
     public List<EventItem> Events { get; } = [];
+    /// <summary>iCloud fails once this many events exist.</summary>
+    public int? FailAt { get; set; }
     int _n;
 
     public Task<List<CalendarInfo>> CalendarsAsync(CancellationToken ct = default) => Task.FromResult(Calendars);
@@ -20,6 +22,7 @@ public sealed class FakeCalendar : ICalendarSource
 
     public Task<EventItem> CreateAsync(string calendarId, EventDraft d, CancellationToken ct = default)
     {
+        if (Events.Count >= FailAt) throw new CalendarException("iCloud didn't answer.");
         var uid = $"uid-{++_n}";
         var e = new EventItem(uid, calendarId, $"https://cal/{calendarId}/{uid}.ics", "\"1\"", d.Title, d.Start,
             d.AllDay ? d.Start.Date.AddDays(1) : d.End, d.AllDay, d.Location, d.Notes, false);
@@ -71,7 +74,10 @@ public sealed class FakeReader : IEventReader
         Calls.Add((text, images.Count));
         if (!(text ?? "").Contains("dentist", StringComparison.OrdinalIgnoreCase) && images.Count == 0) return Task.FromResult(new List<EventDraft>());
         var s = now.Date.AddDays(1).AddHours(14.5);
-        return Task.FromResult(new List<EventDraft> { new("Dentist", s, s.AddHours(1), false, "Folktandvården", null) });
+        var found = new List<EventDraft> { new("Dentist", s, s.AddHours(1), false, "Folktandvården", null) };
+        // A picture whose first byte is 2 or more also has an exam, the day after.
+        if (images.Count > 0 && images[0].Length > 0 && images[0][0] >= 2) found.Add(new("Exam", s.AddDays(1), s.AddDays(1).AddHours(3), false));
+        return Task.FromResult(found);
     }
 }
 

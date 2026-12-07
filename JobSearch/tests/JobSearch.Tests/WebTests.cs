@@ -30,7 +30,7 @@ public sealed class WebFixture : IDisposable
             var h = new JobSearch.Core.Mail.MailHeader("INBOX", 1, "<m1>", "Anna", "no-reply@teamtailor.com", null, "Intervju", DateTime.Now, false);
             mails.Add(h, "Vi vill träffa dig.", null, new JobSearch.Core.Mail.MailSort(JobSearch.Core.Mail.MailKind.Interview, "They want to meet."), DateTime.Now);
         }
-        Factory = new WebApplicationFactory<Program>();
+        Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseSetting("InboxUrl", ""));
     }
 
     static ScoredAd Ad(string id, int points) => new(
@@ -153,6 +153,13 @@ public class WebTests(WebFixture web) : IClassFixture<WebFixture>
         Assert.DoesNotContain("Facts", code); // the cover letter facts stay on this Mac
     }
 
+    [Fact]
+    public async Task Answers_need_the_questions_first()
+    {
+        var res = await Client().PostAsJsonAsync("/api/answers", new { questions = "  ", ad = "An ad" });
+        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+    }
+
     record FileDto(string File);
 
     [Fact]
@@ -163,20 +170,36 @@ public class WebTests(WebFixture web) : IClassFixture<WebFixture>
         res.EnsureSuccessStatusCode();
 
         var file = (await res.Content.ReadFromJsonAsync<FileDto>())!.File;
-        var bytes = File.ReadAllBytes(Path.Combine(web.Home, "letters", file));
+        var bytes = File.ReadAllBytes(Path.Combine(web.Home, "letters", "2", file));
         Assert.StartsWith("%PDF", System.Text.Encoding.Latin1.GetString(bytes, 0, 4));
         Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync("/api/letter/2/file", new { text = " ", noFinder = true })).StatusCode);
     }
 
-    record MailDto(long Id, string Kind, string? AdId, string? Job, bool Done, bool NoReply);
+    record MailDto(long Id, string Subject, string Kind, string? AdId, string? Job, bool Done, bool NoReply);
     record MailListDto(string Account, bool Ready, string AddCommand, List<MailDto> Mails);
+
+    [Fact]
+    public async Task The_inbox_app_can_tick_off_an_email_by_its_Message_ID()
+    {
+        var db = $"Data Source={Path.Combine(web.Home, "jobs.db")};Pooling=False";
+        using (var mails = new JobSearch.Core.Mail.MailStore(db))
+            mails.Add(new JobSearch.Core.Mail.MailHeader("INBOX", 2, "<m2>", "Bo", "hr@firm.se", null, "Svar", DateTime.Now, false), "Tack.", null,
+                new JobSearch.Core.Mail.MailSort(JobSearch.Core.Mail.MailKind.Received, "They got it."), DateTime.Now);
+
+        var c = Client();
+        Assert.Equal(HttpStatusCode.NoContent, (await c.PostAsJsonAsync("/api/mail/by-message", new { messageId = "<m2>", done = true })).StatusCode);
+        using (var mails = new JobSearch.Core.Mail.MailStore(db))
+            Assert.True(mails.All().Single(m => m.MessageId == "<m2>").Done);
+        Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsJsonAsync("/api/mail/by-message", new { messageId = "<nope>", done = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync("/api/mail/by-message", new { done = true })).StatusCode);
+    }
 
     [Fact]
     public async Task Emails_can_be_linked_to_a_job_and_marked_done()
     {
         var c = Client();
         var list = await c.GetFromJsonAsync<MailListDto>("/api/mail");
-        var m = Assert.Single(list!.Mails);
+        var m = list!.Mails.Single(x => x.Subject == "Intervju");
         Assert.Equal(("Interview", true, false), (m.Kind, m.NoReply, m.Done));
         Assert.Contains("security add-generic-password -s jobsearch-mail", list.AddCommand);
 
@@ -192,7 +215,7 @@ public class WebTests(WebFixture web) : IClassFixture<WebFixture>
         (await c.PostAsJsonAsync($"/api/mail/{m.Id}", new { done = false })).EnsureSuccessStatusCode();
 
         (await c.PostAsJsonAsync($"/api/mail/{m.Id}/delete", new { })).EnsureSuccessStatusCode();
-        Assert.Empty((await c.GetFromJsonAsync<MailListDto>("/api/mail"))!.Mails);
+        Assert.DoesNotContain((await c.GetFromJsonAsync<MailListDto>("/api/mail"))!.Mails, x => x.Id == m.Id);
         Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsJsonAsync($"/api/mail/{m.Id}/delete", new { })).StatusCode);
     }
 

@@ -105,6 +105,10 @@ public sealed class MailStore : IDisposable
     public bool SetDone(long id, bool done) =>
         Exec("UPDATE mails SET done = $d WHERE id = $id", ("$d", done ? 1 : 0), ("$id", id)) == 1;
 
+    /// <summary>Marks the email with this Message-ID done or not, when it was ticked off in the inbox app. False if it isn't here.</summary>
+    public bool SetDoneByMessageId(string messageId, bool done) =>
+        Exec("UPDATE mails SET done = $d WHERE message_id = $m", ("$d", done ? 1 : 0), ("$m", messageId)) > 0;
+
     public bool SaveDraft(long id, string text) =>
         Exec("UPDATE mails SET draft = $t WHERE id = $id", ("$t", text), ("$id", id)) == 1;
 

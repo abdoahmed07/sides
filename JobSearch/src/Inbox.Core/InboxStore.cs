@@ -162,6 +162,11 @@ public sealed class InboxStore : IDisposable
         Run("UPDATE mails SET done = $d, done_at = $at WHERE id = $id",
             ("$d", done ? 1 : 0), ("$at", done ? (now ?? DateTime.Now).ToString("s") : null), ("$id", id)) > 0;
 
+    /// <summary>Marks the email with this Message-ID done or not, when it was ticked off in the job site. False if it isn't here.</summary>
+    public bool SetDoneByMessageId(string messageId, bool done, DateTime? now = null) =>
+        Run("UPDATE mails SET done = $d, done_at = $at WHERE message_id = $m AND done != $d",
+            ("$d", done ? 1 : 0), ("$at", done ? (now ?? DateTime.Now).ToString("s") : null), ("$m", messageId)) > 0;
+
     /// <summary>Emails I marked done since this time, newest first: who, what, and when.</summary>
     public List<(long Id, string From, string Subject, string? Summary, DateTime DoneAt)> DoneSince(DateTime since)
     {

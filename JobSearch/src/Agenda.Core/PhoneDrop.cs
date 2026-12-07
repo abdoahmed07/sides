@@ -43,7 +43,7 @@ public sealed class ImapPhoneMail(string host, int port, string user, string pas
         if (uids.Count == 0) return [];
 
         var list = new List<PhoneMail>();
-        var request = new FetchRequest(MessageSummaryItems.Envelope | MessageSummaryItems.UniqueId | MessageSummaryItems.InternalDate | MessageSummaryItems.BodyStructure);
+        var request = new FetchRequest(MessageSummaryItems.Envelope | MessageSummaryItems.UniqueId | MessageSummaryItems.InternalDate | MessageSummaryItems.BodyStructure | MessageSummaryItems.Headers);
         foreach (var m in await inbox.FetchAsync(uids, request, ct))
         {
             var env = m.Envelope!;
@@ -51,13 +51,14 @@ public sealed class ImapPhoneMail(string host, int port, string user, string pas
             var subject = env.Subject ?? "";
             if (handled(id) || !PhoneDrop.IsForCalendar(subject, words)) continue;
             if (!env.From.Mailboxes.Any(x => x.Address.Equals(user, StringComparison.OrdinalIgnoreCase))) continue;
+            if (PhoneDrop.FailedDmarc((m.Headers ?? new HeaderList()).Where(h => h.Field.Equals("Authentication-Results", StringComparison.OrdinalIgnoreCase)).Select(h => h.Value))) continue;
 
             var text = "";
             if (m.TextBody is { } tb && await inbox.GetBodyPartAsync(m.UniqueId, tb, ct) is TextPart t) text = MailText.Plain(t.Text, null);
             else if (m.HtmlBody is { } hb && await inbox.GetBodyPartAsync(m.UniqueId, hb, ct) is TextPart h) text = MailText.Plain(null, h.Text);
 
             var images = new List<byte[]>();
-            foreach (var part in m.BodyParts.Where(p => p.ContentType.MediaType == "image").Take(4))
+            foreach (var part in m.BodyParts.Where(p => p.ContentType.MediaType == "image").Take(8))
             {
                 if (await inbox.GetBodyPartAsync(m.UniqueId, part, ct) is not MimePart mp || mp.Content is null) continue;
                 using var ms = new MemoryStream();
@@ -85,6 +86,14 @@ public static class PhoneDrop
     public static bool IsForCalendar(string subject, IReadOnlyList<string> words) =>
         words.Any(w => Regex.IsMatch(subject, $@"(^|[^\p{{L}}]){Regex.Escape(w)}($|[^\p{{L}}])", RegexOptions.IgnoreCase));
 
+    /// <summary>
+    /// True if the mail server found the From line was faked. Anyone can write my address as the sender,
+    /// but iCloud adds a check result they can't remove. Mail I send myself through iCloud never fails it.
+    /// shortcut: a domain with no DMARC record gives "none" and is let through, check DKIM too if I move to one.
+    /// </summary>
+    public static bool FailedDmarc(IEnumerable<string> authResults) =>
+        authResults.Any(r => Regex.IsMatch(r, @"\bdmarc\s*=\s*fail\b", RegexOptions.IgnoreCase));
+
     /// <summary>The text to read: the subject without the word, and the body without "Sent from my iPhone".</summary>
     public static string TextOf(PhoneMail m, IReadOnlyList<string> words)
     {
@@ -107,15 +116,27 @@ public static class PhoneDrop
             var pictures = new List<byte[]>();
             foreach (var p in m.Images) pictures.Add(await Pictures.PrepareAsync(p, ct));
             List<EventDraft> drafts;
-            try { drafts = await reader.ReadAsync(TextOf(m, settings.MailWords), pictures, now, ct); }
+            try { drafts = await reader.ReadEachAsync(TextOf(m, settings.MailWords), pictures, now, ct); }
             catch (LetterException e) { notes.Add(e.Message); break; } // the AI is down: try this email again next time
 
             if (drafts.Count == 0) notes.Add($"Found no date in \"{m.Subject}\". Add it on the calendar page instead.");
-            foreach (var d in drafts.Where(d => d.Problem() is null))
+            var good = drafts.Where(d => d.Problem() is null).ToList();
+            var fromThis = 0;
+            try
             {
-                var e = await calendar.CreateAsync(calendarId, d, ct);
-                store.Log(e, "phone", now);
-                added.Add(e);
+                foreach (var d in good)
+                {
+                    var e = await calendar.CreateAsync(calendarId, d, ct);
+                    store.Log(e, "phone", now);
+                    added.Add(e);
+                    fromThis++;
+                }
+            }
+            catch (CalendarException e)
+            {
+                // Nothing added yet: try this email again next time. Some added: don't add those twice.
+                notes.Add(fromThis == 0 ? e.Message : $"Added {fromThis} of {good.Count} events from \"{m.Subject}\". Add the rest on the calendar page.");
+                if (fromThis == 0) break;
             }
             store.SetHandled(m.MessageId, now);
         }

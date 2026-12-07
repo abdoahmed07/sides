@@ -107,9 +107,46 @@ function frameFor(a) {
   const frame = el("iframe", { src: a.url, title: a.name });
   // Copying cover letters, pasting screenshots and reciting need these inside the frame.
   frame.allow = "clipboard-read; clipboard-write; microphone; autoplay; fullscreen; screen-wake-lock";
+  frame.addEventListener("load", () => { if (!view.hidden) matchTop(); });
   view.append(frame);
   $("views").append(view);
   return view;
+}
+
+/** The colour at the top of a page: a bar fixed there (like Hifz's tabs), otherwise the page itself. */
+function topColor(doc) {
+  const win = doc.defaultView;
+  const solid = (c) => c && c !== "transparent" && !/rgba\(.*,\s*0\)$/.test(c);
+  for (let n = doc.elementFromPoint(win.innerWidth / 2, 2); n && n !== doc.body; n = n.parentElement) {
+    const cs = win.getComputedStyle(n);
+    if ((cs.position === "fixed" || cs.position === "sticky") && solid(cs.backgroundColor)) return cs.backgroundColor;
+  }
+  const body = win.getComputedStyle(doc.body).backgroundColor;
+  return solid(body) ? body : win.getComputedStyle(doc.documentElement).backgroundColor;
+}
+
+/** Any CSS colour (oklab, rgba…) as plain #rrggbb, laid over the dashboard's background, which the iPhone understands. */
+const paint = document.createElement("canvas").getContext("2d");
+function asHex(color) {
+  if (!paint) return color;
+  paint.fillStyle = getComputedStyle(document.body).backgroundColor;
+  paint.fillRect(0, 0, 1, 1);
+  paint.fillStyle = color;
+  paint.fillRect(0, 0, 1, 1);
+  const [r, g, b] = paint.getImageData(0, 0, 1, 1).data;
+  return "#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("");
+}
+
+/** The iPhone paints the strip under the clock in the theme colour, so it follows the app on screen. */
+function matchTop() {
+  let color = getComputedStyle(document.body).backgroundColor;
+  const view = [...document.querySelectorAll(".view")].find((v) => !v.hidden && v.id !== "home");
+  try {
+    const doc = view?.querySelector("iframe").contentDocument;
+    if (doc?.body) color = topColor(doc);
+  } catch { /* an app from another address: keep the dashboard's colour */ }
+  color = asHex(color);
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => (m.content = color));
 }
 
 function show(id) {
@@ -131,6 +168,7 @@ function show(id) {
     document.title = "Dashboard";
     if (Date.now() - lastHome > 30000) loadHome();
   }
+  matchTop();
 }
 
 function open(id) {
@@ -612,6 +650,19 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 
 $("refresh").onclick = loadHome;
 
+// Hifz runs from this same address and says when today's portion is all done. Then it's ticked off here too.
+window.addEventListener("message", async (e) => {
+  if (e.origin !== location.origin || e.data?.hifz !== "done") return;
+  const d = new Date();
+  const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  if (e.data.date !== today || part("hifz")?.data?.doneAt) return;
+  try {
+    await post("api/hifz", { done: true });
+    toast("Hifz is ticked off for today.", () => post("api/hifz", { done: false }));
+  } catch { /* the tick on Home still works */ }
+  loadHome();
+});
+
 loadApps().then(() => {
   show(location.hash.slice(1) || "home");
   loadHome();
@@ -619,3 +670,5 @@ loadApps().then(() => {
 // Keeps the counts fresh, even while an app is open, and catches up when the phone wakes.
 setInterval(loadHome, 120000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastHome > 30000) loadHome(); });
+// The apps can change between light and dark, or move to another page, so check the top colour now and then.
+setInterval(() => { if (!document.hidden) matchTop(); }, 2000);

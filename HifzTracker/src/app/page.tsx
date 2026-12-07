@@ -20,11 +20,18 @@ import { Rich } from "@/components/Language";
 import { manzilRound, sabqiDay, type ManzilRound } from "@/core/schedule/revision-info";
 import { AYAHS, ayahFor, finishedDates, nextStreakMark, STREAK_MARKS } from "@/lib/encourage";
 import { EarnedAyah } from "@/components/Collection";
+import { TellDashboard } from "@/components/Dashboard";
+import { MINE } from "@/me/edition";
+import { MyToday } from "@/me/MyToday";
 
 /** Rough reading speed for weekly readings (looking at the mushaf). */
 const READING_MINUTES_PER_PAGE = 2;
 
-export default function TodayPage() {
+export default function Page() {
+  return MINE ? <MyToday /> : <TodayPage />;
+}
+
+function TodayPage() {
   const today = useToday();
   const plan = usePlan();
   const log = useDayLog(today);
@@ -229,6 +236,7 @@ export default function TodayPage() {
       <MissedDays config={config} logs={logs ?? []} units={units ?? []} today={today} />
 
       {(logs?.length ?? 0) >= 2 && <SignInNudge />}
+      <TellDashboard done={allDone} date={today} />
 
       {allDone && todayGains && total && (
         <DayDone

@@ -64,6 +64,48 @@ public class PhoneDropTests
     }
 
     [Fact]
+    public void When_iCloud_fails_halfway_it_does_not_add_the_same_event_twice()
+    {
+        using var store = new AgendaStore("Data Source=:memory:");
+        var mail = new FakePhoneMail();
+        mail.Mails.Add(new("a", "cal", "", [[2]], Now)); // dentist and exam
+        var cal = new FakeCalendar { FailAt = 1 };
+
+        var r = PhoneDrop.RunAsync(Settings, store, mail, new FakeReader(), cal, Now).Result;
+        Assert.Single(r.Added);
+        Assert.Contains(r.Notes, n => n.Contains("Added 1 of 2"));
+
+        cal.FailAt = null;
+        Assert.Empty(PhoneDrop.RunAsync(Settings, store, mail, new FakeReader(), cal, Now.AddMinutes(2)).Result.Added);
+        Assert.Single(cal.Events);
+    }
+
+    [Fact]
+    public void When_iCloud_fails_first_it_tries_the_email_again_later()
+    {
+        using var store = new AgendaStore("Data Source=:memory:");
+        var mail = new FakePhoneMail();
+        mail.Mails.Add(new("a", "cal", "Dentist", [], Now));
+        var cal = new FakeCalendar { FailAt = 0 };
+
+        Assert.Empty(PhoneDrop.RunAsync(Settings, store, mail, new FakeReader(), cal, Now).Result.Added);
+        Assert.False(store.Handled("a"));
+        cal.FailAt = null;
+        Assert.Single(PhoneDrop.RunAsync(Settings, store, mail, new FakeReader(), cal, Now.AddMinutes(2)).Result.Added);
+    }
+
+    [Theory]
+    [InlineData("icloud.com; dkim=pass header.d=icloud.com; dmarc=pass header.from=icloud.com", false)]
+    [InlineData("mx.icloud.com; spf=fail smtp.mailfrom=icloud.com; dmarc=fail (p=quarantine) header.from=icloud.com", true)]
+    [InlineData("mx.icloud.com; DMARC = FAIL header.from=icloud.com", true)]
+    [InlineData("mx.icloud.com; dmarc=failsafe", false)]
+    public void A_faked_sender_is_caught_by_the_DMARC_result(string header, bool faked)
+    {
+        Assert.Equal(faked, PhoneDrop.FailedDmarc([header]));
+        Assert.False(PhoneDrop.FailedDmarc([]));
+    }
+
+    [Fact]
     public async Task The_last_used_calendar_wins()
     {
         using var store = new AgendaStore("Data Source=:memory:");

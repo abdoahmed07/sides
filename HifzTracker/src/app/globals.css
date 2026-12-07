@@ -165,3 +165,42 @@ html[lang="ar"] body {
     animation: none;
   }
 }
+
+/* Dashboard edition: the day done. Bits of colour fall, the tick pops in. */
+.me-party {
+  animation: rise-in 0.35s ease-out both;
+}
+.me-pop {
+  animation: pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 0.1s both;
+}
+.me-bit {
+  position: absolute;
+  top: -12px;
+  left: var(--x);
+  width: 8px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--c);
+  opacity: 0;
+  animation: me-fall 2.4s ease-in var(--d) both;
+}
+@keyframes me-fall {
+  0% {
+    opacity: 1;
+    transform: translateY(0) rotate(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(105vh) rotate(540deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .me-party,
+  .me-pop,
+  .me-bit {
+    animation: none;
+  }
+  .me-bit {
+    display: none;
+  }
+}

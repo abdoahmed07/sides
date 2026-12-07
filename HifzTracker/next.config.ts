@@ -9,9 +9,13 @@ import type { NextConfig } from "next";
  *    the AI route does not exist and the UI hides the AI features.
  *    With NEXT_PUBLIC_MOVED_TO set, it tells people the app has moved there.
  *  - Vercel: the local build, hosted. The AI needs a signed-in account there.
+ *  - The dashboard on the Mac (`HIFZ_BASE_PATH=/apps/hifz`, see JobSearch/scripts/install-hifz.sh):
+ *    the local build under that path, as a standalone server. Served from the
+ *    dashboard's own address, so the phone keeps you signed in, which it doesn't for a framed site.
  */
 const isStatic = process.env.STATIC_EXPORT === "1";
-const basePath = isStatic ? process.env.PAGES_BASE_PATH ?? "/sides/hifz" : "";
+const dashboardBase = isStatic ? "" : (process.env.HIFZ_BASE_PATH ?? "");
+const basePath = isStatic ? process.env.PAGES_BASE_PATH ?? "/sides/hifz" : dashboardBase;
 const hasAccounts = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
 // Hosted builds (Vercel, `pnpm build`) only let signed-in people use the AI, with a daily limit.
 // `pnpm dev` doesn't, unless AI_REQUIRE_SIGN_IN=1.
@@ -19,6 +23,7 @@ const aiNeedsSignIn = !isStatic && hasAccounts && (process.env.NODE_ENV === "pro
 
 const nextConfig: NextConfig = {
   ...(isStatic ? { output: "export" as const, trailingSlash: true, basePath } : {}),
+  ...(dashboardBase ? { output: "standalone" as const, trailingSlash: true, basePath } : {}),
   pageExtensions: isStatic ? ["tsx", "ts"] : ["server.ts", "tsx", "ts"],
   images: { unoptimized: true },
   env: {
@@ -26,6 +31,8 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_AI_REQUIRES_SIGN_IN: aiNeedsSignIn ? "1" : "0",
     NEXT_PUBLIC_MOVED_TO: isStatic ? (process.env.NEXT_PUBLIC_MOVED_TO ?? "").replace(/\/+$/, "") : "",
     NEXT_PUBLIC_BASE_PATH: basePath,
+    // The dashboard build is just for me: see src/me.
+    NEXT_PUBLIC_EDITION: dashboardBase ? "dashboard" : "",
   },
   turbopack: {
     root: process.cwd(),

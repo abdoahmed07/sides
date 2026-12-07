@@ -124,6 +124,8 @@ A second app in the same repo, at http://localhost:5318. It reads all my email, 
 scripts/install-inbox.sh
 ```
 
+A job email is in both apps. Ticking it off in one ticks it off in the other too, matched by its Message-ID.
+
 This builds it into `~/.inbox` and keeps the website running. The website checks for new mail by itself every 15 minutes. Settings are in `~/.inbox/settings.json`: the mailbox, the Keychain name of the password (it can use the same one as the job tool), how far back to read, and a line about me for the AI.
 
 - **Important:** newsletters, ads, receipts, social media and "we got your application" emails stay out. People writing to me, school, answers about jobs, money, bookings and unexpected security alerts get in. Each one gets a category and a one-line summary like "Ericsson rejected your application for Verification Developer."
@@ -152,7 +154,7 @@ scripts/install-agenda.sh
 Settings are in `~/.agenda/settings.json`: my iCloud email, the Keychain name of the password, and the calendar new events go to until I pick another one.
 
 - **Views:** month, week and list. Arrow keys move, T jumps to today, M, W and L switch view, N makes a new event. Clicking a day or an hour starts a new event there. Clicking an event opens it to change or delete it. Repeating events are changed in the Calendar app, so the other days stay right.
-- **From a screenshot:** paste a screenshot with Cmd-V, drop a photo, or type something like "Dentist Friday 14:30". The local AI reads it on the Mac and shows what it found as cards I can fix. Nothing goes in until I press Add.
+- **From a screenshot:** paste a screenshot with Cmd-V, drop a photo, or type something like "Dentist Friday 14:30". The local AI reads it on the Mac and shows what it found as cards I can fix. Nothing goes in until I press Add. Up to 8 pictures at once: each is read on its own (the model mixes them up when it gets several together), about half a minute each, and an event found in two pictures shows once.
 - **From the phone:** share a screenshot or photo to Mail and send it to myself with "cal" in the subject. Within a couple of minutes it's in the calendar, with a notification on the Mac. A shortcut with "Send Email" makes it one tap from the share menu. It only reads emails from my own address with that word in the subject.
 - **ID cards and passports:** a picture of anything with an expiry date (ID card, passport, driving licence, bank card) becomes one all-day event on that date, like "Passport expires", with reminders 3 months, 1 month and 1 week before at 9:00. The reminders are in the event, so the phone reminds me too. Only what runs out and when is kept: no numbers, names or birth dates, even if the AI copies one. The picture is only read on the Mac.
 - **Done:** the ✓ on an event (in the list view, in the event itself, or on the dashboard) takes it off the calendar once it's done, even early. A copy stays on the Mac, so Undo puts it back exactly as it was, and the dashboard counts it as done today. Repeating events are left to the Calendar app.
@@ -172,6 +174,7 @@ http://localhost:5300 puts the apps in one place. The side bar (tabs at the bott
 
 ```bash
 scripts/install-dashboard.sh
+scripts/install-hifz.sh
 ```
 
 Home is built around today:
@@ -184,9 +187,10 @@ Home is built around today:
 How it fits together:
 
 - The apps on this Mac are passed through the dashboard under `/apps/<id>/` (with YARP), so anything that can reach the dashboard can use all of them. The apps use relative addresses, so they work both on their own port and under the prefix.
-- Home reads the apps' own data. Ticks go straight to the app (the calendar removes the event, the inbox marks the email done, the job site marks the job). Only the Hifz tick is kept by the dashboard, in `~/.dashboard/hifz.json`, since Hifz keeps its progress in its own app.
+- Home reads the apps' own data. Ticks go straight to the app (the calendar removes the event, the inbox marks the email done, the job site marks the job). Only the Hifz tick is kept by the dashboard, in `~/.dashboard/hifz.json`, since Hifz keeps its progress in its own app. When everything in Hifz's Today is done, Hifz tells the dashboard and Home ticks it off by itself.
 - If an app isn't running, its card says so and the rest still show.
-- Hifz opens the live app (hafiz-two.vercel.app). Inside the dashboard it has its own storage, so sign in to Hifz there once to get your progress. Inside a frame Hifz puts its own tabs at the top, so they don't stack on the dashboard's tabs at the bottom.
+- Hifz runs on the Mac too: `scripts/install-hifz.sh` builds `../HifzTracker` under `/apps/hifz` and keeps it running at port 5320. Run it again after changing Hifz. The dashboard shows it from its own address, because the iPhone forgets the sign-in of a site from another address inside it. Sign in to Hifz there once to get your progress. This build is its own edition, just for me (`HifzTracker/src/me`): no tab bar and no guide, a big Start button that goes through today's parts one at a time with the mushaf text, Listen and Hide text, rated Weak, Okay or Strong, and a celebration with the day's ayah at the end. The Quran, progress, plan and settings are the normal Hifz pages with a back button. The public app on Vercel doesn't change.
+- The strip under the iPhone's clock takes the colour of the app on screen.
 - **It installs like an app**, the same way the Hifz tracker does. On the iPhone: open it in Safari, tap Share, then Add to Home Screen. On Android: Install in the browser menu. On the Mac: Safari, File > Add to Dock. Home shows a short hint until it's installed or closed. From the Home Screen it opens full screen with its own icon, and `sw.js` keeps a copy of the page so it opens even when the Mac can't be reached (data and the apps are always fetched fresh).
 - The apps are listed in `~/.dashboard/settings.json`, so adding one later is a new line there. `kind` says what Home sums up from it. Restart the dashboard after changing it.
 - **On the phone, through Tailscale.** The dashboard only listens on this Mac, since it can read my email. Tailscale links my own devices, so the phone reaches it on Wi-Fi or mobile data and nobody else can. Set up once:

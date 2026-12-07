@@ -12,6 +12,25 @@ public interface IEventReader
     Task<List<EventDraft>> ReadAsync(string? text, IReadOnlyList<byte[]> images, DateTime now, CancellationToken ct = default);
 }
 
+public static class EventReaderExtensions
+{
+    /// <summary>
+    /// Reads each picture on its own, with the text, and puts the events together. The local model
+    /// reads one picture well but mixes them up or misses some when it gets several at once.
+    /// The same event found in two pictures is kept once.
+    /// </summary>
+    public static async Task<List<EventDraft>> ReadEachAsync(this IEventReader reader, string? text, IReadOnlyList<byte[]> images, DateTime now, CancellationToken ct = default)
+    {
+        if (images.Count <= 1) return await reader.ReadAsync(text, images, now, ct);
+        var all = new List<EventDraft>();
+        foreach (var image in images)
+            foreach (var d in await reader.ReadAsync(text, [image], now, ct))
+                if (!all.Any(x => x.Start == d.Start && string.Equals(x.Title.Trim(), d.Title.Trim(), StringComparison.OrdinalIgnoreCase)))
+                    all.Add(d);
+        return all;
+    }
+}
+
 /// <summary>Reads with the local AI (Ollama). The pictures never leave this Mac.</summary>
 public sealed class OllamaEventReader(HttpClient http, string baseUrl, string model) : IEventReader
 {

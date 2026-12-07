@@ -47,6 +47,34 @@ app.UseStaticFiles(new StaticFileOptions
 var fetching = new SemaphoreSlim(1, 1);
 var reading = new SemaphoreSlim(1, 1);
 
+// Each ad gets its own folder, so two jobs at the same employer don't share one letter file.
+static string LetterDir(string adId)
+{
+    var safe = new string(adId.Where(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_').ToArray());
+    var dir = Path.Combine(JobHome.Dir, "letters", safe.Length > 0 ? safe : "other");
+    Directory.CreateDirectory(dir);
+    return dir;
+}
+
+// Done in one app is done in the other: the inbox app (5318) has the same emails.
+var peers = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
+var inboxUrl = app.Configuration["InboxUrl"] ?? "http://127.0.0.1:5318/";
+void TellInbox(string messageId, bool done)
+{
+    if (string.IsNullOrEmpty(inboxUrl)) return;
+    _ = Task.Run(async () =>
+    {
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Post, new Uri(new Uri(inboxUrl), "api/mails/by-message"))
+            { Content = JsonContent.Create(new { messageId, done }) };
+            req.Headers.Add("X-Inbox", "1");
+            await peers.SendAsync(req);
+        }
+        catch (Exception) { } // the inbox app isn't running; nothing to tell
+    });
+}
+
 AdStore Open() => AdStore.OpenFile(JobHome.DatabasePath);
 MailStore OpenMail() => MailStore.OpenFile(JobHome.DatabasePath);
 Settings LoadSettings() => Settings.Load(JobHome.SettingsPath);
@@ -226,6 +254,31 @@ app.MapPost("/api/why/{id}/write", async (string id, WriteRequest req, Cancellat
     }
 });
 
+// Answers the questions an application form asks, for any job, saved or not. Nothing is stored.
+app.MapPost("/api/answers", async (AnswersRequest req, CancellationToken ct) =>
+{
+    var questions = (req.Questions ?? "").Trim();
+    if (questions.Length == 0) return Results.BadRequest(new { problem = "Paste the questions first." });
+    if (questions.Length > 8000) return Results.BadRequest(new { problem = "That's a lot of text. Paste only the questions." });
+    var me = Profile.Load(JobHome.Dir);
+    if (string.IsNullOrWhiteSpace(me.Facts))
+        return Results.BadRequest(new { problem = "Fill in \"About me for cover letters\" under Your details first." });
+
+    var settings = LoadSettings();
+    var language = req.Language ?? LetterPrompt.Detect(questions + "\n" + req.Ad);
+    using var ai = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
+    try
+    {
+        var answers = await new OllamaLetterWriter(ai, settings.OllamaUrl, settings.LetterModel).AnswerAsync(req.Ad, questions, me, language, ct);
+        if (answers.Count == 0) return Results.Json(new { problem = "The AI found no questions in that. Try pasting one question per line." }, statusCode: 503);
+        return Results.Ok(new { language, answers = answers.Select(a => new { a.Question, a.Answer, words = FormAnswers.Words(a.Answer) }) });
+    }
+    catch (LetterException e)
+    {
+        return Results.Json(new { problem = e.Message }, statusCode: 503);
+    }
+});
+
 // Saves the letter as a PDF in ~/.jobsearch/letters and shows it in Finder,
 // for forms that want the cover letter as a file.
 app.MapPost("/api/letter/{id}/file", (string id, LetterText body) =>
@@ -238,9 +291,7 @@ app.MapPost("/api/letter/{id}/file", (string id, LetterText body) =>
     store.SaveLetter(id, text, DateTime.Now);
 
     var me = Profile.Load(JobHome.Dir);
-    var dir = Path.Combine(JobHome.Dir, "letters");
-    Directory.CreateDirectory(dir);
-    var path = Path.Combine(dir, LetterPdf.FileName(me, ad.Employer, LetterPrompt.Detect(text)));
+    var path = Path.Combine(LetterDir(id), LetterPdf.FileName(me, ad.Employer, LetterPrompt.Detect(text)));
     File.WriteAllBytes(path, LetterPdf.Make(text, me));
     if (OperatingSystem.IsMacOS() && !body.NoFinder)
         System.Diagnostics.Process.Start("open", ["-R", path])?.Dispose();
@@ -333,7 +384,11 @@ app.MapPost("/api/mail/{id:long}", (long id, MailUpdate u) =>
     var before = mails.Find(id);
     if (before is null) return Results.NotFound(new { problem = "No saved email has that id." });
     if (u.AdId is { Length: > 0 } newAd && store.Find(newAd) is null) return Results.NotFound(new { problem = "No saved ad has that id." });
-    if (u.Done is { } done) mails.SetDone(id, done);
+    if (u.Done is { } done && done != before.Done)
+    {
+        mails.SetDone(id, done);
+        TellInbox(before.MessageId, done);
+    }
     if (u.Kind is { } kind) mails.SetKind(id, kind);
     if (u.Draft is { } draft) mails.SaveDraft(id, draft);
     if (u.AdId is { } adId) mails.Link(id, adId.Length == 0 ? null : adId, adId.Length == 0 ? null : "you linked it");
@@ -345,6 +400,14 @@ app.MapPost("/api/mail/{id:long}", (long id, MailUpdate u) =>
     JobStatus.Sync(store, mails, before.AdId, now, undo: rejectionMoved);
     JobStatus.Sync(store, mails, after.AdId, now);
     return Results.Ok();
+});
+
+// The inbox app ticked this email off (or back), so do the same here. It doesn't tell the inbox back.
+app.MapPost("/api/mail/by-message", (DoneByMessage d) =>
+{
+    if (string.IsNullOrEmpty(d.MessageId)) return Results.BadRequest(new { problem = "Which email?" });
+    using var mails = OpenMail();
+    return mails.SetDoneByMessageId(d.MessageId, d.Done) ? Results.NoContent() : Results.NotFound();
 });
 
 // Deletes an email from the tool. The real email in iCloud stays.
@@ -419,9 +482,7 @@ app.MapPost("/api/apply/{id}/email", async (string id, EmailRequest req) =>
     if (letter.Length > 0)
     {
         store.SaveLetter(id, letter, DateTime.Now);
-        var dir = Path.Combine(JobHome.Dir, "letters");
-        Directory.CreateDirectory(dir);
-        var pdf = Path.Combine(dir, LetterPdf.FileName(me, ad.Employer, LetterPrompt.Detect(letter)));
+        var pdf = Path.Combine(LetterDir(id), LetterPdf.FileName(me, ad.Employer, LetterPrompt.Detect(letter)));
         File.WriteAllBytes(pdf, LetterPdf.Make(letter, me));
         files.Add(pdf);
     }
@@ -472,7 +533,9 @@ record MarkRequest(List<string> Ids, Mark Mark);
 record CvRequest(Language Language);
 record LetterText(string? Text, bool NoFinder = false);
 record WriteRequest(Language? Language);
+record AnswersRequest(string? Ad, string? Questions, Language? Language);
 record EmailRequest(string? To, string? Subject, string? Body, string? Letter, Language Language, bool NoOpen = false);
+record DoneByMessage(string? MessageId, bool Done);
 record MailUpdate(bool? Done, MailKind? Kind, string? AdId, string? Draft);
 
 // Lets the tests start the app.

@@ -199,12 +199,14 @@ app.MapPost("/api/done/{id:long}/undo", async (long id, CancellationToken ct) =>
 });
 
 // Finds events in pasted or dropped pictures and text. Nothing is added until I press Add.
+// Each picture is read on its own, about half a minute each.
+const int MaxPictures = 8;
 app.MapPost("/api/read", async (HttpRequest http, CancellationToken ct) =>
 {
     var form = await http.ReadFormAsync(ct);
     var text = form["text"].ToString();
     var pictures = new List<byte[]>();
-    foreach (var f in form.Files.Take(4))
+    foreach (var f in form.Files.Take(MaxPictures))
     {
         if (!f.ContentType.StartsWith("image/") && !f.FileName.EndsWith(".heic", StringComparison.OrdinalIgnoreCase)) continue;
         if (f.Length > 25_000_000) return Results.BadRequest(new { problem = $"{f.FileName} is too big. Use a picture under 25 MB." });
@@ -215,7 +217,7 @@ app.MapPost("/api/read", async (HttpRequest http, CancellationToken ct) =>
     if (pictures.Count == 0 && string.IsNullOrWhiteSpace(text))
         return Results.BadRequest(new { problem = "Paste a screenshot, drop a photo, or write something first." });
     var s = LoadSettings();
-    var drafts = await connector.Reader(s).ReadAsync(text, pictures, DateTime.Now, ct);
+    var drafts = await connector.Reader(s).ReadEachAsync(text, pictures, DateTime.Now, ct);
     return Results.Ok(drafts);
 });
 

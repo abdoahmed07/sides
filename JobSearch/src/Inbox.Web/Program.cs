@@ -49,6 +49,25 @@ var checking = new SemaphoreSlim(1, 1);
 var connector = app.Services.GetRequiredService<IMailConnector>();
 
 InboxStore Open() => InboxStore.OpenFile(InboxHome.DatabasePath);
+
+// Done here is done in the job site too (5317), which keeps its own copy of job emails.
+var peers = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
+var jobsUrl = app.Configuration["JobsUrl"] ?? "http://127.0.0.1:5317/";
+void TellJobs(string messageId, bool done)
+{
+    if (string.IsNullOrEmpty(jobsUrl)) return;
+    _ = Task.Run(async () =>
+    {
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Post, new Uri(new Uri(jobsUrl), "api/mail/by-message"))
+            { Content = JsonContent.Create(new { messageId, done }) };
+            req.Headers.Add("X-Jobs", "1");
+            await peers.SendAsync(req);
+        }
+        catch (Exception) { } // the job site isn't running, or doesn't have this email
+    });
+}
 InboxSettings LoadSettings() => InboxSettings.Load(InboxHome.SettingsPath);
 
 async Task Check(CancellationToken ct)
@@ -152,7 +171,18 @@ app.MapPost("/api/mails/{id:long}/mark", (long id, MarkRequest req) =>
 app.MapPost("/api/mails/{id:long}/done", (long id, DoneRequest req) =>
 {
     using var store = Open();
-    return store.SetDone(id, req.Done) ? Results.NoContent() : Results.NotFound();
+    var mail = store.Find(id);
+    if (mail is null || !store.SetDone(id, req.Done)) return Results.NotFound();
+    TellJobs(mail.MessageId, req.Done);
+    return Results.NoContent();
+});
+
+// The job site ticked this email off (or back), so do the same here. It doesn't tell the job site back.
+app.MapPost("/api/mails/by-message", (DoneByMessage d) =>
+{
+    if (string.IsNullOrEmpty(d.MessageId)) return Results.BadRequest(new { problem = "Which email?" });
+    using var store = Open();
+    return store.SetDoneByMessageId(d.MessageId, d.Done) ? Results.NoContent() : Results.NotFound();
 });
 
 app.MapGet("/api/done", (DateTime? since) =>
@@ -200,7 +230,7 @@ app.MapPost("/api/mails/{id:long}/open-reply", async (long id, DraftRequest req)
     var problem = await connector.OpenInMailAsync(Replies.Draft(mail, text));
     if (problem is not null) return Results.Json(new { problem }, statusCode: 503);
     // Answered, so it's handled.
-    store.SetDone(id, true);
+    if (store.SetDone(id, true)) TellJobs(mail.MessageId, true);
     return Results.NoContent();
 });
 
@@ -217,6 +247,7 @@ app.Run();
 record MarkRequest(bool? Important);
 record SenderRequest(string? Address, bool? Important);
 record DoneRequest(bool Done);
+record DoneByMessage(string? MessageId, bool Done);
 record DraftRequest(string? Text);
 record ReplyRequest(string? Note);
 

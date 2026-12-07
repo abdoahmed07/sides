@@ -4,6 +4,17 @@ namespace Agenda.Tests;
 
 public class ReaderTests
 {
+    [Fact]
+    public async Task Several_pictures_are_read_one_at_a_time_and_put_together()
+    {
+        var reader = new FakeReader();
+        var now = new DateTime(2027, 3, 1, 9, 0, 0);
+        var found = await reader.ReadEachAsync("note", [[1], [2], [1]], now);
+        Assert.Equal([("note", 1), ("note", 1), ("note", 1)], reader.Calls);
+        // The dentist is in all three pictures but is kept once; the exam is only in the second.
+        Assert.Equal(["Dentist", "Exam"], found.Select(d => d.Title));
+    }
+
     static readonly DateTime Now = new(2026, 12, 3, 9, 0, 0); // a Thursday
 
     [Fact]

@@ -179,3 +179,11 @@ dialog { overscroll-behavior: contain; }
 .fold summary { cursor: pointer; font-weight: 600; }
 .fold[open] summary { margin-bottom: 12px; }
 .why-head { margin-top: 20px; }
+
+.asks { display: flex; flex-direction: column; gap: 12px; margin-bottom: 80px; }
+.asks label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 14px; }
+.asks summary { cursor: pointer; font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+.answers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.answers li { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.answers h3 { margin: 0; font-size: 15px; }
+.answers .row { justify-content: space-between; }

@@ -50,6 +50,7 @@ public sealed class WebFixture : IDisposable
         Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
         {
             b.UseSetting("NoTimer", "1");
+            b.UseSetting("JobsUrl", "");
             b.ConfigureServices(s => s.Replace(ServiceDescriptor.Singleton<IMailConnector>(Connector)));
         });
     }
@@ -181,6 +182,22 @@ public class WebTests(WebFixture web) : IClassFixture<WebFixture>
         important = await c.GetFromJsonAsync<JsonElement[]>("/api/mails?view=important", Json);
         Assert.Contains(important!, m => m.GetProperty("id").GetInt64() == id);
         Assert.DoesNotContain((await c.GetFromJsonAsync<JsonElement[]>("/api/done", Json))!, m => m.GetProperty("id").GetInt64() == id);
+    }
+
+    [Fact]
+    public async Task The_job_site_can_tick_off_an_email_by_its_Message_ID()
+    {
+        var c = Client();
+        await Checked(c);
+        var id = await IdOf(c, "Invoice for the course");
+        string messageId;
+        using (var store = InboxStore.OpenFile(Path.Combine(web.Home, "inbox.db"))) messageId = store.Find(id)!.MessageId;
+
+        Assert.Equal(HttpStatusCode.NoContent, (await c.PostAsJsonAsync("/api/mails/by-message", new { messageId, done = true })).StatusCode);
+        var all = await c.GetFromJsonAsync<JsonElement[]>("/api/mails?view=all", Json);
+        Assert.True(all!.First(m => m.GetProperty("id").GetInt64() == id).GetProperty("done").GetBoolean());
+        Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsJsonAsync("/api/mails/by-message", new { messageId = "nope", done = true })).StatusCode);
+        (await c.PostAsJsonAsync("/api/mails/by-message", new { messageId, done = false })).EnsureSuccessStatusCode();
     }
 
     [Fact]

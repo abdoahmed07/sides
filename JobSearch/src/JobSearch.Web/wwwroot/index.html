@@ -25,6 +25,7 @@
       <button role="tab" data-list="rejected" aria-selected="false">Rejected <b data-count="rejected"></b></button>
       <button role="tab" data-list="hidden" aria-selected="false">Not interested <b data-count="hidden"></b></button>
       <button role="tab" data-list="mail" aria-selected="false">Email <b data-count="mail"></b></button>
+      <button role="tab" data-list="questions" aria-selected="false">Questions</button>
     </nav>
 
     <div class="bar" id="jobBar">
@@ -54,6 +55,28 @@
       </ol>
       <div class="row"><code id="mSetupCmd" class="cmd"></code><button class="btn" id="mSetupCopy" type="button">Copy</button></div>
       <p class="q-hint">The password stays in your Mac's Keychain. It's never saved in a file or sent anywhere but iCloud. Then press Check email.</p>
+    </section>
+
+    <section id="questions" class="asks" hidden>
+      <p class="q-hint">Paste the questions from an application form. You get answers from "About me" under Your details, ready to copy. Check they're true before you send.</p>
+      <label>The questions
+        <textarea id="qQuestions" rows="7" placeholder="Beskriv kort hur du uppfyller de viktigaste kraven, max 80 ord.&#10;Kan du arbeta på plats i Göteborg? Ja / Delvis / Nej"></textarea>
+      </label>
+      <details class="fold">
+        <summary>The job ad (makes the answers better)</summary>
+        <textarea id="qAd" rows="7" placeholder="Paste the ad text here."></textarea>
+      </details>
+      <div class="row">
+        <button class="btn primary" id="qWrite">Write answers</button>
+        <select id="qLang" aria-label="Language">
+          <option value="">Same language as the questions</option>
+          <option value="Swedish">Swedish</option>
+          <option value="English">English</option>
+        </select>
+        <button class="link" id="qClear" type="button">Clear</button>
+      </div>
+      <p id="qStatus" class="q-hint" role="status"></p>
+      <ol id="qAnswers" class="answers"></ol>
     </section>
 
     <p id="message" class="message" role="status"></p>

@@ -110,4 +110,7 @@ public sealed class OllamaLetterWriter(HttpClient http, string baseUrl, string m
 
     public async Task<string> WriteWhyAsync(LetterRequest request, CancellationToken ct = default) =>
         LetterPrompt.Clean(await Ollama.GenerateAsync(http, baseUrl, model, LetterPrompt.BuildWhy(request), ct: ct));
+
+    public async Task<List<FormAnswer>> AnswerAsync(string? ad, string questions, Profile me, Language language, CancellationToken ct = default) =>
+        FormAnswers.Read(await Ollama.GenerateAsync(http, baseUrl, model, FormAnswers.Build(ad, questions, me, language), json: true, temperature: 0.3, ct: ct));
 }

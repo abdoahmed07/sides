@@ -517,7 +517,7 @@ async function tickOff(e) {
 function addPictures(files) {
   for (const f of files) {
     if (!(f.type.startsWith("image/") || /\.heic$/i.test(f.name))) continue;
-    if (pictures.length >= 4) break;
+    if (pictures.length >= 8) break;
     pictures.push(f);
   }
   showPictures();
@@ -570,7 +570,9 @@ $("find").onclick = async () => {
   pictures.forEach((f) => form.append("files", f, f.name || "pasted.png"));
   $("find").disabled = true;
   $("find").textContent = "Reading...";
-  $("addStatus").textContent = pictures.length ? "Reading the picture. It takes about half a minute." : "Reading.";
+  $("addStatus").textContent = pictures.length > 1
+    ? `Reading ${pictures.length} pictures, one at a time. It takes about half a minute each.`
+    : pictures.length ? "Reading the picture. It takes about half a minute." : "Reading.";
   try {
     const drafts = await api("api/read", form);
     showFound(drafts, pictures.length ? "picture" : "text");

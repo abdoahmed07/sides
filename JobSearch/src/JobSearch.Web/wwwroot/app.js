@@ -28,6 +28,13 @@ function message(text, problem = false) {
 }
 
 async function load() {
+  const asks = state.list === "questions";
+  $("#questions").hidden = !asks;
+  if (asks) {
+    for (const id of ["#jobBar", "#ads", "#mails", "#mailBar", "#mailSetup", "#selection"]) $(id).hidden = true;
+    message("");
+    return;
+  }
   const mailTab = state.list === "mail";
   $("#jobBar").hidden = mailTab;
   $("#ads").hidden = mailTab;
@@ -541,7 +548,9 @@ $("#refresh").addEventListener("click", async () => {
   }
 });
 
-if (location.hash === "#mail") openTab("mail"); else load();
+if (location.hash === "#mail") openTab("mail");
+else if (location.hash === "#questions") openTab("questions");
+else load();
 
 // The short answer to "why this job?"
 function whyStatus(text, problem = false) {
@@ -574,4 +583,72 @@ $("#wText").addEventListener("change", async () => {
   const a = queue.items[queue.i];
   try { await api(`api/why/${a.id}`, { text: $("#wText").value }); whyStatus("Saved your changes."); }
   catch (e) { whyStatus(e.message, true); }
+});
+
+// Answers for the questions an application form asks. What you paste stays in this browser until you clear it.
+for (const id of ["qQuestions", "qAd"]) {
+  const el = document.getElementById(id);
+  el.value = localStorage.getItem(`jobs:${id}`) || "";
+  el.addEventListener("input", () => localStorage.setItem(`jobs:${id}`, el.value));
+}
+
+function askStatus(text, problem = false) {
+  $("#qStatus").textContent = text;
+  $("#qStatus").classList.toggle("problem", problem);
+}
+
+const countWords = (t) => (t.match(/\S+/g) || []).length;
+
+function showAnswers(answers) {
+  const list = $("#qAnswers");
+  list.replaceChildren();
+  for (const a of answers) {
+    const li = document.createElement("li");
+    const h = document.createElement("h3");
+    h.textContent = a.question;
+    const text = document.createElement("textarea");
+    text.rows = Math.min(8, Math.max(2, Math.ceil(a.answer.length / 70)));
+    text.value = a.answer;
+    const row = document.createElement("div");
+    row.className = "row";
+    const words = document.createElement("span");
+    words.className = "q-hint";
+    const count = () => { const n = countWords(text.value); words.textContent = `${n} ${n === 1 ? "word" : "words"}`; };
+    count();
+    text.addEventListener("input", count);
+    const copy = document.createElement("button");
+    copy.className = "btn";
+    copy.textContent = "Copy";
+    copy.addEventListener("click", async () => {
+      await navigator.clipboard.writeText(text.value);
+      copy.textContent = "Copied";
+      setTimeout(() => { copy.textContent = "Copy"; }, 1500);
+    });
+    row.append(words, copy);
+    li.append(h, text, row);
+    list.append(li);
+  }
+}
+
+$("#qWrite").addEventListener("click", async () => {
+  const b = $("#qWrite");
+  b.disabled = true;
+  b.textContent = "Writing...";
+  askStatus("Writing the answers. It takes up to a minute.");
+  try {
+    const r = await api("api/answers", { questions: $("#qQuestions").value, ad: $("#qAd").value, language: $("#qLang").value || null });
+    showAnswers(r.answers);
+    askStatus(`${r.answers.length} ${r.answers.length === 1 ? "answer" : "answers"}. Check they're true, then copy.`);
+  } catch (e) {
+    askStatus(e.message, true);
+  } finally {
+    b.disabled = false;
+    b.textContent = "Write answers";
+  }
+});
+
+$("#qClear").addEventListener("click", () => {
+  for (const id of ["qQuestions", "qAd"]) { $(`#${id}`).value = ""; localStorage.removeItem(`jobs:${id}`); }
+  $("#qAnswers").replaceChildren();
+  askStatus("");
 });

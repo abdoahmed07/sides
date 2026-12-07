@@ -7,6 +7,8 @@ import { MovedBanner } from "@/components/Moved";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { LanguageStarter, languageScript } from "@/components/Language";
 import { HelpFooter } from "@/components/Contact";
+import { MINE } from "@/me/edition";
+import { Shell } from "@/me/Shell";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const amiriQuran = Amiri_Quran({ variable: "--font-amiri-quran", weight: "400", subsets: ["arabic"] });
@@ -49,15 +51,22 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-full">
         <ServiceWorker />
         <LanguageStarter />
-        <div className="mx-auto flex min-h-dvh max-w-2xl flex-col px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))] sm:pb-8 sm:pt-20 embedded:pb-8 embedded:pt-20">
-          <Nav />
-          <main className="flex-1">
-            <MovedBanner />
+        {MINE ? (
+          <Shell>
             <SyncBanner />
             {children}
-            <HelpFooter />
-          </main>
-        </div>
+          </Shell>
+        ) : (
+          <div className="mx-auto flex min-h-dvh max-w-2xl flex-col px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))] sm:pb-8 sm:pt-20 embedded:pb-8 embedded:pt-20">
+            <Nav />
+            <main className="flex-1">
+              <MovedBanner />
+              <SyncBanner />
+              {children}
+              <HelpFooter />
+            </main>
+          </div>
+        )}
       </body>
     </html>
   );
