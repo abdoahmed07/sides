@@ -167,6 +167,10 @@ public sealed class InboxStore : IDisposable
         Run("UPDATE mails SET done = $d, done_at = $at WHERE message_id = $m AND done != $d",
             ("$d", done ? 1 : 0), ("$at", done ? (now ?? DateTime.Now).ToString("s") : null), ("$m", messageId)) > 0;
 
+    /// <summary>Whether the email with this Message-ID is done here, or null if it isn't here.</summary>
+    public bool? DoneOf(string messageId) =>
+        Scalar("SELECT done FROM mails WHERE message_id = $m LIMIT 1", ("$m", messageId)) is long d ? d == 1 : null;
+
     /// <summary>Emails I marked done since this time, newest first: who, what, and when.</summary>
     public List<(long Id, string From, string Subject, string? Summary, DateTime DoneAt)> DoneSince(DateTime since)
     {

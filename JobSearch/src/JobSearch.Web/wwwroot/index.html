@@ -62,7 +62,12 @@
       <label>The questions
         <textarea id="qQuestions" rows="7" placeholder="Beskriv kort hur du uppfyller de viktigaste kraven, max 80 ord.&#10;Kan du arbeta på plats i Göteborg? Ja / Delvis / Nej"></textarea>
       </label>
-      <details class="fold">
+      <label>Which job
+        <select id="qJob">
+          <option value="">Another job (paste the ad below)</option>
+        </select>
+      </label>
+      <details class="fold" id="qAdBox">
         <summary>The job ad (makes the answers better)</summary>
         <textarea id="qAd" rows="7" placeholder="Paste the ad text here."></textarea>
       </details>
@@ -136,6 +141,17 @@
       </div>
       <p class="q-hint" id="wStatus">For forms that ask why you're interested. It's written after the letter, and Copy letter takes it along, so Fill form can put it in that box.</p>
       <textarea id="wText" rows="4" placeholder="The short answer shows up here."></textarea>
+    </section>
+
+    <section class="block">
+      <h3>Questions on the form</h3>
+      <p class="q-hint">Paste the form's questions. The AI already has this ad and your details, and writes an answer for each one to copy.</p>
+      <textarea id="aqQuestions" rows="4" placeholder="Beskriv kort hur du uppfyller kraven, max 80 ord.&#10;Kan du arbeta på plats? Ja / Delvis / Nej"></textarea>
+      <div class="row">
+        <button class="btn" id="aqWrite">Write answers</button>
+      </div>
+      <p class="q-hint" id="aqStatus" role="status"></p>
+      <ol id="aqAnswers" class="answers"></ol>
     </section>
 
     <section class="block" id="eBlock" hidden>

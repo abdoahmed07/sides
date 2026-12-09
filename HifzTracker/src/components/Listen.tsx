@@ -75,9 +75,12 @@ type Phase = "idle" | "playing" | "paused" | "waiting" | "finished";
 export function ListenPlayer({
   indices,
   slot,
+  startPage,
 }: {
   indices: number[];
   slot: HTMLElement | null;
+  /** The mushaf page you were looking at: playing starts there. */
+  startPage?: number;
 }) {
   useLang();
   const ayahs = useMemo(() => portionOrder(indices, q.surahOf), [indices]);
@@ -96,7 +99,7 @@ export function ListenPlayer({
   const speed = Number(speedStr) || 1;
   const reciter = reciterById(reciterId);
 
-  const [pos, setPos] = useState(0);
+  const [pos, setPos] = useState(() => Math.max(0, ayahs.findIndex((a) => q.pageOf[a] === startPage)));
   const [phase, setPhase] = useState<Phase>("idle");
   const [current, setCurrent] = useState<number | null>(null);
   const [rounds, setRounds] = useState(0);

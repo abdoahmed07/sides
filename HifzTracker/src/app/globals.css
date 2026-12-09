@@ -26,6 +26,9 @@
   --map-due: #d9a441;
   --map-weak: #c4574c;
   --map-ahead: #dcb35f;
+  /* A mushaf page: warm paper in light, a lifted surface in dark. */
+  --page: #fdfaf1;
+  --page-edge: #e8dfc8;
   color-scheme: light;
 }
 
@@ -50,6 +53,8 @@
   --map-due: #c79235;
   --map-weak: #c4574c;
   --map-ahead: #d6b26a;
+  --page: #181d1a;
+  --page-edge: #2c3530;
   color-scheme: dark;
 }
 
@@ -94,8 +99,41 @@ body {
 .ayah-num {
   font-family: var(--font-quran);
   color: var(--accent);
-  font-size: 0.85em;
-  margin: 0 0.25em;
+  font-size: 0.9em;
+  margin: 0 0.15em;
+}
+
+.mushaf-sheet {
+  background: var(--page);
+  border: 1px solid var(--page-edge);
+  border-radius: 1.25rem;
+  padding: 0.85rem 0.9rem 0.6rem;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -12px rgb(0 0 0 / 0.12);
+}
+
+/* The reader: a wider column on big screens, and on phones the page goes edge to edge, so the text is as big as it can be. */
+.mx-auto:has(.reader-wide) {
+  max-width: 54rem;
+}
+@media (max-width: 639px) {
+  .reader-wide .mushaf-sheet {
+    margin-inline: -0.75rem;
+    border-radius: 0.75rem;
+    padding: 0.6rem 0.45rem 0.45rem;
+  }
+}
+
+/* The surah's name, in a framed band like the headings in a printed mushaf. */
+.surah-band {
+  font-size: 0.9em;
+  line-height: 1.6;
+  padding: 0 1.1em;
+  border-radius: 999px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in oklab, var(--accent) 45%, transparent);
+  box-shadow: 0 0 0 3px var(--page), 0 0 0 4px color-mix(in oklab, var(--accent) 25%, transparent);
+  white-space: nowrap;
 }
 
 input,

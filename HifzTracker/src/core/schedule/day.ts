@@ -67,10 +67,31 @@ const EPOCH: IsoDate = "2024-01-01";
  * How many pages of the round today: all of them once per cycle, at least one a day (so with fewer pages
  * than days, one a day and the round comes sooner). With more, some days one more, evenly.
  */
-export function roundSize(pages: number, cycleDays: number, date: IsoDate): number {
-  if (pages <= cycleDays) return Math.min(1, pages);
+export function roundSize(pages: number, perDay: number, date: IsoDate): number {
+  if (pages === 0) return 0;
+  if (perDay <= 1) return 1;
   const d = diffDays(EPOCH, date);
-  return Math.floor(((d + 1) * pages) / cycleDays) - Math.floor((d * pages) / cycleDays);
+  return Math.floor((d + 1) * perDay) - Math.floor(d * perDay);
+}
+
+/**
+ * Pages a day the round needs so each page still gets its turn within a month of its last one, when pages
+ * joining the round (out of sabqi) push the others back. At most twice the usual, so a long break is
+ * caught up over days, not in one.
+ */
+export function roundRate(order: MemUnit[], cycleDays: number, date: IsoDate): number {
+  const usual = order.length / cycleDays;
+  // A page known from before the app, never revised here yet, counts from the first day of the round.
+  const begun = order.map((u) => u.lastRound ?? u.lastRevised).filter((d): d is IsoDate => !!d).sort()[0];
+  if (!begun) return usual;
+  let need = usual;
+  order.forEach((u, k) => {
+    const last = u.lastRound ?? u.lastRevised ?? begun;
+    // Days left until its month is up, with one day of grace so the even spread alone never trips it.
+    const days = Math.max(1, diffDays(date, addDays(last, cycleDays)) + 2);
+    need = Math.max(need, (k + 1) / days);
+  });
+  return Math.min(need, Math.max(2, usual * 2));
 }
 
 /**
@@ -83,14 +104,16 @@ export function roundOrder(pool: MemUnit[], date: IsoDate): MemUnit[] {
   const anyTurn = sorted.some((u) => u.lastRound);
   const turnOf = (u: MemUnit) => (anyTurn ? u.lastRound : u.lastRevised);
   let latest = "";
-  let after = 0;
   for (const u of sorted) {
     const t = turnOf(u);
-    if (t && t < date && (t > latest || (t === latest && u.page > after))) {
-      latest = t;
-      after = u.page;
-    }
+    if (t && t < date && t > latest) latest = t;
   }
+  // The last page of that day's turn: the end of its run in round order (a turn can wrap, as in 604 then 1).
+  let after = 0;
+  sorted.forEach((u, k) => {
+    const next = sorted[(k + 1) % sorted.length];
+    if (turnOf(u) === latest && (turnOf(next) !== latest || after === 0)) after = u.page;
+  });
   return [...sorted.filter((u) => u.page > after), ...sorted.filter((u) => u.page <= after)];
 }
 
@@ -155,8 +178,9 @@ export function buildDay(config: PlanConfig, q: QuranIndex, units: MemUnit[], da
 
   // Manzil: today's turn of the round, then pages back early after an okay or weak rating.
   const factor = MANZIL_FACTOR[intensity.revision];
-  const size = roundSize(older.length, config.manzilCycleDays, date);
-  const turn = roundOrder(older, date).slice(0, factor === 0 ? 0 : Math.max(1, Math.round(size * factor)));
+  const order = roundOrder(older, date);
+  const size = roundSize(order.length, roundRate(order, config.manzilCycleDays, date), date);
+  const turn = order.slice(0, factor === 0 ? 0 : Math.max(1, Math.round(size * factor)));
   const inTurn = new Set(turn.map((u) => u.page));
   const comebacks = older
     .filter((u) => comesBack(u, date) && !inTurn.has(u.page))

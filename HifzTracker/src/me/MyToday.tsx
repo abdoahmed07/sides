@@ -3,13 +3,13 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { addDays, formatDate, type IsoDate } from "@/core/dates";
 import { useDayLog, useDayLogs, useMeta, usePlan, useToday, useUnits } from "@/data/hooks";
-import { addWaiting, ensureDayLog, forecastFor, q, updateItem } from "@/lib/app";
+import { addWaiting, ensureDayLog, extraOptions, forecastFor, q, recordExtra, updateItem } from "@/lib/app";
 import type { DayItem, DayLog, MemUnit } from "@/data/types";
 import type { Strength } from "@/core/srs";
 import { activeDatesOf, gains, streaks, totals } from "@/core/stats";
 import { AYAHS, ayahFor, finishedDates } from "@/lib/encourage";
 import { EarnedAyah } from "@/components/Collection";
-import { AyahText } from "@/components/AyahText";
+import { AyahText, Sheet } from "@/components/AyahText";
 import { ListenPlayer, usePref } from "@/components/Listen";
 import { MissedDays } from "@/components/MissedDays";
 import { AccountCard } from "@/components/Account";
@@ -56,6 +56,8 @@ export function MyToday() {
   const todayGains = useMemo(() => (units && logs ? gains(units, logs, q, today, today) : null), [units, logs, today]);
   const finished = useMemo(() => (logs ? finishedDates(logs) : []), [logs]);
   const unitByPage = useMemo(() => new Map((units ?? []).map((u) => [u.page, u])), [units]);
+  const extra = useMemo(() => (plan && units && log ? extraOptions(plan.config, units, log) : []), [plan, units, log]);
+  const [furtherOpen, setFurtherOpen] = useState(false);
 
   if (plan === undefined) return null;
   if (plan === null) return <Welcome />;
@@ -189,6 +191,50 @@ export function MyToday() {
           })}
         </ul>
       )}
+
+      {extra.length > 0 && (
+        <button
+          onClick={() => setFurtherOpen(true)}
+          disabled={busy}
+          className="flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-surface px-4 py-3 text-sm font-medium text-accent hover:border-accent/40 disabled:opacity-50"
+        >
+          <Icon d="M12 5v14M5 12h14" small />
+          I memorized further
+        </button>
+      )}
+
+      <Sheet open={furtherOpen} onClose={() => setFurtherOpen(false)} title="How far did you get?">
+        <p className="mb-3 text-sm text-muted">
+          Pick the last ayah you memorized today. Today&apos;s new part is ticked, the extra goes into revision like any new part, and
+          tomorrow goes on after it.
+        </p>
+        <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
+          {extra.map((step) => (
+            <li key={step.index}>
+              <button
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  try {
+                    await recordExtra(today, step.index);
+                    setFurtherOpen(false);
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+                className="flex w-full items-baseline justify-between px-3 py-3 text-start text-sm hover:bg-surface-2 disabled:opacity-50"
+              >
+                <span>
+                  {q.surahName(q.surahOf[step.index])} {q.ayahOf[step.index]}
+                </span>
+                <span className="text-xs text-muted">
+                  +{step.lines} {step.lines === 1 ? "line" : "lines"} · page {q.pageOf[step.index]}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Sheet>
 
       {(log?.waiting?.length ?? 0) > 0 && (
         <button

@@ -119,6 +119,8 @@ const sv: Dict = {
   "Not started": "Inte påbörjad",
   "Partly memorized": "Delvis memorerad",
   Memorized: "Memorerad",
+  "Getting the Quran model ready…": "Gör Koranmodellen redo…",
+  "The Quran model couldn't load. Check your internet connection and reload.": "Koranmodellen kunde inte laddas. Kolla internetanslutningen och ladda om.",
   Strong: "Stark",
   "To revise today": "Att repetera idag",
   Weak: "Svag",

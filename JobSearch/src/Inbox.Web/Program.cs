@@ -70,6 +70,20 @@ void TellJobs(string messageId, bool done)
 }
 InboxSettings LoadSettings() => InboxSettings.Load(InboxHome.SettingsPath);
 
+// Done in either app is done in both: an email can reach one app before the other, and then a tick sent across is lost.
+async Task SyncDoneWithJobs(CancellationToken ct)
+{
+    if (string.IsNullOrEmpty(jobsUrl)) return;
+    List<JobMailDone>? jobs;
+    try { jobs = await peers.GetFromJsonAsync<List<JobMailDone>>(new Uri(new Uri(jobsUrl), "api/mail/done-state"), ct); }
+    catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException) { return; } // the job site isn't running
+    if (jobs is null) return;
+    using var store = Open();
+    var (here, there) = DoneSync.Compare(jobs.Where(j => j.MessageId is not null).Select(j => (j.MessageId!, j.Done)), store.DoneOf);
+    foreach (var id in here) store.SetDoneByMessageId(id, true);
+    foreach (var id in there) TellJobs(id, true);
+}
+
 async Task Check(CancellationToken ct)
 {
     if (!await checking.WaitAsync(0, ct)) return;
@@ -85,6 +99,7 @@ async Task Check(CancellationToken ct)
         using var store = Open();
         await using var source = connector.Connect(settings);
         var result = await Checker.RunAsync(settings, store, source, connector.Ai(settings), DateTime.Now, status, ct);
+        await SyncDoneWithJobs(ct);
         status.Finish(result.Problem);
     }
     catch (MailException e) { status.Finish(e.Message); }
@@ -287,3 +302,4 @@ sealed class RealMailConnector : IMailConnector
 
 // Lets the tests start the app.
 public partial class Program;
+record JobMailDone(string? MessageId, bool Done);

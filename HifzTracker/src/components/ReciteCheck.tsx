@@ -30,6 +30,9 @@ import {
 } from "@/recite/record";
 import { reveal, type Live } from "@/recite/reveal";
 import { WebSpeech, webSpeechAvailable, type SpeechProblem } from "@/recite/webspeech";
+import { ModelSpeech } from "@/recite/model-speech";
+import { loadModel } from "@/recite/recognizer";
+import { MINE } from "@/me/edition";
 import { Hidden, loadText } from "./AyahText";
 import { MushafPage, useMushaf } from "./Mushaf";
 import { piecesOf } from "@/core/quran/mushaf";
@@ -118,15 +121,30 @@ export function ReciteCheck({
   ayahs,
   onRate,
   slot,
+  startPage,
 }: {
   ayahs: number[];
+  /** The mushaf page you were looking at: reciting opens there. */
+  startPage?: number;
   onRate?: (r: Rating) => Promise<void> | void;
   /** Where the live controls go (the reader's pinned header). */
   slot: HTMLElement | null;
 }) {
   useLang();
   /** The phone's speech recognition is there (every phone browser, Chrome, Safari; not Firefox). */
-  const [canHear] = useState(webSpeechAvailable);
+  const [canHear] = useState(() => MINE || webSpeechAvailable());
+  /**
+   * The dashboard edition (on the Mac) hears you with Tarteel's Quran model instead of the phone's
+   * recognition: downloaded once, then kept by the browser. Null: ready (or not used).
+   */
+  const [model, setModel] = useState<{ progress: number } | { error: string } | null>(MINE ? { progress: 0 } : null);
+  useEffect(() => {
+    if (!MINE) return;
+    loadModel((loaded, total) => setModel({ progress: total ? loaded / total : 0 })).then(
+      () => setModel(null),
+      (e: Error) => setModel({ error: e.message }),
+    );
+  }, []);
   const [mark, setMarkRaw] = useState(initialMark);
   const setMark = (m: boolean) => {
     setMarkRaw(m);
@@ -171,12 +189,12 @@ export function ReciteCheck({
   const activity = useRef({ level: 0, raf: 0 });
 
   // Phone recognition.
-  const speech = useRef<WebSpeech | null>(null);
+  const speech = useRef<WebSpeech | ModelSpeech | null>(null);
   /**
    * The recognition stopped when you paused. An iPhone can take a while to end it, and its last words
    * would mix with the next session's: it's let go of when you go on.
    */
-  const stopping = useRef<WebSpeech | null>(null);
+  const stopping = useRef<WebSpeech | ModelSpeech | null>(null);
   /** Whether the recognition has started listening since the tap (it takes a moment), and when the tap was. */
   const [micOn, setMicOn] = useState(false);
   const micOnNow = useRef(false);
@@ -278,6 +296,13 @@ export function ReciteCheck({
     [pages],
   );
   const [page, setPageRaw] = useState(0);
+  // Open on the page you were reading, once the text is in (until you start, you can still turn back).
+  const [opened, setOpened] = useState(false);
+  if (!opened && pages.length) {
+    setOpened(true);
+    const k = pages.findIndex(([a]) => q.pageOf[words[a].ayah] === startPage);
+    if (k > 0) setPageRaw(k);
+  }
   const setPage = (k: number) => {
     setPageRaw(k);
     recorder.current?.add("page", k);
@@ -494,7 +519,7 @@ export function ReciteCheck({
     micOnNow.current = false;
     setMicOn(false);
     listenAt.current = Date.now();
-    const s = new WebSpeech({
+    const s = new (MINE ? ModelSpeech : WebSpeech)({
       onText,
       onActivity: () => {
         lastSound.current = Date.now();
@@ -756,7 +781,11 @@ export function ReciteCheck({
               <span>
                 {started
                   ? t("Ayah {n} of {total}", { n: ayahNo, total: ayahs.length })
-                  : t("The text is hidden. Recite from memory.")}
+                  : model && "error" in model
+                    ? t("The Quran model couldn't load. Check your internet connection and reload.")
+                    : model
+                      ? `${t("Getting the Quran model ready…")} ${Math.round(model.progress * 100)}%`
+                      : t("The text is hidden. Recite from memory.")}
               </span>
               <span className="flex items-center gap-2">
                 {started && mark && (
@@ -783,7 +812,7 @@ export function ReciteCheck({
               </RoundButton>
               <button
                 onClick={() => (listening ? pause() : listen())}
-                disabled={phase === "finishing"}
+                disabled={phase === "finishing" || model !== null}
                 aria-label={
                   listening
                     ? t("Pause")
@@ -1114,15 +1143,17 @@ const TextPage = memo(function TextPage({
   };
 
   return (
-    <MushafPage
-      page={page}
-      data={data}
-      dim={(a) => !wordAt.has(a)}
-      word={(a, piece, text) => {
-        const i = wordAt.get(a)?.[piece];
-        return i === undefined ? text : draw(i, text, isMark(text));
-      }}
-    />
+    <div className="mushaf-sheet">
+      <MushafPage
+        page={page}
+        data={data}
+        dim={(a) => !wordAt.has(a)}
+        word={(a, piece, text) => {
+          const i = wordAt.get(a)?.[piece];
+          return i === undefined ? text : draw(i, text, isMark(text));
+        }}
+      />
+    </div>
   );
 });
 

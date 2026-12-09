@@ -234,6 +234,75 @@ public class MailWatcherTests : IDisposable
 
     static readonly Settings Settings = new();
 
+    /// <summary>Like the AI: the kind by rules, and the role and company when the body says "Role: ..." and "Company: ...".</summary>
+    sealed class RoleSorter : IMailSorter
+    {
+        public Task<MailSort> SortAsync(MailHeader m, string body, string? job, CancellationToken ct = default)
+        {
+            string? Find(string key) => body.Split('\n').FirstOrDefault(l => l.StartsWith(key + ": "))?[(key.Length + 2)..].Trim();
+            return Task.FromResult(new MailSort(RuleMailSorter.Kind(m.Subject, body), "summary", Find("Role"), Find("Company")));
+        }
+    }
+
+    [Fact]
+    public async Task A_rejection_for_a_job_not_in_the_list_adds_it_as_Rejected()
+    {
+        var source = new FakeSource([H("x1", "diana@eccera.com", "Återkoppling kring din ansökan", name: "Diana")],
+            new() { ["x1"] = "Tyvärr går vi inte vidare.\nRole: Junior IT-support\nCompany: Eccera" });
+
+        var r = await MailWatcher.CheckAsync(Settings, "me@icloud.com", _ads, _mails, source, new RoleSorter(), Now);
+
+        var job = Assert.Single(_ads.Marked(Mark.Rejected));
+        Assert.Equal(("Junior IT-support", "Eccera", ""), (job.Headline, job.Employer, job.Link));
+        Assert.Equal(job.Id, Assert.Single(r.New).AdId);
+    }
+
+    [Fact]
+    public async Task Later_emails_about_a_job_added_from_email_find_it()
+    {
+        var source = new FakeSource([
+            H("y1", "jobs@eccera.com", "Tack för din ansökan"),
+            H("y2", "jobs@eccera.com", "Din ansökan"),
+        ], new() {
+            ["y1"] = "Vi har tagit emot din ansökan.\nRole: Junior IT-support\nCompany: Eccera",
+            ["y2"] = "Tyvärr har vi valt andra kandidater för Junior IT-support.",
+        });
+
+        await MailWatcher.CheckAsync(Settings, "me@icloud.com", _ads, _mails, source, new RoleSorter(), Now);
+
+        var job = Assert.Single(_ads.Marked(Mark.Rejected));
+        Assert.All(_mails.All(), m => Assert.Equal(job.Id, m.AdId));
+        Assert.DoesNotContain(_ads.Marked(Mark.Applied), a => a.Id.StartsWith("mail-"));
+    }
+
+    [Fact]
+    public async Task A_thanks_for_applying_that_names_no_role_adds_no_job()
+    {
+        var source = new FakeSource([H("z1", "no-reply@teamtailor.com", "Tack för din ansökan", name: "Bemannica")],
+            new() { ["z1"] = "Vi har tagit emot din ansökan." });
+
+        await MailWatcher.CheckAsync(Settings, "me@icloud.com", _ads, _mails, source, new RoleSorter(), Now);
+
+        Assert.Null(Assert.Single(_mails.All()).AdId);
+        Assert.DoesNotContain(_ads.Marked(Mark.Applied), a => a.Id.StartsWith("mail-"));
+    }
+
+    [Fact]
+    public async Task Old_rejections_with_no_job_get_one_once()
+    {
+        var h = H("old", "diana@eccera.com", "Återkoppling");
+        _mails.Add(h, "Tyvärr går vi inte vidare.\nRole: Junior IT-support\nCompany: Eccera", null, new MailSort(MailKind.Rejection, "s"), Now);
+
+        await MailWatcher.CheckAsync(Settings, "me@icloud.com", _ads, _mails, new FakeSource([], []), new RoleSorter(), Now);
+        var job = Assert.Single(_ads.Marked(Mark.Rejected));
+        Assert.Equal("Junior IT-support", job.Headline);
+
+        // Unlinked by hand afterwards: it isn't added again.
+        _mails.Link(_mails.All()[0].Id, null, null);
+        await MailWatcher.CheckAsync(Settings, "me@icloud.com", _ads, _mails, new FakeSource([], []), new RoleSorter(), Now);
+        Assert.Single(_ads.Marked(Mark.Rejected));
+    }
+
     [Fact]
     public async Task Keeps_job_emails_links_them_and_skips_the_rest()
     {

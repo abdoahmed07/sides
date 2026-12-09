@@ -32,6 +32,7 @@ public class FormAnswersTests
         Assert.Contains("Junior Java-utvecklare", p);
         Assert.Contains("Student at LTU", p);
         Assert.Contains("Never invent", p);
+        Assert.Contains("say plainly that I don't have it yet", p);
         Assert.DoesNotContain("The job ad:", FormAnswers.Build(null, "Why us?", Me, Language.English));
     }
 

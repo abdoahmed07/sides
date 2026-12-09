@@ -42,13 +42,18 @@ export function useMushaf(): MushafData | null | "error" {
 
 export const toArabicDigits = (n: number) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)]);
 
+/** The end-of-ayah sign with its number: the Quran font draws ۝ as a round marker around the digits, as printed. */
+export const endMark = (n: number) => `\u06DD${toArabicDigits(n)}`;
+
 /** Room between words (em), and the ayah number's size and margins (as in .ayah-num, in its own size). */
 const GAP = 0.2;
-const NUM_SIZE = 0.85;
-const NUM_MARGIN = 0.5;
+const NUM_SIZE = 0.9;
+const NUM_MARGIN = 0.3;
+/** On the first two pages the lines are short and centred, with this room between words (em). */
+const OPEN_GAP = 0.4;
 /** Line height (em): room for the marks above and below. */
 const LINE_HEIGHT = 2.05;
-const MAX_FONT = 32;
+const MAX_FONT = 44;
 
 let canvas: CanvasRenderingContext2D | null = null;
 /** Each line's width at 100px, without the room `justify-between` spreads (cached per page and font). */
@@ -69,8 +74,8 @@ function lineWidths(key: string, page: MushafLine[], family: string): number[] {
       : l.items.reduce(
           (sum, it) =>
             sum +
-            ("end" in it ? measure(`﴿${toArabicDigits(q.ayahOf[it.ayah])}﴾`, 100 * NUM_SIZE) + NUM_MARGIN * 100 * NUM_SIZE : measure(it.text, 100)),
-          (l.items.length - 1) * GAP * 100,
+            ("end" in it ? measure(endMark(q.ayahOf[it.ayah]), 100 * NUM_SIZE) + NUM_MARGIN * 100 * NUM_SIZE : measure(it.text, 100)),
+          (l.items.length - 1) * (key.startsWith("1|") || key.startsWith("2|") ? OPEN_GAP : GAP) * 100,
         ),
   );
   widths.set(key, w);
@@ -112,7 +117,7 @@ export function MushafPage({
       const widest = Math.max(...ws);
       if (!widest) return;
       // The first two pages are set narrower, in the middle, as printed.
-      const room = el.clientWidth * (page <= 2 ? 0.8 : 1);
+      const room = el.clientWidth * (page <= 2 ? 0.86 : 1);
       setSize(Math.min(MAX_FONT, Math.floor((room / widest) * 100 * 0.985 * 10) / 10));
     };
     fit();
@@ -143,10 +148,10 @@ export function MushafPage({
       {lines.map((l, k) => {
         if (l.kind === "surah")
           return (
-            <div key={k} className="flex items-center justify-center" style={{ height: `${LINE_HEIGHT}em` }}>
-              <span className="rounded-lg border border-accent/40 bg-accent-soft px-[1.2em] text-[0.8em] leading-[1.9]">
-                سورة {q.surah(l.surah).name}
-              </span>
+            <div key={k} className="flex items-center gap-[0.35em]" style={{ height: `${LINE_HEIGHT}em` }} aria-label={`سورة ${q.surah(l.surah).name}`}>
+              <span className="h-px flex-1 bg-gradient-to-l from-accent/50 to-transparent" aria-hidden />
+              <span className="surah-band">سورة {q.surah(l.surah).name}</span>
+              <span className="h-px flex-1 bg-gradient-to-r from-accent/50 to-transparent" aria-hidden />
             </div>
           );
         if (l.kind === "basmala")
@@ -159,8 +164,8 @@ export function MushafPage({
         return (
           <div
             key={k}
-            className={`flex items-baseline whitespace-nowrap ${narrow ? "mx-auto w-4/5" : ""} ${l.items.length > 1 ? "justify-between" : "justify-center"}`}
-            style={{ height: `${LINE_HEIGHT}em`, columnGap: `${GAP}em` }}
+            className={`flex items-baseline whitespace-nowrap ${narrow || l.items.length === 1 ? "justify-center" : "justify-between"}`}
+            style={{ height: `${LINE_HEIGHT}em`, columnGap: `${narrow ? OPEN_GAP : GAP}em` }}
           >
             {l.items.map((it) => {
               const faint = dim?.(it.ayah) ? "opacity-35" : "";
@@ -173,7 +178,7 @@ export function MushafPage({
                     className={`ayah-num rounded-md transition-colors ${faint} ${extra} ${pick ? "cursor-pointer" : ""}`}
                     onClick={pick}
                   >
-                    ﴿{toArabicDigits(q.ayahOf[it.ayah])}﴾
+                    {endMark(q.ayahOf[it.ayah])}
                   </span>
                 );
               return (

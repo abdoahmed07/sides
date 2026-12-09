@@ -45,6 +45,23 @@ public static class MailWatcher
         int looked = 0;
         try
         {
+            // Replies that came before jobs were made from emails get their job once.
+            if (!mails.Flag("outside_jobs"))
+            {
+                foreach (var m in mails.All().Where(m => m.AdId is null && IsReply(m.Kind)).OrderBy(m => m.Received))
+                {
+                    var h = new MailHeader(m.Folder, 0, m.MessageId, m.FromName, m.FromAddress, m.ReplyTo, m.Subject, m.Received, false);
+                    var sort = await sorter.SortAsync(h, m.Body, null, ct) with { Kind = m.Kind };
+                    if (!NeedsJob(sort)) continue;
+                    var match = MailMatcher.Match(h, m.Body, jobs);
+                    if (match is not null) { mails.Link(m.Id, match.Ad.Id, match.Why); JobStatus.Sync(ads, mails, match.Ad.Id, now); continue; }
+                    var ad = OutsideJob(ads, h, sort, jobs, now);
+                    mails.Link(m.Id, ad.Id, WhyOutside);
+                    JobStatus.Sync(ads, mails, ad.Id, now);
+                }
+                mails.SetFlag("outside_jobs");
+            }
+
             foreach (var h in (await source.ListAsync(since, ct)).OrderBy(h => h.Received))
             {
                 if (mails.Known(h.MessageId) || h.FromAddress.Equals(me, StringComparison.OrdinalIgnoreCase)) continue;
@@ -59,6 +76,10 @@ public static class MailWatcher
                 var sort = await sorter.SortAsync(h, body, job, ct);
 
                 if (sort.Kind == MailKind.NotJob) { mails.Skip(h.MessageId); continue; }
+
+                // A reply about a job that isn't in the list, like one I applied to on another site: add it.
+                if (match is null && NeedsJob(sort))
+                    match = new MailMatch(OutsideJob(ads, h, sort, jobs, now), WhyOutside);
 
                 var id = mails.Add(h, body, match, sort, now);
                 added.Add(mails.Find(id)!);
@@ -75,5 +96,37 @@ public static class MailWatcher
         {
             return new MailCheck(false, looked, added, e.Message);
         }
+    }
+
+    const string WhyOutside = "it's a reply about a job that wasn't in the list, so it was added from the email";
+
+    /// <summary>A reply about a job: they got my application, want to meet, test me, offer or say no.</summary>
+    static bool IsReply(MailKind k) => k is MailKind.Received or MailKind.Interview or MailKind.Test or MailKind.Offer or MailKind.Rejection;
+
+    /// <summary>
+    /// A reply worth its own job. "We got your application" only when it names the role: those come from
+    /// recruiting sites for other reasons too, like asking to keep my details.
+    /// </summary>
+    public static bool NeedsJob(MailSort sort) => IsReply(sort.Kind) && (sort.Kind != MailKind.Received || sort.Role is not null);
+
+    /// <summary>
+    /// Adds a job for an email about an application made outside this tool, marked Applied, with the role and
+    /// company the email names. It joins <paramref name="jobs"/> so later emails about it find it.
+    /// </summary>
+    public static SavedAd OutsideJob(AdStore ads, MailHeader h, MailSort sort, List<SavedAd> jobs, DateTime now)
+    {
+        var company = sort.Company ?? h.FromName ?? h.FromAddress;
+        var ad = new Ad
+        {
+            Id = "mail-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(h.MessageId)))[..12].ToLowerInvariant(),
+            Headline = sort.Role ?? h.Subject,
+            Employer = company,
+            Link = "",
+        };
+        ads.AddNew([new Scoring.ScoredAd(ad, 0, [])], now);
+        ads.SetMark(ad.Id, Mark.Applied, now);
+        var saved = ads.Find(ad.Id)!;
+        jobs.Add(saved);
+        return saved;
     }
 }

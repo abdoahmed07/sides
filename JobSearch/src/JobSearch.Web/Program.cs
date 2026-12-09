@@ -264,12 +264,25 @@ app.MapPost("/api/answers", async (AnswersRequest req, CancellationToken ct) =>
     if (string.IsNullOrWhiteSpace(me.Facts))
         return Results.BadRequest(new { problem = "Fill in \"About me for cover letters\" under Your details first." });
 
+    // For a saved job, the ad comes from the job itself, so it needn't be pasted.
+    var adText = req.Ad;
+    if (!string.IsNullOrWhiteSpace(req.AdId))
+    {
+        SavedAd? saved;
+        using (var store = Open()) saved = store.Find(req.AdId);
+        if (saved is null) return Results.NotFound(new { problem = "No saved ad has that id." });
+        var head = saved.Employer is null ? saved.Headline : $"{saved.Headline} at {saved.Employer}";
+        // Jobs added from an email have no ad to fetch; a taken-down ad still has its title.
+        var (full, _) = saved.Id.StartsWith("mail-") ? (null, null) : await FullAd(saved.Id, ct);
+        adText = $"{head}\n\n{full?.Text ?? ""}\n\n{req.Ad}".Trim();
+    }
+
     var settings = LoadSettings();
-    var language = req.Language ?? LetterPrompt.Detect(questions + "\n" + req.Ad);
+    var language = req.Language ?? LetterPrompt.Detect(questions + "\n" + adText);
     using var ai = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
     try
     {
-        var answers = await new OllamaLetterWriter(ai, settings.OllamaUrl, settings.LetterModel).AnswerAsync(req.Ad, questions, me, language, ct);
+        var answers = await new OllamaLetterWriter(ai, settings.OllamaUrl, settings.LetterModel).AnswerAsync(adText, questions, me, language, ct);
         if (answers.Count == 0) return Results.Json(new { problem = "The AI found no questions in that. Try pasting one question per line." }, statusCode: 503);
         return Results.Ok(new { language, answers = answers.Select(a => new { a.Question, a.Answer, words = FormAnswers.Words(a.Answer) }) });
     }
@@ -326,6 +339,13 @@ app.MapPost("/api/letter/{id}/write", async (string id, WriteRequest req, Cancel
 });
 
 // Email: the answers to my applications.
+// Every job email's Message-ID and whether it's done, so the inbox app can match its ticks to these.
+app.MapGet("/api/mail/done-state", () =>
+{
+    using var mails = OpenMail();
+    return mails.All().Select(m => new { m.MessageId, m.Done });
+});
+
 app.MapGet("/api/mail", () =>
 {
     var settings = LoadSettings();
@@ -533,7 +553,7 @@ record MarkRequest(List<string> Ids, Mark Mark);
 record CvRequest(Language Language);
 record LetterText(string? Text, bool NoFinder = false);
 record WriteRequest(Language? Language);
-record AnswersRequest(string? Ad, string? Questions, Language? Language);
+record AnswersRequest(string? Ad, string? Questions, Language? Language, string? AdId = null);
 record EmailRequest(string? To, string? Subject, string? Body, string? Letter, Language Language, bool NoOpen = false);
 record DoneByMessage(string? MessageId, bool Done);
 record MailUpdate(bool? Done, MailKind? Kind, string? AdId, string? Draft);

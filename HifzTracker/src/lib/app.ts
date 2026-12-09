@@ -20,6 +20,7 @@ import { pagesLabel, totals } from "@/core/stats";
 import { repo } from "@/data/dexie";
 import type { DayItem, DayLog, PlanVersion } from "@/data/types";
 import { t, tx } from "@/i18n";
+import { waitForFirstSync } from "@/sync/sync";
 
 /** A saved plan-version note in the active language (notes are stored in English). */
 export function planNoteLabel(note: string): string {
@@ -187,6 +188,8 @@ export function ensureDayLog(date: IsoDate): Promise<DayLog | null> {
 }
 
 async function ensureDayLogInner(date: IsoDate): Promise<DayLog | null> {
+  // A day not built yet waits for the account's newest progress first (see waitForFirstSync).
+  if (!(await repo.getDayLog(date))) await waitForFirstSync();
   const plan = await repo.getActivePlan();
   if (!plan) return null;
   const existing = await repo.getDayLog(date);

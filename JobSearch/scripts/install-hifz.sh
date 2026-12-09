@@ -23,6 +23,8 @@ rsync -a --delete --exclude node_modules --exclude .next --exclude out --exclude
 
 echo "Building into $APP"
 cd "$BUILD"
+# A fresh build each time: Turbopack's cache has kept old CSS after globals.css changed.
+rm -rf .next
 pnpm install --frozen-lockfile --prefer-offline --silent
 HIFZ_BASE_PATH=/apps/hifz pnpm build >"$HOME_DIR/build.log" 2>&1 || { tail -30 "$HOME_DIR/build.log"; exit 1; }
 

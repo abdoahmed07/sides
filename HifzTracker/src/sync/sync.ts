@@ -111,6 +111,19 @@ function friendly(e: unknown): { phase: SyncStatus["phase"]; message: string } {
 let running: Promise<void> | null = null;
 let again = false;
 
+let firstDone: () => void = () => {};
+const first = new Promise<void>((resolve) => (firstDone = resolve));
+
+/**
+ * Resolves once this device has first synced with the account (or it's signed out, or `ms` passed, for
+ * when it's offline). A new day's list waits for this: built from this device's older copy, it would
+ * start the revision round where this device last was, not where the account is.
+ */
+export function waitForFirstSync(ms = 6000): Promise<void> {
+  if (!SYNC_ENABLED || typeof window === "undefined") return Promise.resolve();
+  return Promise.race([first, new Promise<void>((resolve) => setTimeout(resolve, ms))]);
+}
+
 /** Brings this device and the account in line. Safe to call any time. */
 export function syncNow(): Promise<void> {
   if (!SYNC_ENABLED) return Promise.resolve();
@@ -126,6 +139,7 @@ export function syncNow(): Promise<void> {
       } while (again);
     } finally {
       running = null;
+      firstDone();
     }
   })();
   return running;
@@ -312,7 +326,10 @@ export function startSync() {
   // Don't call Supabase from inside this callback (it can deadlock); defer instead.
   sb().auth.onAuthStateChange((event, session) => {
     if (event === "PASSWORD_RECOVERY") setStatus({ recovering: true });
-    if (!session) setStatus({ phase: "signed-out", email: null, conflict: null, recovering: false });
+    if (!session) {
+      setStatus({ phase: "signed-out", email: null, conflict: null, recovering: false });
+      firstDone();
+    }
     else if (event === "SIGNED_IN" || event === "INITIAL_SESSION") setTimeout(() => void syncNow(), 0);
   });
   let timer: ReturnType<typeof setTimeout> | null = null;

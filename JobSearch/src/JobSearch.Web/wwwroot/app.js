@@ -33,6 +33,7 @@ async function load() {
   if (asks) {
     for (const id of ["#jobBar", "#ads", "#mails", "#mailBar", "#mailSetup", "#selection"]) $(id).hidden = true;
     message("");
+    await fillJobPicker();
     return;
   }
   const mailTab = state.list === "mail";
@@ -137,7 +138,7 @@ function render() {
 
     const title = card.querySelector(".title");
     title.textContent = a.headline;
-    title.href = a.link;
+    if (a.link) title.href = a.link; else title.removeAttribute("href");
     card.querySelector(".new").hidden = !(a.isNew && state.list === "inbox");
 
     const meta = card.querySelector(".meta");
@@ -166,7 +167,8 @@ function render() {
       actions.append(applyButton(a),
         button("Not interested", () => mark([a.id], "NotInterested")));
     } else if (state.list === "applied") {
-      actions.append(button("Rejected", () => mark([a.id], "Rejected")),
+      actions.append(button("Questions", () => askAbout(a)),
+        button("Rejected", () => mark([a.id], "Rejected")),
         button("Move back", () => mark([a.id], "None")));
     } else if (state.list === "rejected") {
       actions.append(button("Still applied", () => mark([a.id], "Applied")),
@@ -284,6 +286,7 @@ async function showApplyItem() {
   $("#apply").scrollTop = 0; // the next job starts at the top
   $("#eBlock").hidden = true;
   loadEmailApply(a);
+  showApplyQuestions(a);
 
   $("#lText").value = "";
   $("#wText").value = "";
@@ -599,8 +602,7 @@ function askStatus(text, problem = false) {
 
 const countWords = (t) => (t.match(/\S+/g) || []).length;
 
-function showAnswers(answers) {
-  const list = $("#qAnswers");
+function showAnswers(answers, list = $("#qAnswers")) {
   list.replaceChildren();
   for (const a of answers) {
     const li = document.createElement("li");
@@ -636,7 +638,7 @@ $("#qWrite").addEventListener("click", async () => {
   b.textContent = "Writing...";
   askStatus("Writing the answers. It takes up to a minute.");
   try {
-    const r = await api("api/answers", { questions: $("#qQuestions").value, ad: $("#qAd").value, language: $("#qLang").value || null });
+    const r = await api("api/answers", { questions: $("#qQuestions").value, ad: $("#qAd").value, adId: $("#qJob").value || null, language: $("#qLang").value || null });
     showAnswers(r.answers);
     askStatus(`${r.answers.length} ${r.answers.length === 1 ? "answer" : "answers"}. Check they're true, then copy.`);
   } catch (e) {
@@ -651,4 +653,64 @@ $("#qClear").addEventListener("click", () => {
   for (const id of ["qQuestions", "qAd"]) { $(`#${id}`).value = ""; localStorage.removeItem(`jobs:${id}`); }
   $("#qAnswers").replaceChildren();
   askStatus("");
+});
+
+// The Questions tab can use a saved job's ad instead of a pasted one.
+async function fillJobPicker() {
+  const pick = $("#qJob");
+  const keep = pick.value || localStorage.getItem("jobs:qJob") || "";
+  const lists = await Promise.all(["applied", "inbox"].map((l) => api(`api/ads?list=${l}`).catch(() => [])));
+  pick.replaceChildren(pick.options[0]);
+  for (const [label, ads] of [["Applied", lists[0]], ["To look at", lists[1]]]) {
+    if (!ads.length) continue;
+    const group = document.createElement("optgroup");
+    group.label = label;
+    for (const a of ads) group.append(new Option([a.headline, a.employer].filter(Boolean).join(" · "), a.id));
+    pick.append(group);
+  }
+  pick.value = [...pick.options].some((o) => o.value === keep) ? keep : "";
+  $("#qAdBox").hidden = !!pick.value;
+}
+$("#qJob").addEventListener("change", () => {
+  localStorage.setItem("jobs:qJob", $("#qJob").value);
+  $("#qAdBox").hidden = !!$("#qJob").value;
+});
+
+function askAbout(a) {
+  localStorage.setItem("jobs:qJob", a.id);
+  $("#qJob").value = "";
+  openTab("questions");
+}
+
+// Questions inside an application: the AI gets this job's ad by itself. What you paste is kept per job.
+function aqStatus(text, problem = false) {
+  $("#aqStatus").textContent = text;
+  $("#aqStatus").classList.toggle("problem", problem);
+}
+function showApplyQuestions(a) {
+  $("#aqQuestions").value = localStorage.getItem(`jobs:aq:${a.id}`) || "";
+  $("#aqAnswers").replaceChildren();
+  aqStatus("");
+}
+$("#aqQuestions").addEventListener("input", () => {
+  const a = queue.items[queue.i];
+  if (a) localStorage.setItem(`jobs:aq:${a.id}`, $("#aqQuestions").value);
+});
+$("#aqWrite").addEventListener("click", async () => {
+  const a = queue.items[queue.i];
+  const b = $("#aqWrite");
+  b.disabled = true;
+  b.textContent = "Writing...";
+  aqStatus("Writing the answers. It takes up to a minute.");
+  try {
+    const r = await api("api/answers", { questions: $("#aqQuestions").value, adId: a.id, language: $("#lLang").value || null });
+    if (queue.items[queue.i] !== a) return; // moved on while it was writing
+    showAnswers(r.answers, $("#aqAnswers"));
+    aqStatus(`${r.answers.length} ${r.answers.length === 1 ? "answer" : "answers"}. Check they're true, then copy.`);
+  } catch (e) {
+    aqStatus(e.message, true);
+  } finally {
+    b.disabled = false;
+    b.textContent = "Write answers";
+  }
 });

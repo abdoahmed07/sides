@@ -133,6 +133,10 @@ public sealed class MailStore : IDisposable
         set => Exec("INSERT INTO meta (key, value) VALUES ('last_mail_check', $v) ON CONFLICT(key) DO UPDATE SET value = $v", ("$v", value!.Value.ToString("s")));
     }
 
+    /// <summary>A one-time job has run (kept in the meta table).</summary>
+    public bool Flag(string key) => Scalar("SELECT value FROM meta WHERE key = $k", ("$k", key)) is not null;
+    public void SetFlag(string key) => Exec("INSERT OR IGNORE INTO meta (key, value) VALUES ($k, '1')", ("$k", key));
+
     List<StoredMail> Query(string sql, params (string, object?)[] args)
     {
         using var cmd = Command(sql, args);

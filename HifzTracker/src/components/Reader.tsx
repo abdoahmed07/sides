@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { portionOrder } from "@/audio/recitation";
 import { isRtl, t, tp } from "@/i18n";
 import { useLang } from "@/i18n/react";
@@ -10,6 +10,7 @@ import { parseTarget, readHref, type ReadTarget } from "@/lib/read";
 import { useUnits } from "@/data/hooks";
 import { ayahWords } from "@/recite/match";
 import { AyahText, loadText } from "./AyahText";
+import { pagesOf } from "./Mushaf";
 import { ListenPlayer } from "./Listen";
 import { ReciteCheck } from "./ReciteCheck";
 
@@ -79,11 +80,41 @@ export function Reader() {
   return <ReaderView key={params?.toString()} target={target} from={item && date ? { item, date } : null} />;
 }
 
+/** The tab to keep when turning to the next page (the reader starts fresh for each one). */
+let keepTab: Tab | null = null;
+/** Turning back from a surah's first page opens the one before on its last page. */
+let landAtEnd = false;
+
+/** The page you're looking at, when a surah or juz shows several: the first one still filling the screen. */
+function pageInView(): number | undefined {
+  for (const el of document.querySelectorAll<HTMLElement>("[data-page]"))
+    if (el.getBoundingClientRect().bottom > window.innerHeight * 0.4) return Number(el.dataset.page);
+  return undefined;
+}
+
 function ReaderView({ target, from }: { target: Exclude<ReadTarget, { kind: "index" }>; from: { item: string; date: string } | null }) {
   const router = useRouter();
-  const [tab, setTab] = useState<Tab>("read");
+  const [tab, setTabState] = useState<Tab>(() => {
+    const k = keepTab ?? "read";
+    keepTab = null;
+    return k;
+  });
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const view = useMemo(() => describe(target), [target]);
+  /** A surah or juz is read a page at a time, like a mushaf: its pages, and the one open. */
+  const pages = useMemo(() => (target.kind === "surah" || target.kind === "juz" ? pagesOf(view.ayahs) : null), [target.kind, view]);
+  const [pageIdx, setPageIdx] = useState(() => {
+    const k = landAtEnd && pages ? pages.length - 1 : 0;
+    landAtEnd = false;
+    return k;
+  });
+  /** Where Listen and Recite start: the page you were reading. */
+  const [seenPage, setSeenPage] = useState(target.kind === "page" ? target.page : undefined);
+  const startPage = pages ? pages[pageIdx] : seenPage;
+  const setTab = (k: Tab) => {
+    if (tab === "read" && k !== "read" && !pages) setSeenPage(pageInView() ?? seenPage);
+    setTabState(k);
+  };
   useEffect(() => {
     if (target.kind !== "ayahs") saveLastRead(target);
   }, [target]);
@@ -95,20 +126,100 @@ function ReaderView({ target, from }: { target: Exclude<ReadTarget, { kind: "ind
         }
       : undefined;
 
+  // Turning a page replaces it in the history, so Back leaves the reader instead of going page by page.
+  const go = (href: string | null) => {
+    if (!href) return;
+    keepTab = tab;
+    router.replace(href);
+  };
+  useEffect(() => {
+    if (view.prev) router.prefetch(view.prev);
+    if (view.next) router.prefetch(view.next);
+  }, [router, view]);
+  // In a surah or juz, turning goes page by page, and on into the next (or back into the one before).
+  const paging = !!pages && tab === "read";
+  const canTurn = (dir: "prev" | "next") =>
+    paging ? (dir === "next" ? pageIdx < pages!.length - 1 || !!view.next : pageIdx > 0 || !!view.prev) : !!view[dir];
+  const turn = (dir: "prev" | "next") => {
+    if (paging) {
+      const k = pageIdx + (dir === "next" ? 1 : -1);
+      if (k >= 0 && k < pages!.length) {
+        setPageIdx(k);
+        window.scrollTo({ top: 0 });
+        return;
+      }
+      landAtEnd = dir === "prev";
+    }
+    go(view[dir]);
+  };
+  // Arrow keys turn pages the way a mushaf does: left is the next page.
+  const keys = useEffectEvent((e: KeyboardEvent) => {
+    if (tab !== "read" || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.target instanceof HTMLElement && e.target.closest("input, textarea, select")) return;
+    if (e.key === "ArrowLeft") turn("next");
+    else if (e.key === "ArrowRight") turn("prev");
+  });
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => keys(e);
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, []);
+  // On a page, a swipe turns it: to the right for the next page, as in a mushaf.
+  const touch = useRef<{ x: number; y: number; at: number } | null>(null);
+  const swipe =
+    (target.kind === "page" || pages) && tab === "read"
+      ? {
+          onTouchStart: (e: React.TouchEvent) => {
+            const p = e.touches[0];
+            touch.current = e.touches.length === 1 ? { x: p.clientX, y: p.clientY, at: Date.now() } : null;
+          },
+          onTouchEnd: (e: React.TouchEvent) => {
+            const start = touch.current;
+            touch.current = null;
+            const p = e.changedTouches[0];
+            if (!start || Date.now() - start.at > 700) return;
+            const dx = p.clientX - start.x;
+            const dy = p.clientY - start.y;
+            if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+            if (window.getSelection()?.toString()) return;
+            turn(dx > 0 ? "next" : "prev");
+          },
+        }
+      : {};
+
   const back = () => (window.history.length > 1 ? router.back() : router.push(from ? "/" : "/read/"));
-  const arrow = (dir: "prev" | "next") => (isRtl() ? (dir === "prev" ? "M9 6l6 6-6 6" : "M15 6l-6 6 6 6") : dir === "prev" ? "M15 6l-6 6 6 6" : "M9 6l6 6-6 6");
+  // As in a mushaf: the next page is to the left.
+  const arrow = (dir: "prev" | "next") => (dir === "prev" ? "M9 6l6 6-6 6" : "M15 6l-6 6 6 6");
+  // On a surah's last page, the next button says where it goes.
+  const neighbour = (dir: "prev" | "next") => {
+    const d = dir === "next" ? 1 : -1;
+    if (!view[dir]) return "";
+    if (target.kind === "surah") return `${target.surah + d}. ${q.surahName(target.surah + d)}`;
+    if (target.kind === "juz") return t("Juz {n}", { n: target.juz + d });
+    return dir === "next" ? t("Next") : t("Previous");
+  };
+  const atEdge = (dir: "prev" | "next") => !paging || (dir === "next" ? pageIdx === pages!.length - 1 : pageIdx === 0);
+  const label = (dir: "prev" | "next") =>
+    target.kind === "page" || !atEdge(dir) ? (dir === "next" ? t("Next page") : t("Previous page")) : neighbour(dir);
+  const nextLabel = label("next");
+  const prevLabel = label("prev");
+  const subtitle = paging
+    ? `${t("Page {n}", { n: pages![pageIdx] })} · ${t("{n} of {total}", { n: pageIdx + 1, total: pages!.length })}`
+    : view.subtitle;
 
   return (
-    <div>
+    <div className="reader-wide">
       <div className="sticky top-[env(safe-area-inset-top)] z-20 -mx-4 border-b border-border bg-bg/95 px-4 pb-2 pt-2 backdrop-blur sm:top-[57px]">
         <div className="flex items-center gap-1">
           <IconLink onClick={back} label={t("Back")} path={isRtl() ? "M9 6l6 6-6 6" : "M15 6l-6 6 6 6"} />
           <div className="min-w-0 flex-1 px-1">
             <h1 className="truncate font-semibold">{view.title}</h1>
-            <p className="truncate text-xs text-muted">{view.subtitle}</p>
+            <p className="truncate text-xs text-muted">{subtitle}</p>
           </div>
-          {view.prev && <IconLink href={view.prev} label={t("Previous")} path={arrow("prev")} />}
-          {view.next && <IconLink href={view.next} label={t("Next")} path={arrow("next")} />}
+          {/* Next on the left in both languages (in Arabic the row already runs right to left). */}
+          {!isRtl() && <IconLink onClick={() => turn("next")} disabled={!canTurn("next")} label={nextLabel} path={arrow("next")} />}
+          <IconLink onClick={() => turn("prev")} disabled={!canTurn("prev")} label={prevLabel} path={arrow("prev")} />
+          {isRtl() && <IconLink onClick={() => turn("next")} disabled={!canTurn("next")} label={nextLabel} path={arrow("next")} />}
         </div>
         <div className="mt-2 grid grid-cols-3 gap-1 rounded-xl bg-surface-2 p-1" role="tablist">
           {(
@@ -138,17 +249,48 @@ function ReaderView({ target, from }: { target: Exclude<ReadTarget, { kind: "ind
         <div ref={setSlot} />
       </div>
 
-      <div className="pt-5">
-        {tab === "read" && <AyahText indices={view.ayahs} />}
-        {tab === "listen" && <ListenPlayer indices={view.ayahs} slot={slot} />}
-        {tab === "recite" && <ReciteCheck ayahs={view.ayahs} slot={slot} onRate={onRate} />}
+      <div className="pt-4" {...swipe}>
+        {tab === "read" && <AyahText indices={pages ? view.ayahs.filter((a) => q.pageOf[a] === pages[pageIdx]) : view.ayahs} />}
+        {tab === "listen" && <ListenPlayer indices={view.ayahs} slot={slot} startPage={startPage} />}
+        {tab === "recite" && <ReciteCheck ayahs={view.ayahs} slot={slot} onRate={onRate} startPage={startPage} />}
       </div>
+
+      {tab === "read" && (canTurn("prev") || canTurn("next")) && (
+        // Big buttons under the page; the row runs right to left, so the next page is on the left.
+        <div dir="rtl" className="mt-4 grid grid-cols-2 gap-2">
+          <PageButton onClick={() => turn("prev")} disabled={!canTurn("prev")} label={prevLabel} path={arrow("prev")} />
+          <PageButton onClick={() => turn("next")} disabled={!canTurn("next")} label={nextLabel} path={arrow("next")} />
+        </div>
+      )}
     </div>
   );
 }
 
-function IconLink({ href, onClick, label, path }: { href?: string; onClick?: () => void; label: string; path: string }) {
-  const cls = "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text";
+function PageButton({ onClick, disabled, label, path }: { onClick: () => void; disabled: boolean; label: string; path: string }) {
+  const icon = (
+    <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={path} />
+    </svg>
+  );
+  const next = path.startsWith("M15");
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      dir={isRtl() ? "rtl" : "ltr"}
+      className={`flex items-center gap-2 rounded-2xl border border-border bg-surface px-4 py-3.5 text-sm font-medium transition hover:bg-surface-2 active:scale-[0.98] disabled:invisible ${
+        next ? "justify-start" : "justify-end"
+      }`}
+    >
+      {next && icon}
+      {label}
+      {!next && icon}
+    </button>
+  );
+}
+
+function IconLink({ href, onClick, label, path, disabled }: { href?: string; onClick?: () => void; label: string; path: string; disabled?: boolean }) {
+  const cls = `flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text ${disabled ? "pointer-events-none opacity-30" : ""}`;
   const icon = (
     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d={path} />
@@ -159,7 +301,7 @@ function IconLink({ href, onClick, label, path }: { href?: string; onClick?: () 
       {icon}
     </Link>
   ) : (
-    <button onClick={onClick} aria-label={label} title={label} className={cls}>
+    <button onClick={onClick} disabled={disabled} aria-label={label} title={label} className={cls}>
       {icon}
     </button>
   );

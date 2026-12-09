@@ -27,6 +27,11 @@ public static class FormAnswers
             - If a question has choices (like "Ja / Delvis / Nej" or "Yes / No"), answer with one of the choices only.
             - Use only facts from "About me". Never invent experience, skills, grades, years or projects.
             - If I don't have something the question asks about, say so honestly in one short sentence and name what I have that is close.
+            - For a question about how I meet the requirements: check the ad's main requirements one by one against "About me".
+              Name the ones I meet with a concrete project or job from "About me" as proof. For the ones I don't meet
+              (like years of work, a degree I haven't finished, or a tool I haven't used), say plainly that I don't have it yet.
+            - A skill listed in "About me" is something I've used in studies or projects, not paid work, unless "About me" says it was a job.
+            - Name real projects, courses and jobs from "About me" instead of general words like "experience of systems development".
             - If the answer isn't in "About me" (like a start date, salary or notice period), answer "[Fill in yourself]".
             - No em dashes. No greeting, no name, no sign-off.
             - No filler like "I am excited", "passionate", "dynamic", "leverage", "aligns with",

@@ -144,6 +144,8 @@ const ar: Dict = {
   "Not started": "لم يبدأ",
   "Partly memorized": "محفوظة جزئياً",
   Memorized: "محفوظة",
+  "Getting the Quran model ready…": "جارٍ تجهيز نموذج القرآن…",
+  "The Quran model couldn't load. Check your internet connection and reload.": "تعذّر تحميل نموذج القرآن. تحقق من اتصالك بالإنترنت وأعد التحميل.",
   Strong: "قوي",
   "To revise today": "للمراجعة اليوم",
   Weak: "ضعيف",

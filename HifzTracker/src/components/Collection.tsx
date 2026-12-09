@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { q } from "@/lib/app";
 import { t } from "@/i18n";
 import { AYAHS, ayahFor, collectedCount, type CollectedAyah } from "@/lib/encourage";
-import { loadText, toArabicDigits } from "@/components/Mushaf";
+import { endMark, loadText } from "@/components/Mushaf";
 import { Card } from "@/components/ui";
 
 /** An ayah of the collection: its text, and its meaning in the reader's language. */
@@ -17,7 +17,7 @@ export function EarnedAyah({ a, size = "1.3rem" }: { a: CollectedAyah; size?: st
   return (
     <figure className="text-center">
       <p className="quran leading-loose" style={{ fontSize: size }} lang="ar" dir="rtl">
-        {text[q.indexOf(a.surah, a.ayah)]} <span className="ayah-num">﴿{toArabicDigits(a.ayah)}﴾</span>
+        {text[q.indexOf(a.surah, a.ayah)]} <span className="ayah-num">{endMark(a.ayah)}</span>
       </p>
       <figcaption className="mt-1 text-xs text-muted">
         {meaning && <>{meaning} </>}({q.surahName(a.surah)} {a.ayah})

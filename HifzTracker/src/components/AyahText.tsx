@@ -4,7 +4,8 @@ import { q } from "@/lib/app";
 import { portionOrder } from "@/audio/recitation";
 import { t } from "@/i18n";
 import { useLang } from "@/i18n/react";
-import { MushafPage, pagesOf, useMushaf } from "./Mushaf";
+import { useUnits } from "@/data/hooks";
+import { MushafPage, pagesOf, toArabicDigits, useMushaf } from "./Mushaf";
 
 export { loadText } from "./Mushaf";
 
@@ -28,6 +29,9 @@ export function AyahText({
   useLang();
   const sorted = useMemo(() => portionOrder(indices, q.surahOf), [indices]);
   const included = useMemo(() => new Set(indices), [indices]);
+  const units = useUnits();
+  /** How many of each page's ayahs you've memorized. */
+  const known = useMemo(() => new Map((units ?? []).map((u) => [u.page, u.ayahs.length])), [units]);
   useEffect(() => {
     if (active === null) return;
     document.getElementById(`ayah-${active}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -35,15 +39,25 @@ export function AyahText({
   if (data === "error") return <p className="text-sm text-danger">{t("Could not load the text.")}</p>;
   if (!data) return <p className="text-sm text-muted">{t("Loading text…")}</p>;
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {pagesOf(sorted).map((p) => {
         const [first, last] = q.pageRange(p);
         const surahs = [...new Set(Array.from({ length: last - first + 1 }, (_, k) => q.surahOf[first + k]))];
+        const have = known.get(p) ?? 0;
+        const all = have >= last - first + 1;
         return (
-          <section key={p} aria-label={t("page {n}", { n: p })}>
-            <p className="mb-1 flex items-baseline justify-between text-xs text-muted">
+          <section key={p} data-page={p} aria-label={t("page {n}", { n: p })} className="mushaf-sheet">
+            <p className="mb-2 flex items-baseline justify-between border-b border-accent/15 pb-2 text-[11px] font-medium uppercase tracking-wider text-muted">
               <span>{surahs.map((s) => q.surahName(s)).join(" · ")}</span>
-              <span>{t("page {n}", { n: p })}</span>
+              <span className="flex items-baseline gap-2">
+                {have > 0 && (
+                  <span className={`flex items-center gap-1 normal-case tracking-normal ${all ? "text-accent" : ""}`}>
+                    <span className={`inline-block h-1.5 w-1.5 rounded-full ${all ? "bg-accent" : "border border-current"}`} aria-hidden />
+                    {all ? t("Memorized") : t("Partly memorized")}
+                  </span>
+                )}
+                <span>{t("Juz {n}", { n: q.juzOf[first] })}</span>
+              </span>
             </p>
             <MushafPage
               page={p}
@@ -53,6 +67,9 @@ export function AyahText({
               onPick={onPick ? (a) => included.has(a) && onPick(a) : undefined}
               word={hidden ? (a, _k, w) => (included.has(a) ? <Hidden text={w} /> : w) : undefined}
             />
+            <p className="mt-2 text-center text-xs text-muted" aria-hidden>
+              <span className="font-[family-name:var(--font-quran)] text-sm">{toArabicDigits(p)}</span>
+            </p>
           </section>
         );
       })}

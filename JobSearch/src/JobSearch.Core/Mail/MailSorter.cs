@@ -4,8 +4,8 @@ using JobSearch.Core.Letters;
 
 namespace JobSearch.Core.Mail;
 
-/// <summary>What an email is, with one short sentence about it.</summary>
-public sealed record MailSort(MailKind Kind, string Summary);
+/// <summary>What an email is, with one short sentence about it, and the job and company if it names them.</summary>
+public sealed record MailSort(MailKind Kind, string Summary, string? Role = null, string? Company = null);
 
 /// <summary>Sorts an email. Behind an interface so the tests don't need the AI.</summary>
 public interface IMailSorter
@@ -48,7 +48,7 @@ public sealed class OllamaMailSorter(HttpClient http, string baseUrl, string mod
         return $$"""
             I applied for jobs. Read this email and say what it is.
 
-            Answer with JSON only: {"kind": "...", "summary": "..."}
+            Answer with JSON only: {"kind": "...", "summary": "...", "role": "...", "company": "..."}
             kind is one of:
             - "interview": they want to talk to me or meet me, or ask me to book a time
             - "test": they want me to do a test, a coding task or an assessment
@@ -58,6 +58,8 @@ public sealed class OllamaMailSorter(HttpClient http, string baseUrl, string mod
             - "other": about a job I applied for, but none of the above, for example they ask me a question or for a document
             - "notjob": not about a job application at all, like a newsletter, a job alert or an ad
             summary: one short sentence in English with what they want from me and any date or deadline. At most 25 words.
+            role: the job title as the email writes it, like "Junior IT-support", or null if it doesn't name one.
+            company: the company I applied to, or null if it doesn't say. For a recruiting firm, the firm's name.
 
             {{(job is null ? "" : $"It may be about this job: {job}\n")}}
             From: {{mail.FromName}} <{{mail.FromAddress}}>
@@ -81,7 +83,10 @@ public sealed class OllamaMailSorter(HttpClient http, string baseUrl, string mod
                 "rejection" => MailKind.Rejection, "received" => MailKind.Received, "other" => MailKind.Other,
                 "notjob" or "not_job" or "not job" => MailKind.NotJob, _ => null,
             };
-            return k is null ? null : new MailSort(k.Value, LetterPrompt.Clean(summary ?? ""));
+            string? Opt(string name) =>
+                doc.RootElement.TryGetProperty(name, out var p) && p.ValueKind == JsonValueKind.String && p.GetString()!.Trim() is { Length: > 0 and <= 120 } v
+                && !v.Equals("null", StringComparison.OrdinalIgnoreCase) ? v : null;
+            return k is null ? null : new MailSort(k.Value, LetterPrompt.Clean(summary ?? ""), Opt("role"), Opt("company"));
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException)
         {

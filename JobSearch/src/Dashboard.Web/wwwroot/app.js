@@ -107,7 +107,13 @@ function frameFor(a) {
   const frame = el("iframe", { src: a.url, title: a.name });
   // Copying cover letters, pasting screenshots and reciting need these inside the frame.
   frame.allow = "clipboard-read; clipboard-write; microphone; autoplay; fullscreen; screen-wake-lock";
-  frame.addEventListener("load", () => { if (!view.hidden) matchTop(); });
+  frame.addEventListener("load", () => {
+    if (!view.hidden) matchTop();
+    // Ticking something off inside an app changes the badges: count again a moment later.
+    try {
+      for (const ev of ["click", "change", "keyup"]) frame.contentWindow.addEventListener(ev, soonHome, { passive: true });
+    } catch { /* an app from another address */ }
+  });
   view.append(frame);
   $("views").append(view);
   return view;
@@ -166,8 +172,8 @@ function show(id) {
     $("home").hidden = false;
     $("openOut").hidden = true;
     document.title = "Dashboard";
-    if (Date.now() - lastHome > 30000) loadHome();
   }
+  if (Date.now() - lastHome > 3000) loadHome();
   matchTop();
 }
 
@@ -181,6 +187,13 @@ document.addEventListener("click", (ev) => {
   const go = ev.target.closest("[data-go]");
   if (go) open(go.dataset.go);
 });
+
+let homeTimer = 0;
+/** Counts again 1.5 s after the last thing done in an app, so the requests it sends have landed. */
+function soonHome() {
+  clearTimeout(homeTimer);
+  homeTimer = setTimeout(loadHome, 1500);
+}
 
 function badge(id, n) {
   const b = document.querySelector(`#nav a[data-id="${id}"] .badge`);
@@ -668,7 +681,7 @@ loadApps().then(() => {
   loadHome();
 });
 // Keeps the counts fresh, even while an app is open, and catches up when the phone wakes.
-setInterval(loadHome, 120000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastHome > 30000) loadHome(); });
+setInterval(() => { if (!document.hidden) loadHome(); }, 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastHome > 3000) loadHome(); });
 // The apps can change between light and dark, or move to another page, so check the top colour now and then.
 setInterval(() => { if (!document.hidden) matchTop(); }, 2000);
