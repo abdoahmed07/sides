@@ -10,7 +10,7 @@ export async function loadModel(): Promise<void> {
   if (!r.ok) throw new Error((await r.text()) || `HTTP ${r.status}`);
 }
 
-/** 16 kHz mono audio → the text the model heard. `hint`: the words you're expected to say next. */
+/** 16 kHz mono audio → the text the model heard. `hint`: the words said just before it. */
 export async function transcribe(audio: Float32Array, hint = ""): Promise<string> {
   const r = await fetch(`${URL_}?hint=${encodeURIComponent(hint)}`, { method: "POST", body: audio as Float32Array<ArrayBuffer> });
   if (!r.ok) throw new Error((await r.text()) || `HTTP ${r.status}`);

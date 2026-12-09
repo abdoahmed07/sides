@@ -160,10 +160,11 @@ function sameWord(w: Forms, x: Heard): boolean {
 
 /**
  * Letters phones mix up, each written as one, for comparing words the Quran doesn't have (a misspelling
- * of what was said): ت ط, د ذ ض ظ ز, س ص ث, ه ح, ك ق, خ غ, ا ع, ل ن.
+ * of what was said): ت ط د ذ ض ظ ز, س ص ث, ه ح, ك ق خ غ, ا ع, ل ن. Both the phone and the Mac's model wrote
+ * يقادعون for يُخَـٰدِعُونَ, دقيانهم for طُغْيَـٰنِهِمْ and طلالة for ٱلضَّلَـٰلَةَ.
  */
-const SOUND_ALIKE: Record<string, string> = { ط: "ت", ذ: "د", ض: "د", ظ: "د", ز: "د", ص: "س", ث: "س", ح: "ه", ق: "ك", غ: "خ", ع: "ا", ء: "ا", ن: "ل" };
-const sounds = (s: string) => s.replace(/[طذضظزصثحقغعءن]/g, (c) => SOUND_ALIKE[c]);
+const SOUND_ALIKE: Record<string, string> = { ت: "د", ط: "د", ذ: "د", ض: "د", ظ: "د", ز: "د", ص: "س", ث: "س", ح: "ه", ق: "ك", خ: "ك", غ: "ك", ع: "ا", ء: "ا", ن: "ل" };
+const sounds = (s: string) => s.replace(/[تطذضظزصثحقخغعءن]/g, (c) => SOUND_ALIKE[c]);
 
 /**
  * How alike a heard word that isn't a word of the Quran is to the expected one, by how they sound: the

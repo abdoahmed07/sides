@@ -567,11 +567,12 @@ export function ReciteCheck({
       onError: onProblem,
       onTrace: (kind: string, data?: unknown) => recorder.current?.add(kind, data),
     };
-    // The next words of the page, as a hint for the Quran model.
+    // The words you just said, as context for the Quran model (Whisper takes its prompt as what came
+    // before: given the words ahead instead, it skipped them in what it heard).
     const s =
       goOn ??
       (MINE
-        ? new ModelSpeech(handlers, () => expected.slice(pointer.current, pointer.current + 30).join(" "))
+        ? new ModelSpeech(handlers, () => expected.slice(Math.max(0, pointer.current - 25), pointer.current).join(" "))
         : new WebSpeech(handlers));
     speech.current = s;
     // Straight from the tap: browsers only start recognition from one.

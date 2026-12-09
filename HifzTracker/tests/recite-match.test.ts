@@ -217,13 +217,13 @@ describe("checking the phone's recognition strictly", () => {
     // Al-Baqarah 2:8–9 (its own copy of the words, so what's accepted stays with it).
     const text = [...words(2, 8, 9)];
     const at = text.indexOf("يُخَـٰدِعُونَ");
-    const phone = "ومن الناس من يقول آمنا بالله وباليوم الآخر وما هم بمؤمنين يقعون الله".split(" ");
+    const phone = "ومن الناس من يقول آمنا بالله وباليوم الآخر وما هم بمؤمنين يرجعون الله".split(" ");
     expect(align(text, phone, 0, strict).statuses.find((s) => s.index === at)?.status).toBe("wrong");
-    acceptAt(text, (i) => (i === at ? [heardKey("يقعون")] : undefined));
+    acceptAt(text, (i) => (i === at ? [heardKey("يرجعون")] : undefined));
     expect(align(text, phone, 0, strict).statuses.find((s) => s.index === at)?.status).toBe("correct");
     // Elsewhere it doesn't count: in place of وَمَا يَخْدَعُونَ, later in 2:9, it's still a mistake.
     const later = text.indexOf("يَخْدَعُونَ");
-    const rest = "يخادعون الله والذين آمنوا وما يقعون إلا أنفسهم وما يشعرون".split(" ");
+    const rest = "يخادعون الله والذين آمنوا وما يرجعون إلا أنفسهم وما يشعرون".split(" ");
     expect(align(text, rest, at, strict).statuses.find((s) => s.index === later)?.status).toBe("wrong");
   });
 

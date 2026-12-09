@@ -18,7 +18,7 @@ export class ModelSpeech {
   /** The phrase being said: a live guess for a phrase that has already ended is dropped. */
   private phrase = 0;
 
-  /** `hint`: the words you're expected to say next, so the model leans toward the page's spelling. */
+  /** `hint`: the words you said just before, so the model has the context. */
   constructor(
     private h: SpeechHandlers,
     private hint: () => string = () => "",
