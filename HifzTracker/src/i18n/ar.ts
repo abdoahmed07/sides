@@ -145,7 +145,7 @@ const ar: Dict = {
   "Partly memorized": "محفوظة جزئياً",
   Memorized: "محفوظة",
   "Getting the Quran model ready…": "جارٍ تجهيز نموذج القرآن…",
-  "The Quran model couldn't load. Check your internet connection and reload.": "تعذّر تحميل نموذج القرآن. تحقق من اتصالك بالإنترنت وأعد التحميل.",
+  "The Quran model isn't running on this Mac. Run install-hifz.sh again, then reload.": "نموذج القرآن لا يعمل على هذا الماك. شغّل install-hifz.sh مرة أخرى ثم أعد التحميل.",
   Strong: "قوي",
   "To revise today": "للمراجعة اليوم",
   Weak: "ضعيف",
@@ -1015,8 +1015,9 @@ const ar: Dict = {
     "جارٍ الاستماع… سمّع بسرعتك المعتادة.",
   "Starting the microphone…": "جارٍ تشغيل الميكروفون…",
   "The microphone didn't start. Tap it to try again.": "لم يعمل الميكروفون. اضغط عليه للمحاولة مرة أخرى.",
-  "Paused. Tap the microphone to continue.":
-    "متوقف مؤقتاً. اضغط على الميكروفون للمتابعة.",
+  "Paused. Tap the microphone to continue, or check yourself: ✓✓ for each ayah said right, then tap any word you got wrong.": "متوقف مؤقتًا. اضغط على الميكروفون للمتابعة، أو راجع نفسك: ✓✓ لكل آية قرأتها صحيحة، ثم اضغط على أي كلمة أخطأت فيها.",
+  "Said this ayah right": "قرأت هذه الآية صحيحة",
+  "Tap if you got it wrong": "اضغط إن أخطأت فيها",
   "Tap the microphone and start reciting. Use the bulb if you get stuck.":
     "اضغط على الميكروفون وابدأ التسميع. استخدم المصباح إن توقفت.",
   "The text is hidden. Recite from memory.": "النص مخفي. سمّع غيباً.",

@@ -120,7 +120,7 @@ const sv: Dict = {
   "Partly memorized": "Delvis memorerad",
   Memorized: "Memorerad",
   "Getting the Quran model ready…": "Gör Koranmodellen redo…",
-  "The Quran model couldn't load. Check your internet connection and reload.": "Koranmodellen kunde inte laddas. Kolla internetanslutningen och ladda om.",
+  "The Quran model isn't running on this Mac. Run install-hifz.sh again, then reload.": "Koranmodellen körs inte på den här Macen. Kör install-hifz.sh igen och ladda sedan om.",
   Strong: "Stark",
   "To revise today": "Att repetera idag",
   Weak: "Svag",
@@ -883,8 +883,9 @@ const sv: Dict = {
     "Lyssnar… recitera i din vanliga takt.",
   "Starting the microphone…": "Startar mikrofonen…",
   "The microphone didn't start. Tap it to try again.": "Mikrofonen startade inte. Tryck på den för att försöka igen.",
-  "Paused. Tap the microphone to continue.":
-    "Pausad. Tryck på mikrofonen för att fortsätta.",
+  "Paused. Tap the microphone to continue, or check yourself: ✓✓ for each ayah said right, then tap any word you got wrong.": "Pausad. Tryck på mikrofonen för att fortsätta, eller kolla själv: ✓✓ för varje ayah du sa rätt, tryck sedan på ord du sa fel.",
+  "Said this ayah right": "Sa denna ayah rätt",
+  "Tap if you got it wrong": "Tryck om du sa fel",
   "Tap the microphone and start reciting. Use the bulb if you get stuck.":
     "Tryck på mikrofonen och börja recitera. Använd lampan om du fastnar.",
   "The text is hidden. Recite from memory.":

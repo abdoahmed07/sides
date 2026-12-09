@@ -134,13 +134,13 @@ export function ReciteCheck({
   /** The phone's speech recognition is there (every phone browser, Chrome, Safari; not Firefox). */
   const [canHear] = useState(() => MINE || webSpeechAvailable());
   /**
-   * The dashboard edition (on the Mac) hears you with Tarteel's Quran model instead of the phone's
-   * recognition: downloaded once, then kept by the browser. Null: ready (or not used).
+   * The dashboard edition hears you with the Quran model running on the Mac (recognizer.ts) instead of
+   * the phone's recognition. "checking": not known yet. Null: ready (or not used).
    */
-  const [model, setModel] = useState<{ progress: number } | { error: string } | null>(MINE ? { progress: 0 } : null);
+  const [model, setModel] = useState<"checking" | { error: string } | null>(MINE ? "checking" : null);
   useEffect(() => {
     if (!MINE) return;
-    loadModel((loaded, total) => setModel({ progress: total ? loaded / total : 0 })).then(
+    loadModel().then(
       () => setModel(null),
       (e: Error) => setModel({ error: e.message }),
     );
@@ -480,17 +480,44 @@ export function ReciteCheck({
 
   // ---- Controls ----
 
-  const listen = () => {
-    setErrorMsg(null);
-    setQuiet(false);
-    lastSound.current = Date.now();
-    // Not started yet, on a later page: reciting starts on the page shown.
+  /** Not started yet, on a later page: reciting starts on the page shown. */
+  const beginHere = () => {
     if (!begun.current && startAt.current === null && pages[page] && pages[page][0] > pointer.current) {
       pointer.current = pages[page][0];
       startAt.current = pages[page][0];
       setStart(pages[page][0]);
       hearing.current?.startAt(pages[page][0]);
     }
+  };
+
+  /**
+   * Checking yourself, with the mic off: the rest of the ayah you're at counts as said right (a word you
+   * got wrong, you tap). The microphone carries on from after it.
+   */
+  const ayahRight = () => {
+    beginHere();
+    const from = view.next;
+    if (from >= words.length) return;
+    let end = from;
+    while (end < words.length && words[end].ayah === words[from].ayah) end++;
+    recorder.current?.add("ayah-right", [from, end]);
+    setStatus((prev) => {
+      const next = prev.length === expected.length ? [...prev] : expected.map((): WordStatus => "pending");
+      for (let i = from; i < end; i++) if (next[i] === "pending") next[i] = "correct";
+      return next;
+    });
+    pointer.current = end;
+    begun.current = true;
+    // What the microphone hears next is followed from here.
+    hearing.current = null;
+    if (phase === "ready") setPhase("paused");
+  };
+
+  const listen = () => {
+    setErrorMsg(null);
+    setQuiet(false);
+    lastSound.current = Date.now();
+    beginHere();
     recorder.current ??= new Recorder({
       ua: navigator.userAgent,
       lang: getLang(),
@@ -508,18 +535,20 @@ export function ReciteCheck({
     // so its last words don't mix with the new session's, and settle what it heard.
     const old = stopping.current;
     stopping.current = null;
-    if (old) {
+    // The Quran model goes on with the same checks, in order: what you said before the pause still counts.
+    const goOn = old instanceof ModelSpeech ? old : null;
+    if (old && !goOn) {
       if (old.running) recorder.current.add("let-go");
       old.detach();
       hearing.current?.catchUp();
       caughtUp();
     }
     // (Before the text has loaded there's nothing to follow yet: it starts with the first words.)
-    if (text) hearingNow().newSession();
+    if (text && !goOn) hearingNow().newSession();
     micOnNow.current = false;
     setMicOn(false);
     listenAt.current = Date.now();
-    const s = new (MINE ? ModelSpeech : WebSpeech)({
+    const handlers = {
       onText,
       onActivity: () => {
         lastSound.current = Date.now();
@@ -536,8 +565,14 @@ export function ReciteCheck({
         caughtUp();
       },
       onError: onProblem,
-      onTrace: (kind, data) => recorder.current?.add(kind, data),
-    });
+      onTrace: (kind: string, data?: unknown) => recorder.current?.add(kind, data),
+    };
+    // The next words of the page, as a hint for the Quran model.
+    const s =
+      goOn ??
+      (MINE
+        ? new ModelSpeech(handlers, () => expected.slice(pointer.current, pointer.current + 30).join(" "))
+        : new WebSpeech(handlers));
     speech.current = s;
     // Straight from the tap: browsers only start recognition from one.
     s.start();
@@ -644,7 +679,8 @@ export function ReciteCheck({
 
   const fix = useCallback(
     (i: number) => {
-      setStatus((prev) => prev.map((v, k) => (k === i ? "correct" : v)));
+      // After finishing, a mistake you said right; while checking yourself, also a word you got wrong.
+      setStatus((prev) => prev.map((v, k) => (k === i ? (v === "correct" ? "wrong" : "correct") : v)));
       // Said right: what the phone wrote there counts there next time.
       const w = heardFor.current.get(i);
       const place = places.current[i];
@@ -781,10 +817,10 @@ export function ReciteCheck({
               <span>
                 {started
                   ? t("Ayah {n} of {total}", { n: ayahNo, total: ayahs.length })
-                  : model && "error" in model
-                    ? t("The Quran model couldn't load. Check your internet connection and reload.")
+                  : model === "checking"
+                    ? t("Getting the Quran model ready…")
                     : model
-                      ? `${t("Getting the Quran model ready…")} ${Math.round(model.progress * 100)}%`
+                      ? t("The Quran model isn't running on this Mac. Run install-hifz.sh again, then reload.")
                       : t("The text is hidden. Recite from memory.")}
               </span>
               <span className="flex items-center gap-2">
@@ -809,6 +845,13 @@ export function ReciteCheck({
                 disabled={nextHidden >= words.length || phase === "finishing"}
               >
                 <path d="M9 18h6M10 21h4M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2V17h5v-1.1c0-.8.4-1.5 1-2A6 6 0 0012 3z" />
+              </RoundButton>
+              <RoundButton
+                label={t("Said this ayah right")}
+                onClick={ayahRight}
+                disabled={listening || nextHidden >= words.length || phase === "finishing"}
+              >
+                <path d="M2 12l5 5L17 7M12 16l1 1L23 7" />
               </RoundButton>
               <button
                 onClick={() => (listening ? pause() : listen())}
@@ -884,7 +927,7 @@ export function ReciteCheck({
               ) : listening ? (
                 t("Listening… recite at your normal pace.")
               ) : phase === "paused" ? (
-                t("Paused. Tap the microphone to continue.")
+                t("Paused. Tap the microphone to continue, or check yourself: ✓✓ for each ayah said right, then tap any word you got wrong.")
               ) : (
                 t(
                   "Tap the microphone and start reciting. Use the bulb if you get stuck.",
@@ -942,6 +985,7 @@ export function ReciteCheck({
         done={done}
         next={nextHidden}
         started={started}
+        markable={phase === "paused"}
         onFix={fix}
       />
     </div>
@@ -966,6 +1010,7 @@ const RecitedText = memo(function RecitedText({
   done,
   next,
   started,
+  markable,
   onFix,
 }: {
   words: Word[];
@@ -980,6 +1025,8 @@ const RecitedText = memo(function RecitedText({
   done: boolean;
   next: number;
   started: boolean;
+  /** Paused: tapping a word said right marks it wrong (checking yourself). */
+  markable: boolean;
   onFix: (i: number) => void;
 }) {
   const lang = useLang();
@@ -996,6 +1043,7 @@ const RecitedText = memo(function RecitedText({
       done={done}
       next={next >= a && next < b ? next : -1}
       started={started}
+      markable={markable}
       onFix={onFix}
       lang={lang}
     />
@@ -1066,6 +1114,7 @@ const TextPage = memo(function TextPage({
   done,
   next,
   started,
+  markable,
   onFix,
 }: {
   words: Word[];
@@ -1081,6 +1130,7 @@ const TextPage = memo(function TextPage({
   /** The word you're at, if it's on this page (else -1). */
   next: number;
   started: boolean;
+  markable: boolean;
   onFix: (i: number) => void;
   /** Redraws the page when the language changes (its tooltip). */
   lang: string;
@@ -1106,7 +1156,7 @@ const TextPage = memo(function TextPage({
     const st = STATUS[states[k]];
     const isShown = done || st !== "pending";
     if (mark) return isShown || shown ? text : <span className="text-transparent">{text}</span>;
-    const fixable = done && (st === "wrong" || st === "skipped");
+    const fixable = (done || markable) && (st === "wrong" || st === "skipped" || (markable && st === "correct"));
     const hintShown = !isShown && hint[k] > 0;
     if (!isShown && !hintShown && !shown)
       // Hidden: a slim word-shaped bar, as wide as the word itself.
@@ -1134,7 +1184,7 @@ const TextPage = memo(function TextPage({
       <span
         className={`transition-colors duration-500 ${cls} ${fixable ? "cursor-pointer" : ""}`}
         data-w={i}
-        title={fixable ? t("Tap if you said it right") : undefined}
+        title={fixable ? (st === "correct" ? t("Tap if you got it wrong") : t("Tap if you said it right")) : undefined}
         onClick={fixable ? () => onFix(i) : undefined}
       >
         {hintShown ? hintText(text, hint[k]) : text}

@@ -1,6 +1,6 @@
 /**
- * Recite with Tarteel's Quran model on this device instead of the phone's recognition (the dashboard
- * edition, on the Mac: recognizer.ts, worker.ts). To the recite screen it looks just like WebSpeech, so
+ * Recite with the Quran model on the Mac instead of the phone's recognition (the dashboard edition:
+ * recognizer.ts). To the recite screen it looks just like WebSpeech, so
  * the same Hearing follows it: each phrase between two pauses (mic.ts) is one session, with live
  * guesses while you recite and its final text at the pause.
  */
@@ -18,7 +18,11 @@ export class ModelSpeech {
   /** The phrase being said: a live guess for a phrase that has already ended is dropped. */
   private phrase = 0;
 
-  constructor(private h: SpeechHandlers) {}
+  /** `hint`: the words you're expected to say next, so the model leans toward the page's spelling. */
+  constructor(
+    private h: SpeechHandlers,
+    private hint: () => string = () => "",
+  ) {}
 
   /** Whether it's listening, or still checking what was said. */
   get running() {
@@ -54,7 +58,7 @@ export class ModelSpeech {
     if (this.busy > (stopping ? 1 : 0)) return;
     const n = this.phrase;
     this.run(async () => {
-      const text = await transcribe(audio);
+      const text = await transcribe(audio, this.hint());
       if (this.live && n === this.phrase) this.h.onText(text, false);
     });
   }
@@ -63,7 +67,7 @@ export class ModelSpeech {
   private part(audio: Float32Array) {
     this.phrase++;
     this.run(async () => {
-      const text = await transcribe(audio);
+      const text = await transcribe(audio, this.hint());
       if (!this.live) return;
       this.h.onTrace?.("heard", text);
       this.h.onText(text, true);
@@ -79,7 +83,10 @@ export class ModelSpeech {
       .finally(() => this.busy--);
   }
 
-  /** Stops listening; resolves once what you said last has been checked. */
+  /**
+   * Stops listening; resolves once what you said last has been checked. `start` again goes on with the
+   * same checks in order, so nothing said before the pause is lost.
+   */
   async stop() {
     const m = this.mic;
     this.mic = null;

@@ -36,7 +36,50 @@ cp -R .next/static "$APP/.next/static"
 cp -R public "$APP/public"
 [ -f .env.local ] && cp .env.local "$APP/.env.local"
 
+# The Quran model for Recite: Whisper large-v3-turbo on the Mac's graphics chip (whisper.cpp),
+# at 127.0.0.1:5321. The app reaches it through its own /api/hear. About 900 MB, downloaded once.
+WHISPER_PORT=5321
+WHISPER_MODEL="$HOME_DIR/whisper/ggml-large-v3-turbo-q8_0.bin"
+WHISPER_LABEL="local.hifz.whisper"
+WHISPER_PLIST="$HOME/Library/LaunchAgents/$WHISPER_LABEL.plist"
+command -v whisper-server >/dev/null || brew install whisper.cpp
+if [ ! -s "$WHISPER_MODEL" ]; then
+  echo "Downloading the Quran model (about 900 MB, once)"
+  mkdir -p "$(dirname "$WHISPER_MODEL")"
+  curl -fL --progress-bar -o "$WHISPER_MODEL.part" \
+    https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q8_0.bin
+  mv "$WHISPER_MODEL.part" "$WHISPER_MODEL"
+fi
+
 mkdir -p "$HOME/Library/LaunchAgents"
+cat > "$WHISPER_PLIST" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key><string>$WHISPER_LABEL</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>$(command -v whisper-server)</string>
+        <string>-m</string><string>$WHISPER_MODEL</string>
+        <string>--host</string><string>127.0.0.1</string>
+        <string>--port</string><string>$WHISPER_PORT</string>
+        <string>-l</string><string>ar</string>
+        <string>-nt</string>
+    </array>
+    <key>RunAtLoad</key><true/>
+    <key>KeepAlive</key><true/>
+    <key>StandardOutPath</key><string>$HOME_DIR/whisper.log</string>
+    <key>StandardErrorPath</key><string>$HOME_DIR/whisper.log</string>
+</dict>
+</plist>
+PLIST
+plutil -lint "$WHISPER_PLIST" >/dev/null
+launchctl bootout "gui/$(id -u)/$WHISPER_LABEL" 2>/dev/null || true
+i=0
+while launchctl print "gui/$(id -u)/$WHISPER_LABEL" >/dev/null 2>&1 && [ $i -lt 50 ]; do sleep 0.2; i=$((i+1)); done
+launchctl bootstrap "gui/$(id -u)" "$WHISPER_PLIST"
+
 cat > "$PLIST" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -54,6 +97,7 @@ cat > "$PLIST" <<PLIST
         <key>PORT</key><string>5320</string>
         <key>HOSTNAME</key><string>127.0.0.1</string>
         <key>NODE_ENV</key><string>production</string>
+        <key>HIFZ_WHISPER_URL</key><string>http://127.0.0.1:$WHISPER_PORT</string>
     </dict>
     <key>RunAtLoad</key><true/>
     <key>KeepAlive</key><true/>
