@@ -1,8 +1,10 @@
 "use client";
-import { memo, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { q } from "@/lib/app";
-import { getLang, t, tp, tx } from "@/i18n";
+import { localToday } from "@/core/dates";
+import { useMissed } from "@/data/hooks";
+import { keepMissed, q } from "@/lib/app";
+import { getLang, isRtl, t, tp, tx } from "@/i18n";
 import { useLang } from "@/i18n/react";
 import { audioUrl, newAudio, reciterById } from "@/audio/recitation";
 import {
@@ -16,9 +18,11 @@ import {
   type Rating,
   type WordStatus,
 } from "@/recite/match";
-import { Hearing } from "@/recite/hearing";
+import { FrameHearing, type Frames } from "@/recite/frames";
+import { Hearing, type HearingEvents } from "@/recite/hearing";
 import { heardAs, placeOf, rememberHeardAs } from "@/recite/heard-as";
 import { LevelMeter, meterFits, meterOff, turnMeterOff } from "@/recite/level";
+import type { Missed, Went } from "@/recite/missed";
 import {
   forgetUnfinished,
   keepUnfinished,
@@ -33,10 +37,11 @@ import { WebSpeech, webSpeechAvailable, type SpeechProblem } from "@/recite/webs
 import { ModelSpeech } from "@/recite/model-speech";
 import { loadModel } from "@/recite/recognizer";
 import { MINE } from "@/me/edition";
-import { Hidden, loadText } from "./AyahText";
+import { Hidden, loadText, MISSED, MISSED_BAR, PageNumber } from "./AyahText";
+import { ListenPlayer } from "./Listen";
 import { MushafPage, useMushaf } from "./Mushaf";
-import { piecesOf } from "@/core/quran/mushaf";
-import { Button } from "./ui";
+import { wordsOfPieces } from "@/core/quran/mushaf";
+import { Button, RoundButton } from "./ui";
 
 type Word = { ayah: number; text: string; last: boolean };
 type Phase =
@@ -48,15 +53,17 @@ type Phase =
   | "error";
 
 /**
- * Marking mistakes, or (the default) waiting on each word until it's heard right: phones mishear, and a
- * word marked wrong that you said right is worse than one you have to say again.
+ * Marking mistakes, or waiting on each word until it's heard right. On a phone, waiting is the default:
+ * phones mishear, and a word marked wrong that you said right is worse than one you have to say again.
+ * On the Mac, the Quran model hears well enough to mark them unless you chose to wait.
  */
 const MARK_KEY = "hifz:markMistakes";
 function initialMark(): boolean {
   try {
-    return localStorage.getItem(MARK_KEY) === "1";
+    const chosen = localStorage.getItem(MARK_KEY);
+    return chosen ? chosen === "1" : MINE;
   } catch {
-    return false;
+    return MINE;
   }
 }
 
@@ -115,22 +122,33 @@ const PROBLEM: Record<Exclude<SpeechProblem, "interrupted">, string> = {
  * Recite from memory with the text hidden; the app listens and reveals each
  * word you get right, live and strictly in order. A mistake shows once you've
  * moved past it. At the end: a score, the mistakes per ayah (with the correct
- * recitation to listen to) and a suggested rating to confirm.
+ * recitation to listen to, and practising just those) and a suggested rating to confirm.
+ * The words you missed are marked when their page comes up again (recite/missed.ts).
  */
 export function ReciteCheck({
   ayahs,
   onRate,
   slot,
   startPage,
+  onPage,
+  practice,
+  test,
 }: {
   ayahs: number[];
   /** The mushaf page you were looking at: reciting opens there. */
   startPage?: number;
   onRate?: (r: Rating) => Promise<void> | void;
-  /** Where the live controls go (the reader's pinned header). */
+  /** Where the controls go (the reader's bar at the bottom). */
   slot: HTMLElement | null;
+  /** Told the mushaf page shown, when it changes. */
+  onPage?: (page: number) => void;
+  /** Practising the ayahs you got wrong in a recitation: hearing ayahs again first, and back to its result. */
+  practice?: { onAgain: (ayahs: number[]) => void; onDone: () => void };
+  /** A test from a random spot (TestMe): how many words are given, and on to another spot. */
+  test?: { given: number; onNext: () => void };
 }) {
   useLang();
+  const given = test?.given ?? 0;
   /** The phone's speech recognition is there (every phone browser, Chrome, Safari; not Firefox). */
   const [canHear] = useState(() => MINE || webSpeechAvailable());
   /**
@@ -171,8 +189,23 @@ export function ReciteCheck({
   /** The text was shown at some point while reciting (the summary says so). */
   const [looked, setLooked] = useState(false);
 
+  /** Words you only got after a long stop (the dashboard edition hears them: frames.ts). */
+  const [stopped, setStopped] = useState<number[]>([]);
+  /** The words missed before, marked on the page… */
+  const missed = useMissed();
+  /** …and as they were when you finished: what this recitation changes is worked out from them. */
+  const [before, setBefore] = useState<Missed | null>(null);
+  /** Practising the ayahs you got wrong, in place of the result (`round`: each time from the start). */
+  const [practising, setPractising] = useState<{ ayahs: number[]; round: number } | null>(null);
+  const practise = (a: number[]) => setPractising((p) => ({ ayahs: a, round: (p?.round ?? 0) + 1 }));
+
+  /**
+   * In a test you go on from the words given. The letter model is told so, and then notices words left out
+   * right after them; the phone's recognition finds where you start by itself, as always.
+   */
+  const first = MINE ? given : 0;
   /** First word not settled yet: new speech is matched from here. */
-  const pointer = useRef(0);
+  const pointer = useRef(first);
   const lastSound = useRef(0);
   /** The rings around the microphone button: moved straight from the mic, without redrawing the page. */
   const ring = useRef<HTMLSpanElement>(null);
@@ -190,24 +223,19 @@ export function ReciteCheck({
 
   // Phone recognition.
   const speech = useRef<WebSpeech | ModelSpeech | null>(null);
-  /**
-   * The recognition stopped when you paused. An iPhone can take a while to end it, and its last words
-   * would mix with the next session's: it's let go of when you go on.
-   */
-  const stopping = useRef<WebSpeech | ModelSpeech | null>(null);
   /** Whether the recognition has started listening since the tap (it takes a moment), and when the tap was. */
   const [micOn, setMicOn] = useState(false);
   const micOnNow = useRef(false);
   const listenAt = useRef(0);
   /** Following what the phone writes (see hearing.ts): one per recitation. */
-  const hearing = useRef<Hearing | null>(null);
+  const hearing = useRef<Hearing | FrameHearing | null>(null);
   /** What the phone wrote for words not heard right, to remember if you tap them as said right. */
   const heardFor = useRef(new Map<number, string>());
   /** Where you started reciting, when it isn't where the portion starts (found from your first words). */
   const [start, setStart] = useState<number | null>(null);
   const startAt = useRef<number | null>(null);
   /** Whether you've started: any word settled yet. */
-  const begun = useRef(false);
+  const begun = useRef(!!test);
   const settleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
@@ -226,7 +254,6 @@ export function ReciteCheck({
       meter.current?.stop();
       cancelAnimationFrame(activity.current.raf);
       void speech.current?.stop();
-      stopping.current?.detach();
       clearTimeout(settleTimer.current);
     };
   }, []);
@@ -265,19 +292,19 @@ export function ReciteCheck({
     });
   }, [text, ayahs]);
   const expected = useMemo(() => words.map((w) => w.text), [words]);
-  /** Each word's place in the Quran (its ayah and position), for how your phone writes it (heard-as.ts). */
-  const places = useRef<string[]>([]);
-  useEffect(() => {
+  /** Each word's place in the Quran (its ayah and position): for how your phone writes it (heard-as.ts), and the words you missed. */
+  const places = useMemo(() => {
+    const out: string[] = [];
     let k = 0;
-    places.current = words.map((w, i) => {
+    for (const [i, w] of words.entries()) {
       k = i > 0 && words[i - 1].ayah === w.ayah ? k + 1 : 0;
-      return placeOf(w.ayah, k);
-    });
-    acceptAt(expected, (i) => {
-      const place = places.current[i];
-      return place ? heardAs(place) : undefined;
-    });
-  }, [words, expected]);
+      out.push(placeOf(w.ayah, k));
+    }
+    return out;
+  }, [words]);
+  useEffect(() => {
+    acceptAt(expected, (i) => (places[i] ? heardAs(places[i]) : undefined));
+  }, [places, expected]);
   /** The portion's mushaf pages ([first word, end) of each): reciting shows one at a time. */
   const pages = useMemo(() => {
     const out: [number, number][] = [];
@@ -321,14 +348,14 @@ export function ReciteCheck({
     [hintsRaw, words],
   );
   /** What shows while reciting: settled words, then live ones, strictly in order (from where you started). */
-  const view = useMemo(() => reveal(status, live, start ?? 0, !mark), [status, live, start, mark]);
+  const view = useMemo(() => reveal(status, live, live?.start ?? start ?? given, !mark), [status, live, start, given, mark]);
 
   const reset = () => {
-    pointer.current = 0;
+    pointer.current = first;
     hearing.current = null;
     heardFor.current = new Map();
     startAt.current = null;
-    begun.current = false;
+    begun.current = !!test;
     recorder.current = null;
     setRecording(null);
     setStart(null);
@@ -337,6 +364,8 @@ export function ReciteCheck({
     setShown(false);
     setLooked(false);
     setHints(words.map(() => 0));
+    setStopped([]);
+    setBefore(null);
     setHeardLog([]);
     setRating(null);
     setSaved(false);
@@ -376,30 +405,37 @@ export function ReciteCheck({
     showLevel(0);
   };
 
-  /** The phone's text is followed by a Hearing (hearing.ts), made when you first start reciting. */
-  const hearingNow = (): Hearing => {
-    hearing.current ??= new Hearing(
-      expected,
-      known(text!),
-      searchEnd,
-      {
-        statuses: (updates) =>
-          setStatus((prev) => {
-            const next = prev.length === expected.length ? [...prev] : expected.map((): WordStatus => "pending");
-            for (const [i, st] of updates) next[i] = st;
-            return next;
-          }),
-        start: (i) => {
-          startAt.current = i;
-          setStart(i);
-        },
-        live: setLive,
-        heard: (i, w) => heardFor.current.set(i, w),
-        said: (said) => setHeardLog((l) => [...l.slice(-30), said.join(" ")]),
-        trace: (kind, data) => recorder.current?.add(kind, data),
+  /**
+   * What's heard is followed by a Hearing (hearing.ts: the phone's text) or, on the Mac, a FrameHearing
+   * (frames.ts: the Quran model's letters), made when you first start reciting.
+   */
+  const hearingNow = (): Hearing | FrameHearing => {
+    if (hearing.current) return hearing.current;
+    const on: HearingEvents = {
+      statuses: (updates) =>
+        setStatus((prev) => {
+          const next = prev.length === expected.length ? [...prev] : expected.map((): WordStatus => "pending");
+          // (A word given to you is never a mistake.)
+          for (const [i, st] of updates) if (i >= given || st === "correct") next[i] = st;
+          return next;
+        }),
+      start: (i) => {
+        startAt.current = i;
+        setStart(i);
       },
-      pointer.current,
-    );
+      live: setLive,
+      heard: (i, w) => heardFor.current.set(i, w),
+      said: (said) => setHeardLog((l) => [...l.slice(-30), said.join(" ")]),
+      stopped: (i) => {
+        setStopped((s) => [...s, i]);
+        recorder.current?.add("long-stop", i);
+      },
+      trace: (kind, data) => recorder.current?.add(kind, data),
+    };
+    hearing.current = MINE
+      ? new FrameHearing(expected, known(text!), searchEnd, on, pointer.current, mark)
+      : new Hearing(expected, known(text!), searchEnd, on, pointer.current);
+    if (first) hearing.current.begun = true;
     return hearing.current;
   };
 
@@ -421,7 +457,7 @@ export function ReciteCheck({
     caughtUp();
   };
 
-  const onText = (transcript: string, final: boolean) => {
+  const onText = (transcript: string, final: boolean, frames?: Frames | null) => {
     if (!text) return;
     // Words coming in: it's listening (whether or not the browser said it started).
     noteWorked();
@@ -429,12 +465,24 @@ export function ReciteCheck({
       micOnNow.current = true;
       setMicOn(true);
     }
-    hearingNow().hear(transcript);
+    const h = hearingNow();
+    let rescue: ((secondOpinion: string) => void) | undefined;
+    if (h instanceof Hearing) h.hear(transcript);
+    else if (frames) rescue = h.hearFrames(frames, transcript, final);
     caughtUp();
     pulse(0.75);
     clearTimeout(settleTimer.current);
     if (final) settle(false);
     else settleTimer.current = setTimeout(() => settle(false), SETTLE_MS);
+    // Whisper's second opinion on the phrase, when it comes (unless you've started over since).
+    return (
+      rescue &&
+      ((t: string) => {
+        if (hearing.current !== h) return;
+        rescue(t);
+        caughtUp();
+      })
+    );
   };
 
   const onProblem = (p: SpeechProblem) => {
@@ -530,21 +578,9 @@ export function ReciteCheck({
       date: new Date().toISOString(),
       meter: meterFits() && !meterOff(),
     });
-    recorder.current.add("listen", { from: pointer.current, ...(stopping.current && { again: true }) });
-    // The session stopped when you paused may still be ending (an iPhone can take a while): let it go,
-    // so its last words don't mix with the new session's, and settle what it heard.
-    const old = stopping.current;
-    stopping.current = null;
-    // The Quran model goes on with the same checks, in order: what you said before the pause still counts.
-    const goOn = old instanceof ModelSpeech ? old : null;
-    if (old && !goOn) {
-      if (old.running) recorder.current.add("let-go");
-      old.detach();
-      hearing.current?.catchUp();
-      caughtUp();
-    }
+    recorder.current.add("listen", { from: pointer.current });
     // (Before the text has loaded there's nothing to follow yet: it starts with the first words.)
-    if (text && !goOn) hearingNow().newSession();
+    if (text) hearingNow().newSession();
     micOnNow.current = false;
     setMicOn(false);
     listenAt.current = Date.now();
@@ -567,13 +603,7 @@ export function ReciteCheck({
       onError: onProblem,
       onTrace: (kind: string, data?: unknown) => recorder.current?.add(kind, data),
     };
-    // The words you just said, as context for the Quran model (Whisper takes its prompt as what came
-    // before: given the words ahead instead, it skipped them in what it heard).
-    const s =
-      goOn ??
-      (MINE
-        ? new ModelSpeech(handlers, () => expected.slice(Math.max(0, pointer.current - 25), pointer.current).join(" "))
-        : new WebSpeech(handlers));
+    const s = MINE ? new ModelSpeech(handlers) : new WebSpeech(handlers);
     speech.current = s;
     // Straight from the tap: browsers only start recognition from one.
     s.start();
@@ -596,17 +626,6 @@ export function ReciteCheck({
     }
   };
 
-  const pause = () => {
-    recorder.current?.add("pause");
-    stopMeter();
-    setPageRaw(pageOf(Math.min(view.next, words.length - 1)));
-    const s = speech.current;
-    speech.current = null;
-    stopping.current = s;
-    void s?.stop();
-    setPhase("paused");
-  };
-
   const finish = async () => {
     setPhase("finishing");
     recorder.current?.add("finish");
@@ -615,19 +634,13 @@ export function ReciteCheck({
     const s = speech.current;
     speech.current = null;
     await s?.stop();
-    // Finished while paused: the session stopped then may still be sending its last words.
-    const old = stopping.current;
-    stopping.current = null;
-    if (old) {
-      await old.stop();
-      old.detach();
-    }
     settle(true);
     setLive(null);
     const rec = recorder.current?.finish(undefined);
     if (recorder.current) forgetUnfinished(recorder.current.date);
     recorder.current = null;
     if (rec) setRecording(rec);
+    setBefore(missed);
     setPhase("done");
   };
 
@@ -642,8 +655,6 @@ export function ReciteCheck({
     const s = speech.current;
     speech.current = null;
     s?.detach();
-    stopping.current?.detach();
-    stopping.current = null;
     if (recorder.current) forgetUnfinished(recorder.current.date);
     const from = pageOf(start ?? pointer.current);
     reset();
@@ -684,13 +695,12 @@ export function ReciteCheck({
       setStatus((prev) => prev.map((v, k) => (k === i ? (v === "correct" ? "wrong" : "correct") : v)));
       // Said right: what the phone wrote there counts there next time.
       const w = heardFor.current.get(i);
-      const place = places.current[i];
-      if (w && place) {
-        rememberHeardAs(place, heardKey(w));
+      if (w && places[i]) {
+        rememberHeardAs(places[i], heardKey(w));
         recorder.current?.add("remembered", { index: i, heard: w });
       }
     },
-    [],
+    [places],
   );
 
   /** "I said it right" while waiting on a word: it counts, and the phone's spelling counts there next time. */
@@ -712,46 +722,94 @@ export function ReciteCheck({
     keepWhileDeveloping(finished(recording));
   });
 
-  // Keep your place in view: when it nears the bottom of the screen (or is under the pinned controls), scroll.
+  const shownAt = pages[shownPage]?.[0];
   useEffect(() => {
-    if (phase !== "listening" && phase !== "paused") return;
-    const el = document.querySelector<HTMLElement>(`[data-w="${nextHidden}"]`);
-    if (!el) return;
-    const top = slot?.getBoundingClientRect().bottom ?? 0;
-    const bottom = window.innerHeight;
-    const room = bottom - top;
-    const r = el.getBoundingClientRect();
-    // Far off (you started further on): straight there. Close by: a gentle scroll.
-    if (r.top > bottom * 2 || r.bottom < top - bottom) el.scrollIntoView({ block: "center" });
-    else if (r.bottom > bottom - room * 0.3 || r.top < top) window.scrollBy({ top: r.top - (top + room * 0.3), behavior: "smooth" });
-  }, [nextHidden, phase, slot]);
+    if (shownAt !== undefined) onPage?.(q.pageOf[words[shownAt].ayah]);
+  }, [onPage, shownAt, words]);
+
+  /** The ⋯ menu: closes when you tap anywhere else. */
+  const more = useRef<HTMLDetailsElement>(null);
+  const closeMore = () => more.current?.removeAttribute("open");
+  useEffect(() => {
+    const away = (e: PointerEvent) => {
+      if (!more.current?.contains(e.target as Node)) closeMore();
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, []);
 
   // Results (while reciting: what's shown so far). A portion you were given counts whole (what you didn't
   // get to is "not reached"); reciting freely (from the Quran tab), what counts is the stretch you recited.
   const assigned = !!onRate;
   const scope = useMemo((): [number, number] => {
     if (assigned) return [0, words.length];
-    const a = start ?? 0;
+    const a = start ?? given;
     let b = a;
     status.forEach((s, i) => {
       if (s !== "pending" && i >= a) b = i + 1;
     });
     return b > a ? [a, b] : [0, words.length];
-  }, [assigned, start, status, words.length]);
+  }, [assigned, start, given, status, words.length]);
   const counted = done ? status : view.status;
   const wrong = counted.filter((s) => s === "wrong").length;
   const skipped = counted.filter((s) => s === "skipped").length;
   const notReached = done ? status.slice(scope[0], scope[1]).filter((s) => s === "pending").length : 0;
   const hinted = hints.filter((h) => h > 0).length;
   const mistakes = wrong + skipped;
+  /** Words you got right without help, but only after a long stop. */
+  const slow = useMemo(() => new Set(stopped.filter((i) => status[i] === "correct" && !hints[i])), [stopped, status, hints]);
   const suggestion = mark
-    ? suggestRating(scope[1] - scope[0], mistakes + notReached, hinted)
-    : suggestRating(scope[1] - scope[0], notReached, hinted + mistakes);
+    ? suggestRating(scope[1] - scope[0], mistakes + notReached, hinted, slow.size)
+    : suggestRating(scope[1] - scope[0], notReached, hinted + mistakes, slow.size);
   const chosen = rating ?? suggestion;
   const currentAyah = words[Math.min(nextHidden, words.length - 1)]?.ayah;
   const ayahNo = currentAyah === undefined ? 0 : ayahs.indexOf(currentAyah) + 1;
 
+  // Finished: the words missed are remembered, and those said right again let go of (each time you correct
+  // the result too). Not marking mistakes, a word that wasn't heard may have been said right.
+  const went = useMemo(
+    () =>
+      before &&
+      places.map((place, i): [string, Went] => {
+        const s = status[i];
+        if (hints[i] > 0 || (mark && (s === "wrong" || s === "skipped"))) return [place, "missed"];
+        return [place, s === "correct" && i >= given && !looked ? "right" : "unsure"];
+      }),
+    [before, places, status, hints, mark, given, looked],
+  );
+  // (After that only what you correct, so it doesn't undo what practising these ayahs found.)
+  const told = useRef<typeof went>(null);
+  useEffect(() => {
+    if (before && went) void keepMissed(before, went.filter(([, how], i) => how !== told.current?.[i][1]));
+    told.current = went;
+  }, [before, went]);
+  /** Words missed on an earlier day and right now. */
+  const fixed = before && went ? went.filter(([place, how]) => how === "right" && before[place] && before[place] !== localToday()).length : 0;
+  /** What to mark on the page, a letter per word: "m", missed last time; in the result "t", it took you a hint or a long stop. */
+  const notes = useMemo(
+    () =>
+      places
+        .map((place, i) => (!done ? (missed[place] ? "m" : "-") : slow.has(i) || (hints[i] > 0 && status[i] === "correct") ? "t" : "-"))
+        .join(""),
+    [places, done, missed, slow, hints, status],
+  );
+
   if (!text) return <p className="text-sm text-muted">{t("Loading text…")}</p>;
+
+  if (practising)
+    return (
+      <Practice
+        key={practising.round}
+        ayahs={practising.ayahs}
+        slot={slot}
+        onPage={onPage}
+        onAgain={practise}
+        onDone={() => {
+          setPractising(null);
+          if (shownAt !== undefined) onPage?.(q.pageOf[words[shownAt].ayah]);
+        }}
+      />
+    );
 
   if (!canHear)
     return (
@@ -778,204 +836,77 @@ export function ReciteCheck({
 
   const listening = phase === "listening";
   const started = listening || phase === "paused" || phase === "finishing";
+  /** The line above the buttons: what's happening, or what to do. */
+  const line = errorMsg ? (
+    <span className="text-danger">{errorMsg}</span>
+  ) : model === "checking" ? (
+    t("Getting the Quran model ready…")
+  ) : model ? (
+    t("The Quran model isn't running on this Mac. Run install-hifz.sh again, then reload.")
+  ) : phase === "finishing" ? (
+    t("Checking the last part…")
+  ) : notCaught ? (
+    <>
+      {t("The phone didn't catch that word. Say it again, or:")}{" "}
+      <button className="font-medium text-accent underline underline-offset-2" onClick={saidRight}>
+        {t("I said it right")}
+      </button>
+    </>
+  ) : quiet && listening ? (
+    <span className="text-warn">{t("I can't hear anything. Is the microphone allowed and not muted? Try speaking a little louder.")}</span>
+  ) : listening && !micOn ? (
+    t("Starting the microphone…")
+  ) : phase === "paused" ? (
+    <>
+      {t("Paused. Tap the microphone to continue, or check yourself: ✓✓ for each ayah said right, then tap any word you got wrong.")}{" "}
+      <button className="font-medium text-accent underline underline-offset-2" onClick={() => void finish()}>
+        {t("Finish")}
+      </button>
+    </>
+  ) : listening ? (
+    <>
+      {t("Ayah {n} of {total}", { n: ayahNo, total: ayahs.length })}
+      {mark && (
+        <>
+          {" · "}
+          <span className={mistakes ? "font-medium text-danger" : ""}>{tp({ one: "{n} mistake", other: "{n} mistakes" }, mistakes)}</span>
+        </>
+      )}
+    </>
+  ) : practice ? (
+    <>
+      {t("Your turn. Tap the microphone and recite.")}{" "}
+      <button className="font-medium text-accent underline underline-offset-2" onClick={() => practice.onAgain(ayahs)}>
+        {t("Listen again")}
+      </button>
+    </>
+  ) : test ? (
+    t("Tap the microphone, then carry on from the green words.")
+  ) : page > 0 ? (
+    t("You'll start on this page")
+  ) : notes.slice(...(pages[shownPage] ?? [])).includes("m") ? (
+    t("Red: words you got wrong last time. Tap the microphone and start.")
+  ) : (
+    t("Tap the microphone and start reciting. Use the bulb if you get stuck.")
+  );
+  const pageBar = <PageBar pages={pages} page={shownPage} onPage={setPage} locked={listening || phase === "finishing"} />;
+  /** A page arrow at each end of the bar (the next page is to the left, as in a mushaf). */
+  const arrow = (d: 1 | -1, edge: string) => (
+    <button
+      onClick={() => setPage(shownPage + d)}
+      disabled={listening || phase === "finishing" || !pages[shownPage + d]}
+      aria-label={d > 0 ? t("Next page") : t("Previous page")}
+      title={d > 0 ? t("Next page") : t("Previous page")}
+      className={`${edge} flex h-10 w-8 shrink-0 items-center justify-center rounded-full text-muted transition hover:text-text disabled:opacity-30 ${pages.length > 1 ? "" : "invisible"}`}
+    >
+      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d={d > 0 ? "M15 6l-6 6 6 6" : "M9 6l6 6-6 6"} />
+      </svg>
+    </button>
+  );
 
   return (
-    <div className="space-y-5">
-      {done ? (
-        <Summary
-          words={words}
-          ayahs={ayahs}
-          status={status}
-          notReached={notReached}
-          scope={scope}
-          hinted={hinted}
-          suggestion={suggestion}
-          chosen={chosen}
-          onChoose={setRating}
-          saved={saved}
-          heardLog={heardLog}
-          onSaveRecording={recording ? () => void saveRecording(finished(recording)) : undefined}
-          soft={!mark}
-          looked={looked}
-          onSave={
-            onRate
-              ? async () => {
-                  await onRate(chosen);
-                  setSaved(true);
-                }
-              : undefined
-          }
-          onAgain={() => {
-            reset();
-            setPhase("ready");
-          }}
-        />
-      ) : (
-        slot &&
-        createPortal(
-          <div className="space-y-2 pt-2.5">
-            <div className="flex items-center justify-between text-xs text-muted">
-              <span>
-                {started
-                  ? t("Ayah {n} of {total}", { n: ayahNo, total: ayahs.length })
-                  : model === "checking"
-                    ? t("Getting the Quran model ready…")
-                    : model
-                      ? t("The Quran model isn't running on this Mac. Run install-hifz.sh again, then reload.")
-                      : t("The text is hidden. Recite from memory.")}
-              </span>
-              <span className="flex items-center gap-2">
-                {started && mark && (
-                  <span className={mistakes ? "font-medium text-danger" : ""}>
-                    {tp(
-                      { one: "{n} mistake", other: "{n} mistakes" },
-                      mistakes,
-                    )}
-                  </span>
-                )}
-              </span>
-            </div>
-            <div className="flex items-center justify-center gap-4">
-              <RoundButton label={t("Start again")} onClick={restart} disabled={!started}>
-                <path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8" />
-                <path d="M3 3v5h5" />
-              </RoundButton>
-              <RoundButton
-                label={t("Hint")}
-                onClick={hint}
-                disabled={nextHidden >= words.length || phase === "finishing"}
-              >
-                <path d="M9 18h6M10 21h4M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2V17h5v-1.1c0-.8.4-1.5 1-2A6 6 0 0012 3z" />
-              </RoundButton>
-              <RoundButton
-                label={t("Said this ayah right")}
-                onClick={ayahRight}
-                disabled={listening || nextHidden >= words.length || phase === "finishing"}
-              >
-                <path d="M2 12l5 5L17 7M12 16l1 1L23 7" />
-              </RoundButton>
-              <button
-                onClick={() => (listening ? pause() : listen())}
-                disabled={phase === "finishing" || model !== null}
-                aria-label={
-                  listening
-                    ? t("Pause")
-                    : started
-                      ? t("Continue reciting")
-                      : t("Start reciting")
-                }
-                className="relative flex h-16 w-16 items-center justify-center rounded-full bg-accent text-accent-text shadow-lg transition active:scale-95 disabled:opacity-50"
-              >
-                {listening && (
-                  <>
-                    <span
-                      ref={halo}
-                      aria-hidden
-                      className="absolute -inset-1 rounded-full bg-accent/20 opacity-25 transition-[transform,opacity] duration-100 ease-out"
-                    />
-                    <span ref={ring} aria-hidden className="absolute inset-0 rounded-full bg-accent/35 transition-transform duration-75 ease-out" />
-                  </>
-                )}
-                <svg
-                  viewBox="0 0 24 24"
-                  className="relative h-7 w-7"
-                  fill="currentColor"
-                  aria-hidden
-                >
-                  {listening ? (
-                    <path d="M8 6h3v12H8zM13 6h3v12h-3z" />
-                  ) : (
-                    <path d="M12 15a3 3 0 003-3V6a3 3 0 10-6 0v6a3 3 0 003 3zm5-3a5 5 0 01-10 0H5a7 7 0 006 6.9V21h2v-2.1A7 7 0 0019 12h-2z" />
-                  )}
-                </svg>
-              </button>
-              <RoundButton label={shown ? t("Hide the text") : t("Show the text")} onClick={toggleShown} active={shown}>
-                {shown ? (
-                  <path d="M3 3l18 18M10.6 5.1A10 10 0 0112 5c6.5 0 10 7 10 7a17 17 0 01-3.2 4.1M6.6 6.6C3.7 8.4 2 12 2 12s3.5 7 10 7c1.8 0 3.4-.5 4.8-1.3M9.9 9.9a3 3 0 004.2 4.2" />
-                ) : (
-                  <>
-                    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
-                    <circle cx="12" cy="12" r="3" />
-                  </>
-                )}
-              </RoundButton>
-              <RoundButton
-                label={t("Finish")}
-                onClick={() => void finish()}
-                disabled={!started || phase === "finishing"}
-              >
-                <path d="M5 12l5 5L20 7" />
-              </RoundButton>
-            </div>
-            <p className="text-center text-xs text-muted" aria-live="polite">
-              {phase === "finishing" ? (
-                t("Checking the last part…")
-              ) : notCaught ? (
-                <>
-                  {t("The phone didn't catch that word. Say it again, or:")}{" "}
-                  <button className="font-medium text-accent underline underline-offset-2" onClick={saidRight}>
-                    {t("I said it right")}
-                  </button>
-                </>
-              ) : quiet && listening ? (
-                <span className="text-warn">
-                  {t(
-                    "I can't hear anything. Is the microphone allowed and not muted? Try speaking a little louder.",
-                  )}
-                </span>
-              ) : listening && !micOn ? (
-                t("Starting the microphone…")
-              ) : listening ? (
-                t("Listening… recite at your normal pace.")
-              ) : phase === "paused" ? (
-                t("Paused. Tap the microphone to continue, or check yourself: ✓✓ for each ayah said right, then tap any word you got wrong.")
-              ) : (
-                t(
-                  "Tap the microphone and start reciting. Use the bulb if you get stuck.",
-                )
-              )}
-            </p>
-            {errorMsg && (
-              <p className="text-center text-xs text-danger">{errorMsg}</p>
-            )}
-            {!started && leftover && (
-              <p className="text-center text-[11px] leading-snug text-muted">
-                {t("Your last recitation stopped before you finished it.")}{" "}
-                <button
-                  className="underline underline-offset-2 hover:text-text"
-                  onClick={() => {
-                    void saveRecording(leftover);
-                    forgetUnfinished();
-                    setLeftover(null);
-                  }}
-                >
-                  {t("Save its recording")}
-                </button>
-              </p>
-            )}
-            {!started && (
-              <p className="text-center text-[11px] leading-snug text-muted">
-                {mark
-                  ? t("Marks mistakes as you recite.")
-                  : t("Waits on each word until it hears it right; say it again if it doesn't show.")}{" "}
-                <button className="underline underline-offset-2 hover:text-text" onClick={() => setMark(!mark)}>
-                  {mark ? t("Just wait for each word instead") : t("Mark mistakes instead")}
-                </button>
-              </p>
-            )}
-          </div>,
-          slot,
-        )
-      )}
-
-      <PageBar
-        pages={pages}
-        words={words}
-        page={shownPage}
-        onPage={setPage}
-        locked={phase === "listening" || phase === "finishing"}
-        startHere={!started && !done}
-      />
+    <div className="flex min-h-0 flex-1 flex-col">
       <RecitedText
         words={words}
         range={pages[shownPage] ?? [0, words.length]}
@@ -988,10 +919,198 @@ export function ReciteCheck({
         started={started}
         markable={phase === "paused"}
         onFix={fix}
+        notes={notes}
+        given={given}
+        blank={!!test && !done}
       />
+      {slot &&
+        createPortal(
+          done ? (
+            <div className="mx-auto max-h-[55dvh] max-w-xl space-y-2 overflow-y-auto overscroll-contain px-3 py-2.5">
+              {pages.length > 1 && <div className="flex justify-center text-xs text-muted">{pageBar}</div>}
+              <Summary
+                words={words}
+                ayahs={ayahs}
+                status={status}
+                notReached={notReached}
+                scope={scope}
+                hinted={hinted}
+                hints={hints}
+                slow={slow}
+                fixed={fixed}
+                suggestion={suggestion}
+                chosen={chosen}
+                onChoose={setRating}
+                saved={saved}
+                heardLog={heardLog}
+                onSaveRecording={recording ? () => void saveRecording(finished(recording)) : undefined}
+                soft={!mark}
+                looked={looked}
+                onSave={
+                  onRate
+                    ? async () => {
+                        await onRate(chosen);
+                        setSaved(true);
+                      }
+                    : undefined
+                }
+                onAgain={() => {
+                  reset();
+                  setPhase("ready");
+                }}
+                onPractise={(a) => {
+                  player?.pause();
+                  (practice?.onAgain ?? practise)(a);
+                }}
+                place={!!test}
+                next={test ? { label: t("Another spot"), go: test.onNext } : practice && { label: t("Done"), go: practice.onDone }}
+              />
+            </div>
+          ) : (
+            <div className="mx-auto max-w-xl px-2 pb-1.5 pt-1">
+              {/* One line: a longer message grows up over the page, so the page doesn't change size. */}
+              <div className="relative h-5">
+                <p className="absolute inset-x-0 bottom-0 rounded-lg bg-surface px-2 py-0.5 text-center text-[11px] leading-4 text-muted" aria-live="polite">
+                  {line}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 sm:gap-4">
+                {arrow(isRtl() ? -1 : 1, "me-auto")}
+                <RoundButton label={shown ? t("Hide the text") : t("Show the text")} onClick={toggleShown} active={shown}>
+                  {shown ? (
+                    <path d="M3 3l18 18M10.6 5.1A10 10 0 0112 5c6.5 0 10 7 10 7a17 17 0 01-3.2 4.1M6.6 6.6C3.7 8.4 2 12 2 12s3.5 7 10 7c1.8 0 3.4-.5 4.8-1.3M9.9 9.9a3 3 0 004.2 4.2" />
+                  ) : (
+                    <>
+                      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+                      <circle cx="12" cy="12" r="3" />
+                    </>
+                  )}
+                </RoundButton>
+                <RoundButton label={t("Hint")} onClick={hint} disabled={nextHidden >= words.length || phase === "finishing"}>
+                  <path d="M9 18h6M10 21h4M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2V17h5v-1.1c0-.8.4-1.5 1-2A6 6 0 0012 3z" />
+                </RoundButton>
+                {/* One button: start, and stop to see how it went. */}
+                <button
+                  onClick={() => (listening ? void finish() : listen())}
+                  disabled={phase === "finishing" || model !== null}
+                  aria-label={listening ? t("Finish") : started ? t("Continue reciting") : t("Start reciting")}
+                  title={listening ? t("Finish") : started ? t("Continue reciting") : t("Start reciting")}
+                  className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-accent text-accent-text shadow-lg transition active:scale-95 disabled:opacity-50"
+                >
+                  {listening && (
+                    <>
+                      <span
+                        ref={halo}
+                        aria-hidden
+                        className="absolute -inset-1 rounded-full bg-accent/20 opacity-25 transition-[transform,opacity] duration-100 ease-out"
+                      />
+                      <span ref={ring} aria-hidden className="absolute inset-0 rounded-full bg-accent/35 transition-transform duration-75 ease-out" />
+                    </>
+                  )}
+                  <svg viewBox="0 0 24 24" className="relative h-6 w-6" fill="currentColor" aria-hidden>
+                    {listening ? (
+                      <rect x="6.5" y="6.5" width="11" height="11" rx="2" />
+                    ) : (
+                      <path d="M12 15a3 3 0 003-3V6a3 3 0 10-6 0v6a3 3 0 003 3zm5-3a5 5 0 01-10 0H5a7 7 0 006 6.9V21h2v-2.1A7 7 0 0019 12h-2z" />
+                    )}
+                  </svg>
+                </button>
+                <RoundButton
+                  label={t("Said this ayah right")}
+                  onClick={ayahRight}
+                  disabled={listening || nextHidden >= words.length || phase === "finishing"}
+                >
+                  <path d="M2 12l5 5L17 7M12 16l1 1L23 7" />
+                </RoundButton>
+                <details ref={more} className="group relative">
+                  <summary
+                    aria-label={t("More options")}
+                    title={t("More options")}
+                    className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-full border border-border text-muted transition hover:text-text group-open:border-accent group-open:text-accent [&::-webkit-details-marker]:hidden"
+                  >
+                    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden>
+                      <circle cx="5" cy="12" r="1.7" />
+                      <circle cx="12" cy="12" r="1.7" />
+                      <circle cx="19" cy="12" r="1.7" />
+                    </svg>
+                  </summary>
+                  <div className="absolute bottom-full end-0 z-10 mb-2 w-64 space-y-2.5 rounded-xl border border-border bg-surface p-3 text-xs leading-snug text-muted shadow-lg">
+                    {started && (
+                      <button
+                        onClick={() => {
+                          closeMore();
+                          restart();
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-text hover:bg-surface-2"
+                      >
+                        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                          <path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8" />
+                          <path d="M3 3v5h5" />
+                        </svg>
+                        {t("Start again")}
+                      </button>
+                    )}
+                    {!started && (
+                      <p>
+                        {mark
+                          ? t("Marks mistakes as you recite.")
+                          : t("Waits on each word until it hears it right; say it again if it doesn't show.")}{" "}
+                        <button className="underline underline-offset-2 hover:text-text" onClick={() => setMark(!mark)}>
+                          {mark ? t("Just wait for each word instead") : t("Mark mistakes instead")}
+                        </button>
+                      </p>
+                    )}
+                    {!started && leftover && (
+                      <p>
+                        {t("Your last recitation stopped before you finished it.")}{" "}
+                        <button
+                          className="underline underline-offset-2 hover:text-text"
+                          onClick={() => {
+                            void saveRecording(leftover);
+                            forgetUnfinished();
+                            setLeftover(null);
+                          }}
+                        >
+                          {t("Save its recording")}
+                        </button>
+                      </p>
+                    )}
+                  </div>
+                </details>
+                {arrow(isRtl() ? 1 : -1, "ms-auto")}
+              </div>
+            </div>
+          ),
+          slot,
+        )}
     </div>
   );
 }
+
+/** Practising the ayahs you got wrong: they're played for you first, then you recite them. */
+function Practice({
+  ayahs,
+  slot,
+  onPage,
+  onAgain,
+  onDone,
+}: {
+  ayahs: number[];
+  slot: HTMLElement | null;
+  onPage?: (page: number) => void;
+  onAgain: (ayahs: number[]) => void;
+  onDone: () => void;
+}) {
+  const [turn, setTurn] = useState(false);
+  return turn ? (
+    <ReciteCheck ayahs={ayahs} slot={slot} onPage={onPage} practice={{ onAgain, onDone }} />
+  ) : (
+    <ListenPlayer fill indices={ayahs} slot={slot} onPage={onPage} onDone={() => setTurn(true)} />
+  );
+}
+
+/** In the result, a word you got right, but with a hint or after a long stop. */
+const TOOK_A_WHILE = "rounded-md bg-warn-soft";
 
 /** A word's state in one letter, so a page can tell whether anything on it changed. */
 const CODE: Record<WordStatus, string> = { pending: "p", correct: "c", wrong: "w", skipped: "s" };
@@ -1013,6 +1132,9 @@ const RecitedText = memo(function RecitedText({
   started,
   markable,
   onFix,
+  notes,
+  given,
+  blank,
 }: {
   words: Word[];
   /** The page shown: [first word, end). */
@@ -1029,6 +1151,12 @@ const RecitedText = memo(function RecitedText({
   /** Paused: tapping a word said right marks it wrong (checking yourself). */
   markable: boolean;
   onFix: (i: number) => void;
+  /** What to mark, a letter per word (see `notes` above). */
+  notes: string;
+  /** In a test: how many words are given. */
+  given: number;
+  /** In a test: the rest of the page doesn't show (nor which ayahs and page these are). */
+  blank: boolean;
 }) {
   const lang = useLang();
   return (
@@ -1046,59 +1174,49 @@ const RecitedText = memo(function RecitedText({
       started={started}
       markable={markable}
       onFix={onFix}
+      notes={notes.slice(a, b)}
+      given={given}
+      blank={blank}
       lang={lang}
     />
   );
 });
 
 /**
- * Which mushaf page of the portion is shown, with buttons to turn the page. Before you start, the page
- * shown is where reciting starts; while you recite, it turns by itself.
+ * Which mushaf page of the portion is shown, with buttons to turn it (as in a mushaf, the next page is to the
+ * left). Before you start, the page shown is where reciting starts; while you recite, it turns by itself.
  */
 function PageBar({
   pages,
-  words,
   page,
   onPage,
   locked,
-  startHere,
 }: {
   pages: [number, number][];
-  words: Word[];
   page: number;
   onPage: (k: number) => void;
   locked: boolean;
-  startHere: boolean;
 }) {
   useLang();
   if (pages.length < 2) return null;
-  const [a, b] = pages[page];
-  const ayahsHere = [...new Set(words.slice(a, b).map((w) => w.ayah))];
   const button = (k: number, label: string, path: string) => (
     <button
       onClick={() => onPage(k)}
       disabled={locked || k < 0 || k >= pages.length}
       aria-label={label}
       title={label}
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface hover:text-text disabled:opacity-30"
+      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full hover:bg-surface-2 hover:text-text disabled:opacity-30"
     >
-      <svg viewBox="0 0 24 24" className="h-5 w-5 rtl:rotate-180" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <path d={path} />
       </svg>
     </button>
   );
   return (
-    <div className="flex items-center gap-1 rounded-xl bg-surface-2 p-1">
-      {button(page - 1, t("Previous page"), "M15 6l-6 6 6 6")}
-      <div className="min-w-0 flex-1 text-center leading-tight">
-        <p className="truncate text-sm font-medium">
-          {t("Page {n}", { n: q.pageOf[ayahsHere[0]] })} · {q.rangeLabel(ayahsHere)}
-        </p>
-        <p className="text-xs text-muted">
-          {startHere && page > 0 ? t("You'll start on this page") : t("{n} of {total}", { n: page + 1, total: pages.length })}
-        </p>
-      </div>
-      {button(page + 1, t("Next page"), "M9 6l6 6-6 6")}
+    <div dir="ltr" className="flex shrink-0 items-center tabular-nums">
+      {button(page + 1, t("Next page"), "M15 6l-6 6 6 6")}
+      <span className="px-0.5">{t("{n} of {total}", { n: page + 1, total: pages.length })}</span>
+      {button(page - 1, t("Previous page"), "M9 6l6 6-6 6")}
     </div>
   );
 }
@@ -1117,6 +1235,9 @@ const TextPage = memo(function TextPage({
   started,
   markable,
   onFix,
+  notes,
+  given,
+  blank,
 }: {
   words: Word[];
   from: number;
@@ -1133,6 +1254,10 @@ const TextPage = memo(function TextPage({
   started: boolean;
   markable: boolean;
   onFix: (i: number) => void;
+  /** What to mark, a letter per word. */
+  notes: string;
+  given: number;
+  blank: boolean;
   /** Redraws the page when the language changes (its tooltip). */
   lang: string;
 }) {
@@ -1144,46 +1269,52 @@ const TextPage = memo(function TextPage({
   const wordAt = new Map<number, number[]>();
   for (let i = from; i < to; i++) {
     const a = words[i].ayah;
-    if (wordAt.has(a)) continue;
-    let w = i - 1;
-    wordAt.set(
-      a,
-      piecesOf(data.text[a]).map((piece) => (isMark(piece) ? Math.max(i, w) : ++w)),
-    );
+    if (!wordAt.has(a)) wordAt.set(a, wordsOfPieces(data.text[a]).map((k) => i + k));
   }
 
   const draw = (i: number, text: string, mark: boolean) => {
     const k = i - from;
     const st = STATUS[states[k]];
     const isShown = done || st !== "pending";
-    if (mark) return isShown || shown ? text : <span className="text-transparent">{text}</span>;
+    const isGiven = !isShown && i < given;
+    const missed = notes[k] === "m";
+    if (mark) return isShown || isGiven || shown ? text : <span className="text-transparent">{text}</span>;
     const fixable = (done || markable) && (st === "wrong" || st === "skipped" || (markable && st === "correct"));
     const hintShown = !isShown && hint[k] > 0;
-    if (!isShown && !hintShown && !shown)
+    if (!isShown && !isGiven && !hintShown && !shown) {
       // Hidden: a slim word-shaped bar, as wide as the word itself.
+      const here = i === next && started;
       return (
         <span data-w={i} data-hidden="">
-          <Hidden text={text} className={i === next && started ? "bg-accent/35 motion-safe:animate-pulse" : "bg-border"} />
+          <Hidden
+            text={text}
+            className={`${missed ? MISSED_BAR : here ? "bg-accent/35" : "bg-border"} ${here ? "motion-safe:animate-pulse" : ""}`}
+          />
         </span>
       );
-    const cls = hintShown
-      ? "text-muted"
-      : soft && (st === "wrong" || st === "skipped")
-        ? "rounded-md text-muted underline decoration-dotted decoration-1 underline-offset-8"
-        : st === "wrong"
-          ? "rounded-md bg-danger-soft text-danger"
-          : st === "skipped"
-            ? "rounded-md text-warn underline decoration-dotted decoration-2 underline-offset-8"
-            : isShown
-              ? done && st === "pending"
-                ? "text-muted"
-                : ""
-              : i === next && started
-                ? "rounded-md bg-accent/15 text-muted"
-                : "text-muted";
+    }
+    const cls = isGiven
+      ? "text-accent"
+      : hintShown
+        ? "text-muted"
+        : soft && (st === "wrong" || st === "skipped")
+          ? "rounded-md text-muted underline decoration-dotted decoration-1 underline-offset-8"
+          : st === "wrong"
+            ? "rounded-md bg-danger-soft text-danger"
+            : st === "skipped"
+              ? "rounded-md text-warn underline decoration-dotted decoration-2 underline-offset-8"
+              : isShown
+                ? done && st === "pending"
+                  ? "text-muted"
+                  : notes[k] === "t"
+                    ? TOOK_A_WHILE
+                    : ""
+                : i === next && started
+                  ? "rounded-md bg-accent/15 text-muted"
+                  : "text-muted";
     return (
       <span
-        className={`transition-colors duration-500 ${cls} ${fixable ? "cursor-pointer" : ""}`}
+        className={`transition-colors duration-500 ${cls} ${missed && !isShown ? MISSED : ""} ${fixable ? "cursor-pointer" : ""}`}
         data-w={i}
         title={fixable ? (st === "correct" ? t("Tap if you got it wrong") : t("Tap if you said it right")) : undefined}
         onClick={fixable ? () => onFix(i) : undefined}
@@ -1194,58 +1325,26 @@ const TextPage = memo(function TextPage({
   };
 
   return (
-    <div className="mushaf-sheet">
-      <MushafPage
-        page={page}
-        data={data}
-        dim={(a) => !wordAt.has(a)}
-        word={(a, piece, text) => {
-          const i = wordAt.get(a)?.[piece];
-          return i === undefined ? text : draw(i, text, isMark(text));
-        }}
-      />
-    </div>
+    <MushafPage
+      page={page}
+      data={data}
+      fill
+      footer={
+        <div className="flex h-5 items-center justify-center">
+          {!blank && <PageNumber page={page} />}
+        </div>
+      }
+      dim={(a) => !wordAt.has(a)}
+      labels={!blank}
+      word={(a, piece, text) => {
+        const i = wordAt.get(a)?.[piece];
+        if (i !== undefined) return draw(i, text, isMark(text.trim()));
+        if (!blank) return text;
+        return isMark(text.trim()) ? <span className="text-transparent">{text}</span> : <Hidden text={text} />;
+      }}
+    />
   );
 });
-
-function RoundButton({
-  label,
-  onClick,
-  disabled,
-  active,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-  /** A toggle that's on. */
-  active?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      aria-label={label}
-      aria-pressed={active}
-      title={label}
-      className={`flex h-11 w-11 items-center justify-center rounded-full border transition active:scale-95 disabled:opacity-30 ${active ? "border-accent bg-accent/15 text-accent" : "border-border text-muted hover:text-text"}`}
-    >
-      <svg
-        viewBox="0 0 24 24"
-        className="h-5 w-5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden
-      >
-        {children}
-      </svg>
-    </button>
-  );
-}
 
 /** Plays one ayah in the reciter chosen for Listen. */
 let player: HTMLAudioElement | null = null;
@@ -1269,6 +1368,12 @@ function Summary(p: {
   scope: [number, number];
   notReached: number;
   hinted: number;
+  /** Hints used on each word. */
+  hints: number[];
+  /** Words right only after a long stop. */
+  slow: ReadonlySet<number>;
+  /** Words missed on an earlier day that were right now. */
+  fixed: number;
   suggestion: Rating;
   chosen: Rating;
   onChoose: (r: Rating) => void;
@@ -1282,6 +1387,12 @@ function Summary(p: {
   /** Not marking mistakes: words not heard right are "not heard", not wrong or skipped. */
   soft: boolean;
   onAgain: () => void;
+  /** Hear some ayahs again, then recite just those. */
+  onPractise: (ayahs: number[]) => void;
+  /** After a test: say where in the Quran it was. */
+  place: boolean;
+  /** Where to go on to, instead of rating it (after a test, or practising). */
+  next?: { label: string; go: () => void };
 }) {
   const counted = p.status.slice(p.scope[0], p.scope[1]);
   const total = counted.length;
@@ -1290,18 +1401,18 @@ function Summary(p: {
   const wrong = p.status.filter((s) => s === "wrong").length;
   const skipped = p.status.filter((s) => s === "skipped").length;
   const perfect = wrong + skipped + p.notReached + p.hinted === 0;
-  const parts = [
-    p.soft && wrong + skipped && tp({ one: "{n} word not heard", other: "{n} words not heard" }, wrong + skipped),
-    !p.soft && wrong && tp({ one: "{n} wrong word", other: "{n} wrong words" }, wrong),
-    !p.soft && skipped &&
-      tp({ one: "{n} skipped word", other: "{n} skipped words" }, skipped),
-    p.notReached &&
-      tp(
-        { one: "{n} word not reached", other: "{n} words not reached" },
-        p.notReached,
-      ),
-    p.hinted && tp({ one: "{n} hint", other: "{n} hints" }, p.hinted),
-  ].filter(Boolean);
+  const missed = wrong + skipped;
+  /** How many of each, with the colour its words have on the page. */
+  const parts = (
+    [
+      [p.soft ? missed : 0, tp({ one: "{n} word not heard", other: "{n} words not heard" }, missed), "bg-muted"],
+      [p.soft ? 0 : wrong, tp({ one: "{n} wrong word", other: "{n} wrong words" }, wrong), "bg-danger"],
+      [p.soft ? 0 : skipped, tp({ one: "{n} skipped word", other: "{n} skipped words" }, skipped), "bg-warn"],
+      [p.notReached, tp({ one: "{n} word not reached", other: "{n} words not reached" }, p.notReached), "bg-border"],
+      [p.hinted, tp({ one: "{n} hint", other: "{n} hints" }, p.hinted), "bg-warn-soft ring-1 ring-warn/60"],
+      [p.slow.size, tp({ one: "{n} long stop", other: "{n} long stops" }, p.slow.size), "bg-warn-soft ring-1 ring-warn/60"],
+    ] as [number, string, string][]
+  ).filter(([n]) => n > 0);
   // Mistakes per ayah, with the correct recitation to listen to.
   const byAyah = p.ayahs
     .map((a) => ({
@@ -1311,33 +1422,51 @@ function Summary(p: {
         .filter(
           ({ w, i }) =>
             w.ayah === a &&
-            (p.status[i] === "wrong" || p.status[i] === "skipped"),
+            (p.status[i] === "wrong" || p.status[i] === "skipped" || p.hints[i] > 0),
         ),
     }))
     .filter((x) => x.words.length);
 
   return (
-    <div className="space-y-3 rounded-2xl border border-border bg-surface p-4">
-      <div className="flex items-center gap-4">
+    <div className="space-y-2.5">
+      <div className="flex items-center gap-3">
         <div
-          className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full text-lg font-semibold"
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
           style={{
             background: `conic-gradient(var(--accent) ${pct}%, var(--surface-2) 0)`,
           }}
           aria-label={t("{pct}% correct", { pct })}
         >
-          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-surface tabular-nums">
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-surface tabular-nums">
             {pct}%
           </span>
         </div>
         <div className="min-w-0">
-          <p className="font-medium">
-            {perfect ? t("No mistakes. Masha'Allah!") : parts.join(" · ")}
-          </p>
+          {perfect && <p className="font-medium">{t("No mistakes. Masha'Allah!")}</p>}
+          {parts.length > 0 && (
+            <p className={`flex flex-wrap gap-x-3 ${perfect ? "text-xs text-muted" : "font-medium"}`}>
+              {parts.map(([, text, dot]) => (
+                <span key={text} className="flex items-center gap-1.5">
+                  <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} aria-hidden />
+                  {text}
+                </span>
+              ))}
+            </p>
+          )}
           <p className="text-xs text-muted">
+            {p.place && (
+              <>
+                {q.rangeLabel([...new Set(p.words.slice(...p.scope).map((w) => w.ayah))])} · {t("page {n}", { n: q.pageOf[p.words[p.scope[0]].ayah] })} ·{" "}
+              </>
+            )}
             {t("{right} of {total} words right", { right, total })}
             {p.looked && <> · {t("the text was shown")}</>}
           </p>
+          {p.fixed > 0 && (
+            <p className="text-xs font-medium text-accent">
+              ✓ {tp({ one: "Fixed: {n} word you got wrong last time", other: "Fixed: {n} words you got wrong last time" }, p.fixed)}
+            </p>
+          )}
         </div>
       </div>
 
@@ -1367,67 +1496,90 @@ function Summary(p: {
               <span className="shrink-0 text-xs text-muted">
                 {q.rangeLabel([ayah])}
               </span>
-              <span
-                className="quran min-w-0 flex-1 truncate text-end text-lg leading-normal"
-                lang="ar"
-                dir="rtl"
-              >
-                {words.map(({ w, i }) => (
-                  <span
-                    key={i}
-                    className={p.soft ? "text-muted" : p.status[i] === "wrong" ? "text-danger" : "text-warn"}
-                  >
-                    {w.text}{" "}
-                  </span>
+              <span className="quran line-clamp-2 min-w-0 flex-1 text-xl! leading-[1.9]!" lang="ar" dir="rtl">
+                {words.map(({ w, i }, j) => (
+                  <Fragment key={i}>
+                    {j > 0 && (words[j - 1].i === i - 1 ? " " : " … ")}
+                    <span
+                      className={
+                        p.status[i] === "correct"
+                          ? TOOK_A_WHILE
+                          : p.soft || p.status[i] === "pending"
+                            ? "text-muted"
+                            : p.status[i] === "wrong"
+                              ? "text-danger"
+                              : "text-warn"
+                      }
+                    >
+                      {w.text}
+                    </span>
+                  </Fragment>
                 ))}
               </span>
             </li>
           ))}
+          <li>
+            <Button className="w-full text-accent" onClick={() => p.onPractise(byAyah.map((x) => x.ayah))}>
+              {tp({ one: "Practise this ayah", other: "Practise these {n} ayahs" }, byAyah.length)}
+            </Button>
+          </li>
         </ul>
       )}
-      {!perfect && (
+      {missed > 0 && (
         <p className="text-xs text-muted">
           {p.soft
-            ? t("Said a grey word right? Tap it: next time the app accepts what your phone wrote there.")
+            ? MINE
+              ? t("Said a grey word right? Tap it to count it.")
+              : t("Said a grey word right? Tap it: next time the app accepts what your phone wrote there.")
             : t("Marked wrong but you said it right? Tap the word to correct it.")}
         </p>
       )}
 
-      <div
-        className="flex flex-wrap items-center gap-1.5 text-sm"
-        role="radiogroup"
-        aria-label={t("Rating")}
-      >
-        <span className="text-muted">{t("Suggested rating:")}</span>
-        {(["strong", "okay", "weak"] as Rating[]).map((r) => (
-          <button
-            key={r}
-            role="radio"
-            aria-checked={p.chosen === r}
-            disabled={p.saved}
-            onClick={() => p.onChoose(r)}
-            className={`rounded-full border px-3 py-1 text-xs font-medium ${p.chosen === r ? "border-accent bg-accent text-accent-text" : "border-border text-muted hover:text-text"}`}
+      {/* The rating, and saving it or trying again, on one line where there's room. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {!p.next && (
+          <div
+            className="flex flex-wrap items-center gap-1.5 text-sm"
+            role="radiogroup"
+            aria-label={t("Rating")}
           >
-            {t(RATING_LABEL[r])}
-            {r === p.suggestion ? " ✓" : ""}
-          </button>
-        ))}
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {p.onSave && (
-          <Button
-            variant="primary"
-            disabled={p.saved}
-            onClick={() => void p.onSave!()}
-          >
-            {p.saved
-              ? t("Saved ✓")
-              : t("Save as done: {rating}", {
-                  rating: t(RATING_LABEL[p.chosen]),
-                })}
-          </Button>
+            <span className="text-muted">{t("Suggested rating:")}</span>
+            {(["strong", "okay", "weak"] as Rating[]).map((r) => (
+              <button
+                key={r}
+                role="radio"
+                aria-checked={p.chosen === r}
+                disabled={p.saved}
+                onClick={() => p.onChoose(r)}
+                className={`rounded-full border px-3 py-1 text-xs font-medium ${p.chosen === r ? "border-accent bg-accent text-accent-text" : "border-border text-muted hover:text-text"}`}
+              >
+                {t(RATING_LABEL[r])}
+                {r === p.suggestion ? " ✓" : ""}
+              </button>
+            ))}
+          </div>
         )}
-        <Button onClick={p.onAgain}>↺ {t("Try again")}</Button>
+        <div className="ms-auto flex flex-wrap gap-2">
+          {p.onSave && (
+            <Button
+              variant="primary"
+              disabled={p.saved}
+              onClick={() => void p.onSave!()}
+            >
+              {p.saved
+                ? t("Saved ✓")
+                : t("Save as done: {rating}", {
+                    rating: t(RATING_LABEL[p.chosen]),
+                  })}
+            </Button>
+          )}
+          <Button onClick={p.onAgain}>↺ {t("Try again")}</Button>
+          {p.next && (
+            <Button variant="primary" onClick={p.next.go}>
+              {p.next.label}
+            </Button>
+          )}
+        </div>
       </div>
       {(p.heardLog.length > 0 || p.onSaveRecording) && (
         <details className="text-xs text-muted">

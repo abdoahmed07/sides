@@ -5,6 +5,7 @@
  *                            the end" lists An-Nas before Al-Falaq)
  *   ?page=604 · ?surah=18 · ?juz=30
  *   &item=…&date=…           opened from a portion on Today (Recite can save it as done)
+ *   ?test=1                  a test from a random spot in what you've memorized (TestMe)
  */
 export type ReadTarget =
   | { kind: "ayahs"; ayahs: number[] }
@@ -12,6 +13,9 @@ export type ReadTarget =
   | { kind: "surah"; surah: number }
   | { kind: "juz"; juz: number }
   | { kind: "index" };
+
+/** "Test me". */
+export const TEST_HREF = "/read/?test=1";
 
 /** "6230-6235,6225-6229": runs of consecutive ayahs, keeping their order. */
 export function encodeAyahs(ayahs: number[]): string {
@@ -56,7 +60,12 @@ export function parseTarget(params: URLSearchParams): ReadTarget {
   return { kind: "index" };
 }
 
-export function readHref(target: Exclude<ReadTarget, { kind: "index" }>, from?: { item: string; date: string }): string {
+/** `tab`: open on Listen or Recite instead of Read. */
+export function readHref(
+  target: Exclude<ReadTarget, { kind: "index" }>,
+  from?: { item: string; date: string },
+  tab?: "listen" | "recite",
+): string {
   const p = new URLSearchParams();
   if (target.kind === "ayahs") p.set("a", encodeAyahs(target.ayahs));
   else if (target.kind === "page") p.set("page", String(target.page));
@@ -66,5 +75,6 @@ export function readHref(target: Exclude<ReadTarget, { kind: "index" }>, from?: 
     p.set("item", from.item);
     p.set("date", from.date);
   }
+  if (tab) p.set("tab", tab);
   return `/read/?${p.toString().replace(/%2C/g, ",")}`;
 }

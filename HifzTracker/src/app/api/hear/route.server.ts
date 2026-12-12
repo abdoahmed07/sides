@@ -1,20 +1,29 @@
 /**
- * /api/hear: the dashboard edition's Quran model. Passes a phrase of your recitation to whisper.cpp
- * running on the Mac (HIFZ_WHISPER_URL, set by JobSearch/scripts/install-hifz.sh) and returns its text.
- * Anywhere else (Vercel, `pnpm dev` without it) the route answers 404.
- *   GET: is the model running?   POST (16 kHz mono float32, ?hint=the words said before): { text }
+ * /api/hear: the dashboard edition's Quran models, on the Mac (set up by JobSearch/scripts/install-hifz.sh).
+ * Anywhere else (Vercel, `pnpm dev` without them) the route answers 404.
+ *   GET: is the letter model running?
+ *   POST (16 kHz mono float32): what the letter model heard (HIFZ_HEAR_URL: scripts/hear-server.mjs),
+ *     { text, tokens, lp } (see recognizer.ts). ?final=1 for a whole phrase.
+ *   POST ?whisper=1: Whisper's text for a whole phrase (HIFZ_WHISPER_URL: whisper.cpp on the graphics chip),
+ *     { text }. A second opinion: it can only turn words the letter model flagged right.
  */
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { NextResponse, type NextRequest } from "next/server";
 
+const MODEL = process.env.HIFZ_HEAR_URL;
 const WHISPER = process.env.HIFZ_WHISPER_URL;
+/**
+ * Where each whole phrase you recite is kept (its audio and what was heard), to test other models
+ * on your own voice. Set by install-hifz.sh; it stays on the Mac.
+ */
+const KEEP = process.env.HIFZ_HEARD_DIR;
 const RATE = 16000;
-/** Tashkeel and Quran marks: a hint without them keeps the model's answer short (fewer tokens, faster). */
-const MARKS = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g;
 /** What Whisper makes up from silence: subtitle credits from the videos it learned on. */
 const MADE_UP = /ترجمة|نانسي|قنقر|اشترك|شكرا للمشاهدة|المترجم|للمزيد من/;
 
 /** Float samples → a 16-bit WAV file, the format whisper.cpp reads. */
-function wav(samples: Float32Array): Blob {
+function wav(samples: Float32Array): ArrayBuffer {
   const buf = new ArrayBuffer(44 + samples.length * 2);
   const v = new DataView(buf);
   const str = (o: number, s: string) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
@@ -31,13 +40,13 @@ function wav(samples: Float32Array): Blob {
   str(36, "data");
   v.setUint32(40, samples.length * 2, true);
   samples.forEach((s, i) => v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, s)) * 0x7fff, true));
-  return new Blob([buf], { type: "audio/wav" });
+  return buf;
 }
 
 export async function GET() {
-  if (!WHISPER) return new NextResponse("No Quran model on this server.", { status: 404 });
+  if (!MODEL) return new NextResponse("No Quran model on this server.", { status: 404 });
   try {
-    await fetch(WHISPER, { signal: AbortSignal.timeout(3000) });
+    await fetch(MODEL, { signal: AbortSignal.timeout(3000) });
     return new NextResponse(null, { status: 204 });
   } catch {
     return new NextResponse("The Quran model isn't running on this Mac.", { status: 503 });
@@ -45,22 +54,44 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  if (!WHISPER) return new NextResponse(null, { status: 404 });
+  if (!MODEL) return new NextResponse(null, { status: 404 });
   const bytes = await req.arrayBuffer();
-  // A phrase is at most 20 s (mic.ts); anything much bigger isn't from the recite screen.
+  // A phrase is at most 12 s (mic.ts); anything much bigger isn't from the recite screen.
   if (bytes.byteLength % 4 || bytes.byteLength > 60 * RATE * 4) return new NextResponse(null, { status: 413 });
+  if (req.nextUrl.searchParams.get("whisper")) return whisper(new Float32Array(bytes));
+  const r = await fetch(MODEL, { method: "POST", body: bytes });
+  if (!r.ok) return new NextResponse(await r.text(), { status: 502 });
+  const heard = (await r.json()) as { text: string };
+  if (KEEP && req.nextUrl.searchParams.get("final")) {
+    const name = join(KEEP, new Date().toISOString().replace(/[:.]/g, "-"));
+    // Not kept is no reason to fail the recitation.
+    await mkdir(KEEP, { recursive: true })
+      .then(() => writeFile(`${name}.wav`, new Uint8Array(wav(new Float32Array(bytes)))))
+      .then(() => writeFile(`${name}.json`, JSON.stringify({ heard: heard.text })))
+      .catch(() => {});
+  }
+  return NextResponse.json(heard);
+}
+
+/** Whisper's text for a whole phrase. */
+async function whisper(samples: Float32Array) {
+  if (!WHISPER) return new NextResponse(null, { status: 404 });
   const form = new FormData();
-  form.set("file", wav(new Float32Array(bytes)), "phrase.wav");
+  form.set("file", new Blob([wav(samples)], { type: "audio/wav" }), "phrase.wav");
   form.set("language", "ar");
   form.set("response_format", "json");
   form.set("temperature", "0");
   // No second tries at a higher temperature: they double the wait, and a guess is worse than a miss.
   form.set("temperature_inc", "0");
   form.set("suppress_nst", "true");
+  // Never take a phrase for silence (it only gets here when the mic heard a voice): that dropped whole
+  // sentences without a word.
+  form.set("no_speech_thold", "1");
   // Only as much of Whisper's 30 s window as the phrase needs (50 per second), twice as fast. Not under
   // 15 s: tighter than that, it made up words in tests (السلام ميم for الٓمٓ).
-  form.set("audio_ctx", String(Math.min(1500, Math.max(750, Math.ceil((bytes.byteLength / 4 / RATE + 2) * 50)))));
-  form.set("prompt", (req.nextUrl.searchParams.get("hint") ?? "").replace(MARKS, "").replace(/ٱ/g, "ا").slice(-400));
+  form.set("audio_ctx", String(Math.min(1500, Math.max(750, Math.ceil((samples.length / RATE + 2) * 50)))));
+  // No prompt: tested on your own recitation, the words said before as context made it worse (21.5% of
+  // words off instead of 18.4%) and slower; the words ahead made it skip them.
   const r = await fetch(`${WHISPER}/inference`, { method: "POST", body: form });
   if (!r.ok) return new NextResponse(await r.text(), { status: 502 });
   const { text } = (await r.json()) as { text: string };

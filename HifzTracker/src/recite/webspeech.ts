@@ -12,6 +12,7 @@
  *    the app treats text that hasn't changed for a moment as settled.
  *  - A session ends after a silence or a minute; listening carries on in a new one.
  */
+import type { Frames } from "./frames";
 import { fold } from "./match";
 
 type Alternative = { transcript: string };
@@ -101,8 +102,12 @@ export const heardWords = (text: string) =>
 export type SpeechProblem = "blocked" | "unavailable" | "network" | "no-mic" | "interrupted";
 
 export type SpeechHandlers = {
-  /** The text heard in this session so far; `final`: the browser says none of it will change. */
-  onText: (text: string, final: boolean) => void;
+  /**
+   * The text heard in this session so far; `final`: the browser says none of it will change. `frames`: from
+   * the Quran model on the Mac (model-speech.ts), what it heard letter by letter. For a whole phrase from
+   * there, it may return what to do with Whisper's second opinion on it, when that comes.
+   */
+  onText: (text: string, final: boolean, frames?: Frames | null) => void | ((secondOpinion: string) => void);
   /** The browser hears sound, speech or words (for the "can't hear you" warning and the mic ring). */
   onActivity?: () => void;
   /** The browser says it has started listening (the microphone is on). */
@@ -133,11 +138,6 @@ export class WebSpeech {
   private onStopped: (() => void) | null = null;
 
   constructor(private h: SpeechHandlers) {}
-
-  /** Whether a session is still going (or still ending after `stop`). */
-  get running() {
-    return this.rec !== null;
-  }
 
   /** Call straight from the tap on the microphone: browsers only start recognition from a tap. */
   start() {

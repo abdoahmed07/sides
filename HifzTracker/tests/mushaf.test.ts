@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import textJson from "../data/quran-text.json";
 import linesJson from "../data/quran-lines.json";
-import { linesOn, pageLines, piecesOf, type MushafItem } from "../src/core/quran/mushaf";
+import { groupsOf, isMark, kashidaAt, kashidas, linesOn, pageLines, piecesOf, stretch, wordsOfPieces, type MushafItem } from "../src/core/quran/mushaf";
+import { ayahWords } from "../src/recite/match";
 import { q } from "./helpers";
 
 const text = textJson as string[];
@@ -39,5 +40,50 @@ describe("mushaf pages", () => {
     const ends = page.flatMap((l) => (l.kind === "text" ? l.items.filter((i) => "end" in i) : []));
     const [a, b] = q.pageRange(3);
     expect(ends.map((e) => e.ayah)).toEqual(Array.from({ length: b - a + 1 }, (_, k) => a + k));
+  });
+
+  it("keeps each sign by its word: ۞ by the word after it, the others by the word before", () => {
+    for (let p = 1; p <= 604; p++)
+      for (const l of pageLines(q, text, lines, p)) {
+        if (l.kind !== "text") continue;
+        const groups = groupsOf(l.items);
+        expect(groups.flat()).toEqual(l.items);
+        for (const g of groups) {
+          if ("end" in g[0]) expect(g).toHaveLength(1);
+          else expect(g.filter((it) => "text" in it && !isMark(it.text))).toHaveLength(1);
+        }
+      }
+    const [first, ...rest] = groupsOf(pageLines(q, text, lines, 2).flatMap((l) => (l.kind === "text" ? l.items : [])));
+    expect(first.map((it) => ("text" in it ? it.text : "end"))).toEqual(["الٓمٓ"]);
+    expect(rest.find((g) => g.length > 1)?.map((it) => ("text" in it ? it.text : ""))).toEqual(["رَيْبَ", "ۛ"]);
+  });
+
+  it("says which word each piece is: a sign goes with its word", () => {
+    expect(wordsOfPieces(text[8])).toEqual([0, 1, 2, 3, 3, 4, 4, 5, 6]); // 2:2, with ۛ after رَيْبَ and فِيهِ
+    expect(wordsOfPieces(text[32]).slice(0, 3)).toEqual([0, 0, 1]); // 2:26 starts with ۞
+    for (const t of text) expect(wordsOfPieces(t).at(-1)).toBe(ayahWords(t).length - 1);
+  });
+});
+
+describe("kashidas", () => {
+  it("stretches a word after a seen or sad, else before its last letter, never inside lam-alef or Allah's name", () => {
+    expect(stretch("بِسْمِ", 1)).toBe("بِسْـمِ");
+    expect(stretch("خَلِيفَةً", 2)).toBe("خَلِيفَــةً");
+    expect(stretch("قَالَ", 1)).toBe("قَـالَ");
+    expect(kashidaAt("لَا")).toBe(-1);
+    expect(kashidaAt("ٱللَّهِ")).toBe(-1);
+    expect(kashidaAt("دَارِ")).toBe(-1);
+    expect(kashidaAt("فِى")).toBe(-1);
+    // The opening letters of a surah stay as they are; a madd on alef, waw or ya doesn't stop a word.
+    for (const w of ["الٓمٓ", "الٓمٓصٓ", "الٓر", "كٓهيعٓصٓ", "طسٓمٓ", "حمٓ", "عٓسٓقٓ"]) expect(kashidaAt(w)).toBe(-1);
+    for (const w of ["قَالُوٓا۟", "ٱلسَّمَآءِ", "إِنِّىٓ", "ٱلْمَلَـٰٓئِكَةِ"]) expect(kashidaAt(w)).toBeGreaterThan(-1);
+    expect(stretch("بِسْمِ", 0)).toBe("بِسْمِ");
+  });
+
+  it("gives the longest words one each in turn, as many as fit the room and no more than three", () => {
+    const width = (w: string) => w.length; // a kashida is one wide here
+    expect(kashidas(["بِسْمِ", "خَلِيفَةً", "لَا"], 5, width)).toEqual({ counts: [2, 3, 0], left: 0 });
+    expect(kashidas(["بِسْمِ", "خَلِيفَةً", "لَا"], 100, width)).toEqual({ counts: [3, 3, 0], left: 94 });
+    expect(kashidas(["بِسْمِ", "خَلِيفَةً"], 0, width)).toEqual({ counts: [0, 0], left: 0 });
   });
 });

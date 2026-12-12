@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Amiri_Quran, Noto_Sans_Arabic } from "next/font/google";
+import { Geist, Noto_Sans_Arabic, Scheherazade_New } from "next/font/google";
 import "./globals.css";
 import { Nav } from "@/components/Nav";
 import { SyncBanner } from "@/components/Account";
@@ -11,8 +11,9 @@ import { MINE } from "@/me/edition";
 import { Shell } from "@/me/Shell";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const amiriQuran = Amiri_Quran({ variable: "--font-amiri-quran", weight: "400", subsets: ["arabic"] });
-// The interface in Arabic (Geist has no Arabic letters). The Quran text keeps Amiri Quran.
+// The Quran text: its marks sit close to their letters, and it has every sign of the Uthmani script.
+const quranFont = Scheherazade_New({ variable: "--font-quran-text", weight: "400", subsets: ["arabic"] });
+// The interface in Arabic (Geist has no Arabic letters).
 const notoArabic = Noto_Sans_Arabic({ variable: "--font-noto-arabic", subsets: ["arabic"] });
 
 export const metadata: Metadata = {
@@ -42,7 +43,7 @@ const embedScript = `(function(){try{if(window.self!==window.top)document.docume
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${amiriQuran.variable} ${notoArabic.variable} h-full antialiased`} suppressHydrationWarning>
+    <html lang="en" className={`${geistSans.variable} ${quranFont.variable} ${notoArabic.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <script dangerouslySetInnerHTML={{ __html: languageScript }} />

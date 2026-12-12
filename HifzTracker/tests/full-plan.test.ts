@@ -44,7 +44,7 @@ vi.mock("@/data/dexie", () => ({
   },
 }));
 
-import { ensureDayLog, extraOptions, markMemorized, addWaiting, recordExtra, savePlan, updateItem } from "../src/lib/app";
+import { ensureDayLog, extraOptions, markMemorized, addWaiting, nextSabaq, recordExtra, savePlan, updateItem } from "../src/lib/app";
 import { repo } from "../src/data/dexie";
 import { addDays, weekdayOf } from "../src/core/dates";
 import { defaultConfig, type MemorizedSelection, type PlanConfig } from "../src/core/plan/schema";
@@ -104,7 +104,7 @@ const scenarios: Scenario[] = [
   },
 ];
 
-type Day = { date: string; items: DayItem[]; missed: boolean };
+type Day = { date: string; items: DayItem[]; missed: boolean; next?: ReturnType<typeof nextSabaq> };
 type Revision = { date: string; kind: string; rating: Strength | null; comeback: boolean };
 
 async function run(s: Scenario) {
@@ -164,7 +164,9 @@ async function run(s: Scenario) {
       const steps = extraOptions(plan.config, (await repo.getUnits()) as MemUnit[], (await repo.getDayLog(date)) as DayLog);
       await recordExtra(date, steps[Math.min(steps.length - 1, 9)].index);
     }
-    days.push({ date, items: ((await repo.getDayLog(date)) as DayLog).items, missed: false });
+    // What Today shows as the next portion, once the day is done.
+    const next = nextSabaq(config, (await repo.getUnits()) as MemUnit[], [...db.logs.values()] as DayLog[], date);
+    days.push({ date, items: ((await repo.getDayLog(date)) as DayLog).items, missed: false, next });
   }
   return { days, revised, known, missed, units: db.units as MemUnit[] };
 }
@@ -180,6 +182,19 @@ describe.each(scenarios)("$name", (s) => {
   beforeAll(async () => {
     r = await run(s);
   }, 120_000);
+
+  it("shows the evening before what the next day brings", () => {
+    const first = (d: Day) => d.items.find((i) => i.id === "sabaq")?.ayahs;
+    let checked = 0;
+    r.days.forEach((d, k) => {
+      const after = r.days[k + 1];
+      if (d.missed || !after || after.missed) return;
+      if (!first(after)) return void expect(d.next?.date).not.toBe(after.date);
+      expect(d.next).toMatchObject({ date: after.date, item: { ayahs: first(after) } });
+      checked++;
+    });
+    expect(checked).toBeGreaterThan(10);
+  });
 
   it("starts from what I know", () => {
     expect(r.known).toContain(1);
@@ -271,5 +286,40 @@ describe.each(scenarios)("$name", (s) => {
 
   it("Al-Kahf is there every Friday", () => {
     for (const d of r.days) if (weekdayOf(d.date) === "fri") expect(d.items.some((i) => i.kind === "reading" && i.surah === 18), d.date).toBe(true);
+  });
+});
+
+describe("a day built by older rules (before an update, or on a device without it)", () => {
+  const date = "2026-12-12";
+  const ref = (i: number) => `${q.surahOf[i]}:${q.ayahOf[i]}`;
+  /** A day whose new portion is page 16 and two ayahs of page 17, as older rules made it, with a page to revise. */
+  async function oldDay(change: Partial<DayLog>, done: string[] = []) {
+    db.plans = [];
+    db.units = [];
+    db.logs = new Map();
+    await savePlan({ ...defaultConfig(date), target: { type: "surah", surahs: [2] }, start: { surah: 2, ayah: 1 }, direction: "forward", dailyNewLines: 15 } as PlanConfig, "manual", "", date);
+    await markMemorized([{ type: "ayahs", surah: 2, from: 1, to: 101 }], "2026-12-01", 30);
+    const built = (await ensureDayLog(date))!;
+    const ayahs = Array.from({ length: q.indexOf(2, 107) - q.indexOf(2, 102) + 1 }, (_, k) => q.indexOf(2, 102) + k);
+    const items = built.items.map((i) => (i.kind === "sabaq" ? { ...i, ayahs } : i));
+    await repo.putDayLog({ ...built, items, ...change });
+    for (const id of done) await updateItem(date, id === "revision" ? items.find((i) => i.kind === "manzil")!.id : id, { done: true, rating: "strong" });
+    return (await ensureDayLog(date))!;
+  }
+  const portion = (log: DayLog) => {
+    const a = log.items.find((i) => i.kind === "sabaq")!.ayahs!;
+    return [ref(a[0]), ref(a.at(-1)!)];
+  };
+
+  it("gets its new portion again, and keeps what's ticked", async () => {
+    expect(portion(await oldDay({ rules: undefined }))).toEqual(["2:102", "2:105"]);
+    const started = await oldDay({ rules: undefined }, ["revision"]);
+    expect(portion(started)).toEqual(["2:102", "2:105"]);
+    expect(started.items.find((i) => i.kind === "manzil")).toMatchObject({ done: true, rating: "strong" });
+  });
+
+  it("keeps a portion that's done, and any day built by today's rules", async () => {
+    expect(portion(await oldDay({ rules: undefined }, ["sabaq"]))).toEqual(["2:102", "2:107"]);
+    expect(portion(await oldDay({}))).toEqual(["2:102", "2:107"]);
   });
 });

@@ -811,7 +811,6 @@ const sv: Dict = {
   "Couldn't play the audio. Check your internet connection.":
     "Kunde inte spela upp ljudet. Kontrollera internetanslutningen.",
   "Finished. Play again from the start?": "Klart. Spela igen från början?",
-  "Hide text": "Dölj text",
   Link: "Länka",
   Listen: "Lyssna",
   Mode: "Läge",
@@ -831,7 +830,6 @@ const sv: Dict = {
   "Repeat after": "Upprepa efter",
   "Repeat {ayah} from memory. Heard {n}×.":
     "Upprepa {ayah} utantill. Hörd {n}×.",
-  "Show text": "Visa text",
   "Slow and precise, good for memorizing":
     "Långsam och noggrann, bra för att memorera",
   Speed: "Hastighet",
@@ -856,6 +854,7 @@ const sv: Dict = {
   },
   "Said a grey word right? Tap it: next time the app accepts what your phone wrote there.":
     "Sa du ett grått ord rätt? Tryck på det: nästa gång godtar appen det din telefon skrev där.",
+  "Said a grey word right? Tap it to count it.": "Sa du ett grått ord rätt? Tryck på det så räknas det.",
   "{n} words not heard": { one: "{n} ord hördes inte", other: "{n} ord hördes inte" },
   "Marks mistakes as you recite.": "Markerar fel medan du reciterar.",
   "Waits on each word until it hears it right; say it again if it doesn't show.":
@@ -879,8 +878,6 @@ const sv: Dict = {
   "Continue reciting": "Fortsätt recitera",
   Finish: "Avsluta",
   "Listen to {ayah}": "Lyssna på {ayah}",
-  "Listening… recite at your normal pace.":
-    "Lyssnar… recitera i din vanliga takt.",
   "Starting the microphone…": "Startar mikrofonen…",
   "The microphone didn't start. Tap it to try again.": "Mikrofonen startade inte. Tryck på den för att försöka igen.",
   "Paused. Tap the microphone to continue, or check yourself: ✓✓ for each ayah said right, then tap any word you got wrong.": "Pausad. Tryck på mikrofonen för att fortsätta, eller kolla själv: ✓✓ för varje ayah du sa rätt, tryck sedan på ord du sa fel.",
@@ -888,9 +885,24 @@ const sv: Dict = {
   "Tap if you got it wrong": "Tryck om du sa fel",
   "Tap the microphone and start reciting. Use the bulb if you get stuck.":
     "Tryck på mikrofonen och börja recitera. Använd lampan om du fastnar.",
-  "The text is hidden. Recite from memory.":
-    "Texten är dold. Recitera utantill.",
   "What the app heard": "Vad appen hörde",
+  "{n} long stops": { one: "{n} långt stopp", other: "{n} långa stopp" },
+  "{n} wrong last time": { one: "{n} fel förra gången", other: "{n} fel förra gången" },
+  "Red: words you got wrong last time. Tap the microphone and start.":
+    "Rött: ord du sa fel förra gången. Tryck på mikrofonen och börja.",
+  "Fixed: {n} words you got wrong last time": {
+    one: "Nu rätt: {n} ord du sa fel förra gången",
+    other: "Nu rätt: {n} ord du sa fel förra gången",
+  },
+  "Practise these {n} ayahs": { one: "Öva på den här versen", other: "Öva på de här {n} verserna" },
+  "Your turn. Tap the microphone and recite.": "Din tur. Tryck på mikrofonen och recitera.",
+  "Listen again": "Lyssna igen",
+  "Test me": "Testa mig",
+  "A random spot in what you know": "Ett slumpat ställe i det du kan",
+  "Carry on from a random spot you know.": "Fortsätt från ett slumpat ställe du kan.",
+  "Tap the microphone, then carry on from the green words.": "Tryck på mikrofonen och fortsätt från de gröna orden.",
+  "Another spot": "Ett nytt ställe",
+  "Nothing to test yet. Memorize a few ayahs first.": "Inget att testa än. Memorera några verser först.",
   "{n} mistakes": { one: "{n} fel", other: "{n} fel" },
   "{pct}% correct": "{pct}% rätt",
   "{right} of {total} words right": "{right} av {total} ord rätt",

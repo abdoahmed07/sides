@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   audioUrl,
@@ -18,6 +18,7 @@ import { q } from "@/lib/app";
 import { t, tx } from "@/i18n";
 import { useLang } from "@/i18n/react";
 import { AyahText } from "./AyahText";
+import { RoundButton } from "./ui";
 
 const MODES: { value: Mode; label: string; hint: string }[] = [
   {
@@ -70,17 +71,26 @@ type Phase = "idle" | "playing" | "paused" | "waiting" | "finished";
 
 /**
  * Listen to some ayahs: Play all, Repeat after (waits for you) and Link. The
- * controls go into `slot` (the reader's pinned header); the text stays in place.
+ * controls go into `slot` (the reader's pinned bar); the text stays in place.
  */
 export function ListenPlayer({
   indices,
   slot,
   startPage,
+  fill = false,
+  onPage,
+  onDone,
 }: {
   indices: number[];
   slot: HTMLElement | null;
   /** The mushaf page you were looking at: playing starts there. */
   startPage?: number;
+  /** Shows the page of the ayah playing, alone and sized to fit (see AyahText). */
+  fill?: boolean;
+  /** Told the page shown, when it changes. */
+  onPage?: (page: number) => void;
+  /** Before reciting them (practising): plays them all straight away, then goes on to this. */
+  onDone?: () => void;
 }) {
   useLang();
   const ayahs = useMemo(() => portionOrder(indices, q.surahOf), [indices]);
@@ -91,11 +101,13 @@ export function ListenPlayer({
   );
   const [speedStr, setSpeedStr] = usePref<string>("hifz:speed", "1");
   const [storedMode, setModeRaw] = usePref<string>("hifz:listenMode", "repeat");
-  const mode: Mode = MODES.some((m) => m.value === storedMode)
-    ? (storedMode as Mode)
-    : "repeat";
+  const mode: Mode = onDone
+    ? "listen"
+    : MODES.some((m) => m.value === storedMode)
+      ? (storedMode as Mode)
+      : "repeat";
   const [hiddenStr, setHiddenStr] = usePref<string>("hifz:hideText", "0");
-  const hidden = hiddenStr === "1";
+  const hidden = hiddenStr === "1" && !onDone;
   const speed = Number(speedStr) || 1;
   const reciter = reciterById(reciterId);
 
@@ -118,7 +130,18 @@ export function ListenPlayer({
   const qi = useRef(0);
   // The "ended" listener is created once; these keep it pointing at the current settings.
   const modeRef = useRef(mode);
+  const doneRef = useRef(onDone);
   const playAtRef = useRef<() => void>(() => {});
+
+  /** The mode menu: closes when you tap anywhere else. */
+  const menu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const away = (e: PointerEvent) => {
+      if (!menu.current?.contains(e.target as Node)) menu.current?.removeAttribute("open");
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, []);
 
   const stop = () => {
     players.current?.forEach((p) => p.pause());
@@ -144,6 +167,8 @@ export function ListenPlayer({
     const a = ps[cur.current];
     a.playbackRate = speed;
     setCurrent(ayah);
+    // Playing them all, you're at the one playing (the buttons go to the ones before and after it).
+    if (mode === "listen") setPos(queue.current[qi.current]);
     setPhase("playing");
     setError(false);
     a.play().catch((e: Error) => {
@@ -182,6 +207,7 @@ export function ListenPlayer({
 
   useEffect(() => {
     modeRef.current = mode;
+    doneRef.current = onDone;
     playAtRef.current = playAt;
   });
 
@@ -200,6 +226,7 @@ export function ListenPlayer({
           } else {
             setPhase("finished");
             setCurrent(null);
+            doneRef.current?.();
           }
         });
         a.addEventListener("error", () => {
@@ -220,6 +247,15 @@ export function ListenPlayer({
     startStep(np);
   };
 
+  // Practising: it plays by itself. (If the browser won't let it, it says so, and play starts it.)
+  const begin = useEffectEvent(() => {
+    if (onDone) go(0);
+  });
+  useEffect(() => {
+    const id = setTimeout(() => begin());
+    return () => clearTimeout(id);
+  }, []);
+
   const main = () => {
     if (phase === "playing") {
       audio()?.pause();
@@ -236,6 +272,12 @@ export function ListenPlayer({
     setRounds(0);
     setModeRaw(m);
   };
+
+  /** With `fill`, the page shown: the ayah playing's, or the one you're at. */
+  const shownPage = q.pageOf[current ?? ayahs[pos]];
+  useEffect(() => {
+    if (fill) onPage?.(shownPage);
+  }, [fill, onPage, shownPage]);
 
   const label = (i: number) => q.rangeLabel([ayahs[i]]);
   const atEnd = pos >= n - 1;
@@ -262,119 +304,115 @@ export function ListenPlayer({
             ? q.rangeLabel([current])
             : t(MODES.find((m) => m.value === mode)!.hint);
 
-  const controls = (
-    <div className="space-y-2.5 pt-2">
-      <div
-        className="flex flex-wrap items-center gap-1.5"
-        role="radiogroup"
-        aria-label={t("Mode")}
-      >
-        {MODES.map((m) => (
-          <button
-            key={m.value}
-            role="radio"
-            aria-checked={mode === m.value}
-            onClick={() => setMode(m.value)}
-            className={`rounded-full border px-3 py-1 text-xs font-medium ${mode === m.value ? "border-accent bg-accent text-accent-text" : "border-border text-muted hover:text-text"}`}
-          >
-            {t(m.label)}
-          </button>
-        ))}
-        {
-          <button
-            aria-pressed={hidden}
-            onClick={() => setHiddenStr(hidden ? "0" : "1")}
-            className={`ms-auto rounded-full border px-3 py-1 text-xs ${hidden ? "border-accent text-accent" : "border-border text-muted hover:text-text"}`}
-          >
-            {hidden ? t("Show text") : t("Hide text")}
-          </button>
-        }
-      </div>
+  // One line: a longer message (or a mistake) grows up over the page, so the page doesn't change size.
+  const line = (
+    <p
+      className={
+        fill
+          ? "absolute inset-x-0 bottom-0 rounded-lg bg-surface px-2 py-0.5 text-center text-[11px] leading-4 text-muted"
+          : "text-center text-xs text-muted"
+      }
+      aria-live="polite"
+    >
+      {error ? (
+        <span className="text-danger">{t("Couldn't play the audio. Check your internet connection.")}</span>
+      ) : (
+        status
+      )}
+    </p>
+  );
 
-      {
-        <>
-          <div className="flex items-center gap-2">
-            {phase === "waiting" ? (
-              <>
-                <button
-                  onClick={() => startStep(pos)}
-                  className="flex-1 rounded-xl border border-border px-3 py-2.5 text-sm font-medium hover:bg-surface-2"
-                >
-                  ↺ {t("Again")}
-                </button>
-                <button
-                  onClick={() => (atEnd ? stop() : go(pos + 1))}
-                  className="flex-1 rounded-xl bg-accent px-3 py-2.5 text-sm font-medium text-accent-text hover:opacity-90"
-                >
-                  {atEnd
-                    ? t("Done")
-                    : mode === "link"
-                      ? t("Add the next ayah")
-                      : t("Next ayah")}
-                </button>
-              </>
+  const controls = (
+    <div className={fill ? "mx-auto max-w-xl px-2 pb-1.5 pt-1" : "space-y-2 pt-2"}>
+      {fill && <div className="relative h-5">{line}</div>}
+      <div className="flex items-center justify-center gap-2 sm:gap-4">
+        {!onDone && (
+          <RoundButton
+            label={hidden ? t("Show the text") : t("Hide the text")}
+            onClick={() => setHiddenStr(hidden ? "0" : "1")}
+            active={hidden}
+          >
+            {hidden ? (
+              <path d="M3 3l18 18M10.6 5.1A10 10 0 0112 5c6.5 0 10 7 10 7a17 17 0 01-3.2 4.1M6.6 6.6C3.7 8.4 2 12 2 12s3.5 7 10 7c1.8 0 3.4-.5 4.8-1.3M9.9 9.9a3 3 0 004.2 4.2" />
             ) : (
               <>
-                <IconButton
-                  label={t("Previous ayah")}
-                  disabled={pos === 0}
-                  onClick={() => go(pos - 1)}
-                  path="M15 6l-6 6 6 6"
-                />
-                <button
-                  onClick={main}
-                  aria-label={phase === "playing" ? t("Pause") : t("Play")}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-accent-text hover:opacity-90"
-                >
-                  <svg
-                    viewBox="0 0 24 24"
-                    className="h-5 w-5"
-                    fill="currentColor"
-                    aria-hidden
-                  >
-                    {phase === "playing" ? (
-                      <path d="M7 5h4v14H7zM13 5h4v14h-4z" />
-                    ) : (
-                      <path d="M8 5v14l11-7z" />
-                    )}
-                  </svg>
-                </button>
-                <IconButton
-                  label={t("Next ayah")}
-                  disabled={atEnd}
-                  onClick={() => go(pos + 1)}
-                  path="M9 6l6 6-6 6"
-                />
-                <p
-                  className="min-w-0 flex-1 truncate text-xs text-muted"
-                  aria-live="polite"
-                >
-                  {status}
-                </p>
+                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+                <circle cx="12" cy="12" r="3" />
               </>
             )}
-          </div>
-          {phase === "waiting" && (
-            <p className="text-xs text-muted" aria-live="polite">
-              {status}
-            </p>
-          )}
-          {error && (
-            <p className="text-xs text-danger">
-              {t("Couldn't play the audio. Check your internet connection.")}
-            </p>
-          )}
-
-          <details className="text-xs text-muted">
-            <summary className="cursor-pointer">
-              {reciter.name} · {speed}×
-            </summary>
-            <div className="mt-2 space-y-2">
-              <div
-                className="space-y-1"
-                role="radiogroup"
-                aria-label={t("Reciter")}
+          </RoundButton>
+        )}
+        {phase === "waiting" ? (
+          <>
+            <button
+              onClick={() => startStep(pos)}
+              className="h-10 shrink-0 rounded-full border border-border px-4 text-sm font-medium hover:bg-surface-2"
+            >
+              ↺ {t("Again")}
+            </button>
+            <button
+              onClick={() => (atEnd ? stop() : go(pos + 1))}
+              className="h-10 min-w-0 truncate rounded-full bg-accent px-4 text-sm font-medium text-accent-text hover:opacity-90"
+            >
+              {atEnd ? t("Done") : mode === "link" ? t("Add the next ayah") : t("Next ayah")}
+            </button>
+          </>
+        ) : (
+          <>
+            <IconButton label={t("Previous ayah")} disabled={pos === 0} onClick={() => go(pos - 1)} path="M15 6l-6 6 6 6" />
+            <button
+              onClick={main}
+              aria-label={phase === "playing" ? t("Pause") : t("Play")}
+              title={phase === "playing" ? t("Pause") : t("Play")}
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-accent text-accent-text shadow-lg transition hover:opacity-90 active:scale-95"
+            >
+              <svg viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor" aria-hidden>
+                {phase === "playing" ? <path d="M7 5h4v14H7zM13 5h4v14h-4z" /> : <path d="M8 5v14l11-7z" />}
+              </svg>
+            </button>
+            <IconButton label={t("Next ayah")} disabled={atEnd} onClick={() => go(pos + 1)} path="M9 6l6 6-6 6" />
+          </>
+        )}
+        {onDone ? (
+          <button onClick={onDone} className="h-10 shrink-0 rounded-full border border-border px-4 text-sm font-medium text-accent hover:bg-surface-2">
+            {t("Recite")}
+          </button>
+        ) : (
+          // The mode, reciter and speed, in a menu that opens over the page.
+          <details ref={menu} className="group relative shrink-0">
+            <summary className="flex h-10 cursor-pointer list-none items-center gap-1 rounded-full border border-border px-3 text-xs font-medium text-muted transition hover:text-text group-open:border-accent group-open:text-accent [&::-webkit-details-marker]:hidden">
+              {t(MODES.find((m) => m.value === mode)!.label)}
+              <svg
+                viewBox="0 0 24 24"
+                className="h-3.5 w-3.5 transition group-open:rotate-180"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2.2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden
               >
+                <path d={fill ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"} />
+              </svg>
+            </summary>
+            <div
+              className={`absolute end-0 z-10 w-64 space-y-3 rounded-xl border border-border bg-surface p-3 text-xs text-muted shadow-lg ${fill ? "bottom-full mb-2" : "top-full mt-2"}`}
+            >
+              <div className="space-y-1" role="radiogroup" aria-label={t("Mode")}>
+                {MODES.map((m) => (
+                  <button
+                    key={m.value}
+                    role="radio"
+                    aria-checked={mode === m.value}
+                    onClick={() => setMode(m.value)}
+                    className={`block w-full rounded-lg border px-3 py-1.5 text-start ${mode === m.value ? "border-accent text-text" : "border-border hover:text-text"}`}
+                  >
+                    <span className="font-medium">{t(m.label)}</span>
+                    <span className="block leading-snug text-muted">{t(m.hint)}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="space-y-1" role="radiogroup" aria-label={t("Reciter")}>
                 {RECITERS.map((r) => (
                   <button
                     key={r.id}
@@ -390,11 +428,7 @@ export function ListenPlayer({
                   </button>
                 ))}
               </div>
-              <div
-                className="flex items-center gap-1.5"
-                role="radiogroup"
-                aria-label={t("Speed")}
-              >
+              <div className="flex items-center gap-1.5" role="radiogroup" aria-label={t("Speed")}>
                 <span>{t("Speed")}</span>
                 {SPEEDS.map((sp) => (
                   <button
@@ -413,8 +447,9 @@ export function ListenPlayer({
               </div>
             </div>
           </details>
-        </>
-      }
+        )}
+      </div>
+      {!fill && line}
     </div>
   );
 
@@ -422,7 +457,8 @@ export function ListenPlayer({
     <>
       {slot && createPortal(controls, slot)}
       <AyahText
-        indices={ayahs}
+        fill={fill}
+        indices={fill ? ayahs.filter((a) => q.pageOf[a] === shownPage) : ayahs}
         active={current ?? (phase === "waiting" ? ayahs[pos] : null)}
         hidden={hidden}
         onPick={(a) => go(ayahs.indexOf(a))}

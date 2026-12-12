@@ -916,7 +916,6 @@ const ar: Dict = {
   "Couldn't play the audio. Check your internet connection.":
     "تعذّر تشغيل الصوت. تحقق من اتصالك بالإنترنت.",
   "Finished. Play again from the start?": "انتهى. هل تريد التشغيل من البداية؟",
-  "Hide text": "إخفاء النص",
   Link: "ربط",
   Listen: "استماع",
   Mode: "الوضع",
@@ -935,7 +934,6 @@ const ar: Dict = {
   Reciter: "القارئ",
   "Repeat after": "ردّد خلفه",
   "Repeat {ayah} from memory. Heard {n}×.": "ردّد {ayah} غيباً. سُمعت {n}×.",
-  "Show text": "إظهار النص",
   "Slow and precise, good for memorizing": "بطيء ومتقن، مناسب للحفظ",
   Speed: "السرعة",
   Hint: "تلميح",
@@ -974,6 +972,7 @@ const ar: Dict = {
   },
   "Said a grey word right? Tap it: next time the app accepts what your phone wrote there.":
     "قلت كلمة رمادية صحيحة؟ اضغط عليها: في المرة القادمة يقبل التطبيق ما كتبه هاتفك هناك.",
+  "Said a grey word right? Tap it to count it.": "قلت كلمة رمادية صحيحة؟ اضغط عليها لتُحسب.",
   "{n} words not heard": {
     zero: "{n} كلمة لم تُسمع",
     one: "كلمة واحدة لم تُسمع",
@@ -1011,8 +1010,6 @@ const ar: Dict = {
   "Continue reciting": "تابع التسميع",
   Finish: "إنهاء",
   "Listen to {ayah}": "استمع إلى {ayah}",
-  "Listening… recite at your normal pace.":
-    "جارٍ الاستماع… سمّع بسرعتك المعتادة.",
   "Starting the microphone…": "جارٍ تشغيل الميكروفون…",
   "The microphone didn't start. Tap it to try again.": "لم يعمل الميكروفون. اضغط عليه للمحاولة مرة أخرى.",
   "Paused. Tap the microphone to continue, or check yourself: ✓✓ for each ayah said right, then tap any word you got wrong.": "متوقف مؤقتًا. اضغط على الميكروفون للمتابعة، أو راجع نفسك: ✓✓ لكل آية قرأتها صحيحة، ثم اضغط على أي كلمة أخطأت فيها.",
@@ -1020,8 +1017,49 @@ const ar: Dict = {
   "Tap if you got it wrong": "اضغط إن أخطأت فيها",
   "Tap the microphone and start reciting. Use the bulb if you get stuck.":
     "اضغط على الميكروفون وابدأ التسميع. استخدم المصباح إن توقفت.",
-  "The text is hidden. Recite from memory.": "النص مخفي. سمّع غيباً.",
   "What the app heard": "ما سمعه التطبيق",
+  "{n} long stops": {
+    zero: "{n} وقفة طويلة",
+    one: "وقفة طويلة واحدة",
+    two: "وقفتان طويلتان",
+    few: "{n} وقفات طويلة",
+    many: "{n} وقفة طويلة",
+    other: "{n} وقفة طويلة",
+  },
+  "{n} wrong last time": {
+    zero: "{n} خطأ في المرة الماضية",
+    one: "خطأ واحد في المرة الماضية",
+    two: "خطآن في المرة الماضية",
+    few: "{n} أخطاء في المرة الماضية",
+    many: "{n} خطأً في المرة الماضية",
+    other: "{n} خطأ في المرة الماضية",
+  },
+  "Red: words you got wrong last time. Tap the microphone and start.":
+    "بالأحمر: كلمات أخطأت فيها في المرة الماضية. اضغط على الميكروفون وابدأ.",
+  "Fixed: {n} words you got wrong last time": {
+    zero: "صُحّحت {n} كلمة أخطأت فيها في المرة الماضية",
+    one: "صُحّحت كلمة أخطأت فيها في المرة الماضية",
+    two: "صُحّحت كلمتان أخطأت فيهما في المرة الماضية",
+    few: "صُحّحت {n} كلمات أخطأت فيها في المرة الماضية",
+    many: "صُحّحت {n} كلمة أخطأت فيها في المرة الماضية",
+    other: "صُحّحت {n} كلمة أخطأت فيها في المرة الماضية",
+  },
+  "Practise these {n} ayahs": {
+    zero: "تدرّب على {n} آية",
+    one: "تدرّب على هذه الآية",
+    two: "تدرّب على هاتين الآيتين",
+    few: "تدرّب على هذه الآيات ({n})",
+    many: "تدرّب على هذه الآيات ({n})",
+    other: "تدرّب على هذه الآيات ({n})",
+  },
+  "Your turn. Tap the microphone and recite.": "دورك الآن. اضغط على الميكروفون وسمّع.",
+  "Listen again": "استمع مرة أخرى",
+  "Test me": "اختبرني",
+  "A random spot in what you know": "موضع عشوائي مما تحفظ",
+  "Carry on from a random spot you know.": "أكمل من موضع عشوائي تحفظه.",
+  "Tap the microphone, then carry on from the green words.": "اضغط على الميكروفون، ثم أكمل من بعد الكلمات الخضراء.",
+  "Another spot": "موضع آخر",
+  "Nothing to test yet. Memorize a few ayahs first.": "لا شيء للاختبار بعد. احفظ بعض الآيات أولاً.",
   "{n} mistakes": {
     zero: "لا أخطاء",
     one: "خطأ واحد",

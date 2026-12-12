@@ -1,9 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { addDays, formatDate, type IsoDate } from "@/core/dates";
+import { addDays, formatDate, localToday, type IsoDate } from "@/core/dates";
 import { useDayLog, useDayLogs, useMeta, usePlan, useToday, useUnits } from "@/data/hooks";
-import { addWaiting, ensureDayLog, extraOptions, forecastFor, q, recordExtra, updateItem } from "@/lib/app";
+import { addWaiting, ensureDayLog, extraOptions, forecastFor, nextSabaq, q, recordExtra, updateItem } from "@/lib/app";
 import type { DayItem, DayLog, MemUnit } from "@/data/types";
 import type { Strength } from "@/core/srs";
 import { activeDatesOf, gains, streaks, totals } from "@/core/stats";
@@ -15,14 +15,31 @@ import { MissedDays } from "@/components/MissedDays";
 import { AccountCard } from "@/components/Account";
 import { TellDashboard } from "@/components/Dashboard";
 import { AI_ENABLED } from "@/lib/ai-client";
+import { readHref, TEST_HREF } from "@/lib/read";
 import { useLang } from "@/i18n/react";
 
-const KIND: Record<DayItem["kind"], { name: string; what: string; d: string }> = {
-  sabaq: { name: "Sabaq", what: "New", d: "M12 5v14M5 12h14" },
-  sabqi: { name: "Sabqi", what: "Recent", d: "M4 12a8 8 0 0113.7-5.7L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 01-13.7 5.7L4 15.5M4 20v-4.5h4.5" },
-  manzil: { name: "Manzil", what: "Older", d: "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5" },
-  reading: { name: "Reading", what: "This week", d: "M12 6.5C10.5 5 8 4.5 4 4.5v13c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-13c-4 0-6.5.5-8 2zM12 6.5v13" },
+const KIND: Record<DayItem["kind"], { name: string; what: string; long: string; d: string }> = {
+  sabaq: { name: "Sabaq", what: "New", long: "New memorization", d: "M12 5v14M5 12h14" },
+  sabqi: {
+    name: "Sabqi",
+    what: "Recent",
+    long: "Recent pages",
+    d: "M4 12a8 8 0 0113.7-5.7L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 01-13.7 5.7L4 15.5M4 20v-4.5h4.5",
+  },
+  manzil: { name: "Manzil", what: "Older", long: "Older pages", d: "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5" },
+  reading: {
+    name: "Reading",
+    what: "This week",
+    long: "This week's surah",
+    d: "M12 6.5C10.5 5 8 4.5 4 4.5v13c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-13c-4 0-6.5.5-8 2zM12 6.5v13",
+  },
 };
+/** Today's parts come in this order: the new portion, then revision, then reading. */
+const ORDER: DayItem["kind"][] = ["sabaq", "sabqi", "manzil", "reading"];
+/** A part's card in the lists. */
+const PART =
+  "flex w-full items-center gap-3 rounded-2xl border border-border bg-surface p-3.5 text-start transition hover:border-accent/40 active:scale-[.99]";
+const MIC = "M12 15a3 3 0 003-3V6a3 3 0 10-6 0v6a3 3 0 003 3zM19 11a7 7 0 01-14 0M12 18v3";
 
 const RATINGS: { value: Strength; label: string; cls: string }[] = [
   { value: "weak", label: "Weak", cls: "bg-danger-soft text-danger" },
@@ -57,13 +74,19 @@ export function MyToday() {
   const finished = useMemo(() => (logs ? finishedDates(logs) : []), [logs]);
   const unitByPage = useMemo(() => new Map((units ?? []).map((u) => [u.page, u])), [units]);
   const extra = useMemo(() => (plan && units && log ? extraOptions(plan.config, units, log) : []), [plan, units, log]);
+  /** Nothing left today: the next new portion, to look over. */
+  const coming = useMemo(
+    () => (plan && units && logs && log?.items.every((i) => i.done) ? nextSabaq(plan.config, units, logs, today) : null),
+    [plan, units, logs, log, today],
+  );
   const [furtherOpen, setFurtherOpen] = useState(false);
 
   if (plan === undefined) return null;
   if (plan === null) return <Welcome />;
 
   const config = plan.config;
-  const items = log?.items ?? [];
+  // In section order (pages added with "Do them today" are at the end of the log).
+  const items = [...(log?.items ?? [])].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
   const doneCount = items.filter((i) => i.done).length;
   const allDone = items.length > 0 && doneCount === items.length;
   const minutes = Math.round(
@@ -84,6 +107,9 @@ export function MyToday() {
   const earned = finished.includes(today) ? finished.indexOf(today) + 1 : finished.length + 1;
 
   const describe = (i: DayItem) => describeItem(i, unitByPage);
+  /** Recite a part straight away: the reader opens on Recite, and your result rates it here. */
+  const reciteHref = (i: DayItem) =>
+    i.kind === "reading" ? null : readHref({ kind: "ayahs", ayahs: ayahsOf(i, unitByPage) }, { item: i.id, date: today }, "recite");
   const firstLeft = items.find((i) => !i.done);
 
   const rate = async (i: DayItem, rating: Strength | null) => {
@@ -111,6 +137,16 @@ export function MyToday() {
   };
 
   const current = items.find((i) => i.id === open);
+  const further = extra.length > 0 && (
+    <button
+      onClick={() => setFurtherOpen(true)}
+      disabled={busy}
+      className="flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-surface px-4 py-3 text-sm font-medium text-accent hover:border-accent/40 disabled:opacity-50"
+    >
+      <Icon d="M12 5v14M5 12h14" small />
+      I memorized further
+    </button>
+  );
 
   return (
     <div className="space-y-4 pt-[calc(1rem+env(safe-area-inset-top))]">
@@ -159,49 +195,70 @@ export function MyToday() {
         </section>
       )}
 
-      {/* Each part of today: tap to open it. */}
-      {items.length > 0 && (
-        <ul className="space-y-2">
-          {items.map((i) => {
-            const d = describe(i);
-            return (
-              <li key={i.id}>
-                <button
-                  onClick={() => setOpen(i.id)}
-                  className="flex w-full items-center gap-3 rounded-2xl border border-border bg-surface p-3.5 text-start transition hover:border-accent/40 active:scale-[.99]"
-                >
-                  <span
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
-                      i.done ? `${ratingDot(i.rating)} text-white dark:text-black` : "bg-accent-soft text-accent"
-                    }`}
-                  >
-                    {i.done ? <Icon d="M5 12l5 5L20 7" w={2.8} small /> : <Icon d={KIND[i.kind].d} small />}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted">
-                      {KIND[i.kind].name} · {KIND[i.kind].what}
-                    </span>
-                    <span className={`block truncate text-[15px] font-medium ${i.done ? "text-muted" : ""}`}>{d.title}</span>
-                    <span className="block text-xs text-muted">{i.done && i.rating ? `${cap(i.rating)} · ${d.detail}` : d.detail}</span>
-                  </span>
-                  <Icon d="M9 5l7 7-7 7" small className="text-muted" />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+      {coming && (
+        <section aria-label="Coming up" className="space-y-2">
+          <div className="flex items-baseline gap-2 px-1 pt-1">
+            <h3 className="text-[15px] font-semibold">
+              {coming.date === addDays(today, 1) ? "Tomorrow" : formatDate(coming.date, { weekday: "long" })}
+            </h3>
+            <span className="text-xs text-muted">Look it over</span>
+          </div>
+          <Link href={readHref({ kind: "ayahs", ayahs: coming.item.ayahs! })} className={PART}>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
+              <Icon d={BOOK} small />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[15px] font-medium">{describe(coming.item).title}</span>
+              <span className="block text-xs text-muted">{describe(coming.item).detail}</span>
+            </span>
+            <Icon d="M9 5l7 7-7 7" small className="text-muted" />
+          </Link>
+        </section>
       )}
 
-      {extra.length > 0 && (
-        <button
-          onClick={() => setFurtherOpen(true)}
-          disabled={busy}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-surface px-4 py-3 text-sm font-medium text-accent hover:border-accent/40 disabled:opacity-50"
-        >
-          <Icon d="M12 5v14M5 12h14" small />
-          I memorized further
-        </button>
-      )}
+      {/* Today's parts by kind (sabaq, sabqi, manzil): tap one to open it. */}
+      {ORDER.map((kind) => {
+        const group = items.filter((i) => i.kind === kind);
+        if (!group.length) return null;
+        const done = group.filter((i) => i.done).length;
+        return (
+          <section key={kind} aria-label={KIND[kind].name} className="space-y-2">
+            <div className="flex items-baseline gap-2 px-1 pt-1">
+              <h3 className="text-[15px] font-semibold">{KIND[kind].name}</h3>
+              <span className="text-xs text-muted">{KIND[kind].long}</span>
+              <span className={`ms-auto text-xs tabular-nums ${done === group.length ? "font-medium text-accent" : "text-muted"}`}>
+                {done === group.length ? "Done" : group.length > 1 ? `${done} of ${group.length} done` : ""}
+              </span>
+            </div>
+            <ul className="space-y-2">
+              {group.map((i) => {
+                const d = describe(i);
+                return (
+                  <li key={i.id}>
+                    <button onClick={() => setOpen(i.id)} className={PART}>
+                      {/* A revision page shows its number; done, how it went. */}
+                      <span
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold tabular-nums ${
+                          i.done ? `${ratingDot(i.rating)} text-white dark:text-black` : "bg-accent-soft text-accent"
+                        }`}
+                      >
+                        {i.done ? <Icon d="M5 12l5 5L20 7" w={2.8} small /> : i.page ?? <Icon d={KIND[i.kind].d} small />}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className={`block truncate text-[15px] font-medium ${i.done ? "text-muted" : ""}`}>{d.title}</span>
+                        <span className="block text-xs text-muted">{i.done && i.rating ? `${cap(i.rating)} · ${d.detail}` : d.detail}</span>
+                      </span>
+                      <Icon d="M9 5l7 7-7 7" small className="text-muted" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            {kind === "sabaq" && further}
+          </section>
+        );
+      })}
+      {!items.some((i) => i.kind === "sabaq") && further}
 
       <Sheet open={furtherOpen} onClose={() => setFurtherOpen(false)} title="How far did you get?">
         <p className="mb-3 text-sm text-muted">
@@ -275,6 +332,7 @@ export function MyToday() {
 
       <nav aria-label="More" className="overflow-hidden rounded-2xl border border-border bg-surface">
         {[
+          { href: TEST_HREF, label: "Test me on a random spot", d: MIC },
           { href: "/read/", label: "Read the Quran", d: BOOK },
           { href: "/progress/", label: "Progress", d: "M5 20v-7M10.5 20V9M16 20V4.5M3 20h18" },
           { href: "/plan/", label: "My plan", d: CAL },
@@ -295,6 +353,7 @@ export function MyToday() {
           title={describe(current).title}
           detail={describe(current).detail}
           ayahs={ayahsOf(current, unitByPage)}
+          reciteHref={reciteHref(current)}
           busy={busy}
           onClose={() => setOpen(null)}
           onGo={(id) => setOpen(id)}
@@ -315,6 +374,7 @@ function Session({
   title,
   detail,
   ayahs,
+  reciteHref,
   busy,
   onClose,
   onGo,
@@ -326,6 +386,8 @@ function Session({
   title: string;
   detail: string;
   ayahs: number[];
+  /** Where to recite it straight away (not for a weekly reading). */
+  reciteHref: string | null;
   busy: boolean;
   onClose: () => void;
   onGo: (id: string) => void;
@@ -380,6 +442,15 @@ function Session({
           <h2 className="text-xl font-semibold leading-snug">{title}</h2>
           <p className="text-xs text-muted">{detail}</p>
           <div className="mt-3 flex gap-2">
+            {reciteHref && (
+              <Link
+                href={reciteHref}
+                className="flex h-9 items-center gap-1.5 rounded-full bg-accent-soft px-3.5 text-sm font-medium text-accent transition active:scale-[.97]"
+              >
+                <Icon d={MIC} small />
+                Recite
+              </Link>
+            )}
             <Toggle on={listening} onClick={() => setListening(!listening)} d="M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13">
               Listen
             </Toggle>
@@ -531,7 +602,7 @@ function Welcome() {
   return (
     <div className="space-y-4 pt-[calc(1.5rem+env(safe-area-inset-top))]">
       <section className="rounded-3xl bg-gradient-to-br from-[#2f6b4f] to-[#3f8a66] p-6 text-white">
-        <p className="text-xs font-semibold uppercase tracking-wider text-white/80">{hijri(new Date().toISOString().slice(0, 10) as IsoDate)}</p>
+        <p className="text-xs font-semibold uppercase tracking-wider text-white/80">{hijri(localToday())}</p>
         <h1 className="mt-1 text-2xl font-semibold">Assalamu alaikum</h1>
         <p className="mt-1 text-sm text-white/85">Sign in to bring your plan and progress here. Or make a new plan.</p>
       </section>

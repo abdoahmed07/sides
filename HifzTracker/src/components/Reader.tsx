@@ -1,18 +1,19 @@
 "use client";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { portionOrder } from "@/audio/recitation";
 import { isRtl, t, tp } from "@/i18n";
 import { useLang } from "@/i18n/react";
 import { q, updateItem } from "@/lib/app";
-import { parseTarget, readHref, type ReadTarget } from "@/lib/read";
+import { parseTarget, readHref, TEST_HREF, type ReadTarget } from "@/lib/read";
 import { useUnits } from "@/data/hooks";
 import { ayahWords } from "@/recite/match";
 import { AyahText, loadText } from "./AyahText";
 import { pagesOf } from "./Mushaf";
 import { ListenPlayer } from "./Listen";
 import { ReciteCheck } from "./ReciteCheck";
+import { TestMe } from "./TestMe";
 
 type Tab = "read" | "listen" | "recite";
 
@@ -73,11 +74,20 @@ export function Reader() {
   // (drawing on the server first would show English, then switch: a "hydration mismatch").
   const inBrowser = useSyncExternalStore(noop, () => true, () => false);
   if (!inBrowser) return null;
+  if (params?.has("test")) return <TestMe />;
   const target = parseTarget(new URLSearchParams(params?.toString() ?? ""));
   if (target.kind === "index") return <QuranIndex />;
   const item = params?.get("item");
   const date = params?.get("date");
-  return <ReaderView key={params?.toString()} target={target} from={item && date ? { item, date } : null} />;
+  const tab = params?.get("tab");
+  return (
+    <ReaderView
+      key={params?.toString()}
+      target={target}
+      from={item && date ? { item, date } : null}
+      firstTab={tab === "listen" || tab === "recite" ? tab : "read"}
+    />
+  );
 }
 
 /** The tab to keep when turning to the next page (the reader starts fresh for each one). */
@@ -85,36 +95,34 @@ let keepTab: Tab | null = null;
 /** Turning back from a surah's first page opens the one before on its last page. */
 let landAtEnd = false;
 
-/** The page you're looking at, when a surah or juz shows several: the first one still filling the screen. */
-function pageInView(): number | undefined {
-  for (const el of document.querySelectorAll<HTMLElement>("[data-page]"))
-    if (el.getBoundingClientRect().bottom > window.innerHeight * 0.4) return Number(el.dataset.page);
-  return undefined;
-}
-
-function ReaderView({ target, from }: { target: Exclude<ReadTarget, { kind: "index" }>; from: { item: string; date: string } | null }) {
+function ReaderView({
+  target,
+  from,
+  firstTab,
+}: {
+  target: Exclude<ReadTarget, { kind: "index" }>;
+  from: { item: string; date: string } | null;
+  /** The tab the link asked for (turning a page keeps the one you're on). */
+  firstTab: Tab;
+}) {
   const router = useRouter();
-  const [tab, setTabState] = useState<Tab>(() => {
-    const k = keepTab ?? "read";
+  const [tab, setTab] = useState<Tab>(() => {
+    const k = keepTab ?? firstTab;
     keepTab = null;
     return k;
   });
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const view = useMemo(() => describe(target), [target]);
-  /** A surah or juz is read a page at a time, like a mushaf: its pages, and the one open. */
-  const pages = useMemo(() => (target.kind === "surah" || target.kind === "juz" ? pagesOf(view.ayahs) : null), [target.kind, view]);
+  /** Read a page at a time, like a mushaf: the pages, and the one open. */
+  const pages = useMemo(() => pagesOf(view.ayahs), [view]);
   const [pageIdx, setPageIdx] = useState(() => {
-    const k = landAtEnd && pages ? pages.length - 1 : 0;
+    const k = landAtEnd ? pages.length - 1 : 0;
     landAtEnd = false;
     return k;
   });
-  /** Where Listen and Recite start: the page you were reading. */
-  const [seenPage, setSeenPage] = useState(target.kind === "page" ? target.page : undefined);
-  const startPage = pages ? pages[pageIdx] : seenPage;
-  const setTab = (k: Tab) => {
-    if (tab === "read" && k !== "read" && !pages) setSeenPage(pageInView() ?? seenPage);
-    setTabState(k);
-  };
+  /** Listen and Recite start on the page open, and it follows them to where they got to. */
+  const startPage = pages[pageIdx];
+  const follow = useCallback((p: number) => setPageIdx((k) => (pages.includes(p) ? pages.indexOf(p) : k)), [pages]);
   useEffect(() => {
     if (target.kind !== "ayahs") saveLastRead(target);
   }, [target]);
@@ -136,18 +144,14 @@ function ReaderView({ target, from }: { target: Exclude<ReadTarget, { kind: "ind
     if (view.prev) router.prefetch(view.prev);
     if (view.next) router.prefetch(view.next);
   }, [router, view]);
-  // In a surah or juz, turning goes page by page, and on into the next (or back into the one before).
-  const paging = !!pages && tab === "read";
+  // Reading, turning goes page by page, and on into the next surah or juz (or back into the one before).
+  const paging = tab === "read";
   const canTurn = (dir: "prev" | "next") =>
-    paging ? (dir === "next" ? pageIdx < pages!.length - 1 || !!view.next : pageIdx > 0 || !!view.prev) : !!view[dir];
+    paging ? (dir === "next" ? pageIdx < pages.length - 1 || !!view.next : pageIdx > 0 || !!view.prev) : !!view[dir];
   const turn = (dir: "prev" | "next") => {
     if (paging) {
       const k = pageIdx + (dir === "next" ? 1 : -1);
-      if (k >= 0 && k < pages!.length) {
-        setPageIdx(k);
-        window.scrollTo({ top: 0 });
-        return;
-      }
+      if (k >= 0 && k < pages.length) return setPageIdx(k);
       landAtEnd = dir === "prev";
     }
     go(view[dir]);
@@ -167,7 +171,7 @@ function ReaderView({ target, from }: { target: Exclude<ReadTarget, { kind: "ind
   // On a page, a swipe turns it: to the right for the next page, as in a mushaf.
   const touch = useRef<{ x: number; y: number; at: number } | null>(null);
   const swipe =
-    (target.kind === "page" || pages) && tab === "read"
+    tab === "read"
       ? {
           onTouchStart: (e: React.TouchEvent) => {
             const p = e.touches[0];
@@ -198,94 +202,94 @@ function ReaderView({ target, from }: { target: Exclude<ReadTarget, { kind: "ind
     if (target.kind === "juz") return t("Juz {n}", { n: target.juz + d });
     return dir === "next" ? t("Next") : t("Previous");
   };
-  const atEdge = (dir: "prev" | "next") => !paging || (dir === "next" ? pageIdx === pages!.length - 1 : pageIdx === 0);
+  const atEdge = (dir: "prev" | "next") => !paging || (dir === "next" ? pageIdx === pages.length - 1 : pageIdx === 0);
   const label = (dir: "prev" | "next") =>
     target.kind === "page" || !atEdge(dir) ? (dir === "next" ? t("Next page") : t("Previous page")) : neighbour(dir);
   const nextLabel = label("next");
   const prevLabel = label("prev");
-  const subtitle = paging
-    ? `${t("Page {n}", { n: pages![pageIdx] })} · ${t("{n} of {total}", { n: pageIdx + 1, total: pages!.length })}`
-    : view.subtitle;
+  /** On a wide screen, a tall button each side of the page to turn it (the next page is to the left). */
+  const side = (dir: "prev" | "next") => (
+    <button
+      onClick={() => turn(dir)}
+      disabled={!canTurn(dir)}
+      aria-label={dir === "next" ? nextLabel : prevLabel}
+      title={dir === "next" ? nextLabel : prevLabel}
+      className="hidden w-12 shrink-0 items-center justify-center rounded-xl text-muted/60 transition hover:bg-surface-2/50 hover:text-text disabled:invisible md:flex"
+    >
+      <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d={arrow(dir)} />
+      </svg>
+    </button>
+  );
+  // The page open, whichever tab (Listen and Recite turn it as they go).
+  const subtitle =
+    pages.length > 1
+      ? `${t("Page {n}", { n: pages[pageIdx] })} · ${t("{n} of {total}", { n: pageIdx + 1, total: pages.length })}`
+      : view.subtitle;
 
   return (
-    <div className="reader-wide">
-      <div className="sticky top-[env(safe-area-inset-top)] z-20 -mx-4 border-b border-border bg-bg/95 px-4 pb-2 pt-2 backdrop-blur sm:top-[57px]">
-        <div className="flex items-center gap-1">
+    <div className="reader-screen fixed inset-0 z-40 flex flex-col bg-bg">
+      <header className="shrink-0 border-b border-border bg-surface pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto flex h-12 max-w-[54rem] items-center gap-1 px-1.5 sm:px-3">
           <IconLink onClick={back} label={t("Back")} path={isRtl() ? "M9 6l6 6-6 6" : "M15 6l-6 6 6 6"} />
-          <div className="min-w-0 flex-1 px-1">
-            <h1 className="truncate font-semibold">{view.title}</h1>
+          <div className="min-w-0 flex-1 px-1 leading-tight">
+            <h1 className="truncate text-[15px] font-semibold">{view.title}</h1>
             <p className="truncate text-xs text-muted">{subtitle}</p>
+          </div>
+          <div className="flex shrink-0 gap-0.5 rounded-lg bg-surface-2 p-0.5" role="tablist">
+            {(
+              [
+                ["read", t("Read"), "M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 5v16"],
+                ["listen", t("Listen"), "M3 14v-2a9 9 0 0118 0v2M3 14a2 2 0 012-2h1v7H5a2 2 0 01-2-2zM21 14a2 2 0 00-2-2h-1v7h1a2 2 0 002-2z"],
+                ["recite", t("Recite"), "M12 15a3 3 0 003-3V6a3 3 0 10-6 0v6a3 3 0 003 3zM19 11a7 7 0 01-14 0M12 18v3"],
+              ] as [Tab, string, string][]
+            ).map(([k, label, icon]) => (
+              <button
+                key={k}
+                role="tab"
+                aria-selected={tab === k}
+                aria-label={label}
+                title={label}
+                onClick={() => setTab(k)}
+                className={`flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium transition ${
+                  tab === k ? "bg-surface text-text shadow-sm" : "text-muted hover:text-text"
+                }`}
+              >
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d={icon} />
+                </svg>
+                <span className="hidden sm:inline">{label}</span>
+              </button>
+            ))}
           </div>
           {/* Next on the left in both languages (in Arabic the row already runs right to left). */}
           {!isRtl() && <IconLink onClick={() => turn("next")} disabled={!canTurn("next")} label={nextLabel} path={arrow("next")} />}
           <IconLink onClick={() => turn("prev")} disabled={!canTurn("prev")} label={prevLabel} path={arrow("prev")} />
           {isRtl() && <IconLink onClick={() => turn("next")} disabled={!canTurn("next")} label={nextLabel} path={arrow("next")} />}
         </div>
-        <div className="mt-2 grid grid-cols-3 gap-1 rounded-xl bg-surface-2 p-1" role="tablist">
-          {(
-            [
-              ["read", t("Read"), "M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 5v16"],
-              ["listen", t("Listen"), "M3 14v-2a9 9 0 0118 0v2M3 14a2 2 0 012-2h1v7H5a2 2 0 01-2-2zM21 14a2 2 0 00-2-2h-1v7h1a2 2 0 002-2z"],
-              ["recite", t("Recite"), "M12 15a3 3 0 003-3V6a3 3 0 10-6 0v6a3 3 0 003 3zM19 11a7 7 0 01-14 0M12 18v3"],
-            ] as [Tab, string, string][]
-          ).map(([k, label, icon]) => (
-            <button
-              key={k}
-              role="tab"
-              aria-selected={tab === k}
-              onClick={() => setTab(k)}
-              className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-medium transition ${
-                tab === k ? "bg-surface text-text shadow-sm" : "text-muted hover:text-text"
-              }`}
-            >
-              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d={icon} />
-              </svg>
-              {label}
-            </button>
-          ))}
-        </div>
-        {/* Listen and Recite put their controls here, so they stay in view while the text scrolls. */}
-        <div ref={setSlot} />
+      </header>
+
+      {/* The page, as big as fits. */}
+      <div
+        className={`mx-auto flex min-h-0 w-full max-w-[54rem] flex-1 flex-col px-1.5 pt-2 sm:px-4 sm:pt-3 ${
+          tab === "read" ? "pb-[calc(0.5rem+env(safe-area-inset-bottom))] sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))]" : "pb-2"
+        }`}
+        {...swipe}
+      >
+        {tab === "read" && (
+          <div className="flex min-h-0 flex-1 gap-2">
+            {side(isRtl() ? "prev" : "next")}
+            <AyahText fill indices={view.ayahs.filter((a) => q.pageOf[a] === pages[pageIdx])} />
+            {side(isRtl() ? "next" : "prev")}
+          </div>
+        )}
+        {tab === "listen" && <ListenPlayer fill indices={view.ayahs} slot={slot} startPage={startPage} onPage={follow} />}
+        {tab === "recite" && <ReciteCheck ayahs={view.ayahs} slot={slot} onRate={onRate} startPage={startPage} onPage={follow} />}
       </div>
 
-      <div className="pt-4" {...swipe}>
-        {tab === "read" && <AyahText indices={pages ? view.ayahs.filter((a) => q.pageOf[a] === pages[pageIdx]) : view.ayahs} />}
-        {tab === "listen" && <ListenPlayer indices={view.ayahs} slot={slot} startPage={startPage} />}
-        {tab === "recite" && <ReciteCheck ayahs={view.ayahs} slot={slot} onRate={onRate} startPage={startPage} />}
-      </div>
-
-      {tab === "read" && (canTurn("prev") || canTurn("next")) && (
-        // Big buttons under the page; the row runs right to left, so the next page is on the left.
-        <div dir="rtl" className="mt-4 grid grid-cols-2 gap-2">
-          <PageButton onClick={() => turn("prev")} disabled={!canTurn("prev")} label={prevLabel} path={arrow("prev")} />
-          <PageButton onClick={() => turn("next")} disabled={!canTurn("next")} label={nextLabel} path={arrow("next")} />
-        </div>
-      )}
+      {/* Listen and Recite put their controls here, at the bottom where a thumb reaches them. */}
+      <div ref={setSlot} className="shrink-0 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] empty:hidden" />
     </div>
-  );
-}
-
-function PageButton({ onClick, disabled, label, path }: { onClick: () => void; disabled: boolean; label: string; path: string }) {
-  const icon = (
-    <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d={path} />
-    </svg>
-  );
-  const next = path.startsWith("M15");
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      dir={isRtl() ? "rtl" : "ltr"}
-      className={`flex items-center gap-2 rounded-2xl border border-border bg-surface px-4 py-3.5 text-sm font-medium transition hover:bg-surface-2 active:scale-[0.98] disabled:invisible ${
-        next ? "justify-start" : "justify-end"
-      }`}
-    >
-      {next && icon}
-      {label}
-      {!next && icon}
-    </button>
   );
 }
 
@@ -413,6 +417,23 @@ function QuranIndex() {
           <span className="min-w-0 flex-1">
             <span className="block text-xs text-muted">{t("Continue where you left off")}</span>
             <span className="block truncate text-sm font-medium">{lastTitle}</span>
+          </span>
+          <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-muted rtl:rotate-180" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M9 6l6 6-6 6" />
+          </svg>
+        </Link>
+      )}
+
+      {(units?.length ?? 0) > 0 && (
+        <Link href={TEST_HREF} className="flex items-center gap-3 rounded-2xl border border-border bg-surface p-3 hover:bg-surface-2">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent" aria-hidden>
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 15a3 3 0 003-3V6a3 3 0 10-6 0v6a3 3 0 003 3zM19 11a7 7 0 01-14 0M12 18v3" />
+            </svg>
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-medium">{t("Test me")}</span>
+            <span className="block truncate text-xs text-muted">{t("Carry on from a random spot you know.")}</span>
           </span>
           <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-muted rtl:rotate-180" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M9 6l6 6-6 6" />

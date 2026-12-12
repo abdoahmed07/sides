@@ -23,4 +23,10 @@ describe("reader links", () => {
       "/read/?a=6230-6231&item=sabaq&date=2026-11-23",
     );
   });
+
+  it("a link can open straight on Recite", () => {
+    expect(readHref({ kind: "page", page: 15 }, { item: "sabqi-15", date: "2026-12-11" }, "recite")).toBe(
+      "/read/?page=15&item=sabqi-15&date=2026-12-11&tab=recite",
+    );
+  });
 });

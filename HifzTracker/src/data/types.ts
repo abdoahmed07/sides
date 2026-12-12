@@ -37,6 +37,8 @@ export type DayLog = {
   note: string | null;
   /** Pages that were due but wait for the next days, so the day stays about its usual size. */
   waiting?: number[];
+  /** Which rules for the new portion built it (`RULES`, lib/app.ts); missing: the first ones. */
+  rules?: number;
 };
 
 export type ChatMessage = { role: "user" | "assistant"; text: string; at: string; proposalId?: string };
@@ -90,6 +92,7 @@ export const BackupSchema = z.object({
       items: z.array(z.any()),
       note: z.string().nullable(),
       waiting: z.array(z.number()).optional(),
+      rules: z.number().optional(),
     }),
   ),
   chats: z.array(z.any()),

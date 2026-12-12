@@ -2,7 +2,7 @@
  * App services: glue between storage (Repo), the pure core and the UI.
  * Every multi-step write goes through repo.commit so it is atomic.
  */
-import { addDays, nextRamadanStart, weekdayOf, type IsoDate } from "@/core/dates";
+import { addDays, localToday, nextRamadanStart, weekdayOf, type IsoDate } from "@/core/dates";
 import { memorizeNew, markPrior, unmark } from "@/core/memorize";
 import type { Forecast } from "@/core/plan/engine";
 import {
@@ -20,6 +20,7 @@ import { pagesLabel, totals } from "@/core/stats";
 import { repo } from "@/data/dexie";
 import type { DayItem, DayLog, PlanVersion } from "@/data/types";
 import { t, tx } from "@/i18n";
+import { afterReciting, type Missed, type Went } from "@/recite/missed";
 import { waitForFirstSync } from "@/sync/sync";
 
 /** A saved plan-version note in the active language (notes are stored in English). */
@@ -176,6 +177,12 @@ function syncReadings(log: DayLog, config: PlanConfig): DayLog | null {
 }
 
 /**
+ * Goes up when the rules for a new portion change (`takePortion`). A day built by older rules, before an
+ * update or on a device that hasn't had it yet, then gets its new portion again, unless it's done.
+ */
+const RULES = 2;
+
+/**
  * Today's log. Created on first view and then frozen, so past days are never
  * rewritten. If the plan changes before anything is ticked, it is rebuilt.
  */
@@ -193,8 +200,19 @@ async function ensureDayLogInner(date: IsoDate): Promise<DayLog | null> {
   const plan = await repo.getActivePlan();
   if (!plan) return null;
   const existing = await repo.getDayLog(date);
-  if (existing && existing.planVersionId === plan.id) return existing;
-  if (existing && existing.items.some((i) => i.done)) {
+  const started = !!existing?.items.some((i) => i.done);
+  if (existing && existing.planVersionId === plan.id) {
+    if (existing.rules === RULES) return existing;
+    // Started: only the new portion, if it isn't done. (Not started: the whole day, below.)
+    if (started) {
+      const { items } = itemsFromDay(plan.config, await repo.getUnits(), date, { lighterSabaq: await lastSabaqWeak(date) });
+      const sabaq = items.find((i) => i.kind === "sabaq");
+      const log = { ...existing, rules: RULES, items: existing.items.map((i) => (i.id === "sabaq" && !i.done && sabaq ? sabaq : i)) };
+      await repo.putDayLog(log);
+      return log;
+    }
+  }
+  if (existing && started) {
     // A started day stays frozen, except that weekly readings follow the plan.
     const synced = syncReadings(existing, plan.config);
     if (!synced) return existing;
@@ -217,18 +235,36 @@ async function ensureDayLogInner(date: IsoDate): Promise<DayLog | null> {
     lighterSabaq: await lastSabaqWeak(date),
     usual: await usualCount(date),
   });
-  const log: DayLog = { date, planVersionId, items, note, ...(waiting.length && { waiting }) };
+  const log: DayLog = { date, planVersionId, items, note, rules: RULES, ...(waiting.length && { waiting }) };
   await repo.putDayLog(log);
   return log;
 }
 
-/** Whether the last new portion before this day (in the last few days) was rated weak. */
-async function lastSabaqWeak(date: IsoDate): Promise<boolean> {
+/** Whether the last new portion before this day (in the last few days) was rated weak. `logOf`: a day's log. */
+function weakBefore(date: IsoDate, logOf: (d: IsoDate) => DayLog | undefined): boolean {
   for (const k of [1, 2, 3]) {
-    const sabaq = (await repo.getDayLog(addDays(date, -k)))?.items.filter((i) => i.kind === "sabaq" && i.done) ?? [];
+    const sabaq = logOf(addDays(date, -k))?.items.filter((i) => i.kind === "sabaq" && i.done) ?? [];
     if (sabaq.length) return sabaq.some((i) => i.rating === "weak");
   }
   return false;
+}
+async function lastSabaqWeak(date: IsoDate): Promise<boolean> {
+  const logs = await Promise.all([1, 2, 3].map((k) => repo.getDayLog(addDays(date, -k))));
+  return weakBefore(date, (d) => logs.find((l) => l?.date === d));
+}
+
+/**
+ * The next new portion after today and the day it's for, to look over once today is done: what that day
+ * would give now. Nothing is saved (the day itself is built when it comes). Null: none within a week.
+ */
+export function nextSabaq(config: PlanConfig, units: MemUnit[], logs: DayLog[], today: IsoDate): { date: IsoDate; item: DayItem } | null {
+  for (let k = 1; k <= 7; k++) {
+    const date = addDays(today, k);
+    const { items } = itemsFromDay(config, units, date, { lighterSabaq: weakBefore(date, (d) => logs.find((l) => l.date === d)) });
+    const item = items.find((i) => i.kind === "sabaq");
+    if (item) return { date, item };
+  }
+  return null;
 }
 
 async function refreshTodayIfUntouched(today: IsoDate) {
@@ -367,6 +403,15 @@ export async function recordExtra(date: IsoDate, endIndex: number) {
   const sabaqEnd = log.items.findLastIndex((i) => i.kind === "sabaq");
   const items = [...log.items.slice(0, sabaqEnd + 1), item, ...log.items.slice(sabaqEnd + 1)];
   await repo.commit({ units, dayLog: { ...log, items } });
+}
+
+/* ---------------- words missed while reciting ---------------- */
+
+/** Remembers the words a recitation missed, and lets go of those said right again (see recite/missed.ts). */
+export async function keepMissed(before: Missed, went: [place: string, Went][]) {
+  const now = (await repo.getMeta<Missed>("missed")) ?? {};
+  const next = afterReciting(now, before, went, localToday());
+  if (JSON.stringify(next) !== JSON.stringify(now)) await repo.setMeta("missed", next);
 }
 
 /* ---------------- AI context (aggregates only) ---------------- */

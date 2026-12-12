@@ -69,6 +69,81 @@ describe("takePortion", () => {
   it("returns nothing with a zero quota", () => {
     expect(takePortion(seq, noneMemorized(), 0, q).indices).toEqual([]);
   });
+
+  /** Every day of a plan, start to finish: each day's ayahs. `m`: what you know before it. */
+  function allDays(s: number[], quota: number, m = noneMemorized()) {
+    const days: number[][] = [];
+    for (let pos = 0; pos < s.length; ) {
+      const p = takePortion(s, m, quota, q, pos);
+      p.indices.forEach((i) => (m[i] = 1));
+      pos = p.endPos;
+      days.push(p.indices);
+    }
+    return days;
+  }
+  const ref = (i: number) => `${q.surahOf[i]}:${q.ayahOf[i]}`;
+
+  it("a page a day is one page, never a page and a couple of ayahs of the next", () => {
+    // Al-Imran's first page has fewer lines (its title), which used to be topped up from the next page.
+    const days = allDays(buildSequence(cfg({ direction: "forward", target: { type: "juz", juz: [3, 4] }, start: { surah: 2, ayah: 253 } }), q), 15);
+    for (const d of days) expect(new Set(d.map((i) => q.pageOf[i])).size).toBe(1);
+    expect(days.some((d) => ref(d[0]) === "3:1")).toBe(true);
+  });
+
+  it("going backwards through Juz 30, a day is whole pages, and a surah's last ayahs over the page go with it", () => {
+    const days = allDays(buildSequence(cfg({ direction: "backward", target: { type: "juz", juz: [30] }, start: { surah: 114, ayah: 1 } }), q), 15);
+    expect([days[0][0], days[0].at(-1)!].map(ref)).toEqual(["114:1", "112:4"]); // page 604, not 111:1–3 as well
+    expect(days.some((d) => ref(d[0]) === "83:1" && ref(d.at(-1)!) === "83:36")).toBe(true);
+  });
+
+  it("after a lighter day, the next one finishes that page and stops there", () => {
+    const s = buildSequence(cfg({ direction: "forward", target: { type: "surah", surahs: [2] }, start: { surah: 2, ayah: 220 } }), q); // page 35
+    const m = noneMemorized();
+    const light = takePortion(s, m, 7, q);
+    light.indices.forEach((i) => (m[i] = 1));
+    const next = takePortion(s, m, 15, q, light.endPos);
+    const page = q.pageOf[light.indices[0]];
+    expect(next.indices.every((i) => q.pageOf[i] === page)).toBe(true);
+    expect(q.pageOf[s[next.endPos]]).toBe(page + 1);
+  });
+
+  it("starting an ayah before a page's end, the day is just that ayah, not the next page as well", () => {
+    // Where an older rule left a plan. Days were then that ayah and all of page 16 (2:101–105).
+    const m = memorizedRange(q.indexOf(2, 1), q.indexOf(2, 100));
+    const p = takePortion(seq, m, 15, q);
+    expect(p.indices.map(ref)).toEqual(["2:101"]);
+    p.indices.forEach((i) => (m[i] = 1));
+    const next = takePortion(seq, m, 15, q, p.endPos);
+    expect([ref(next.indices[0]), ref(next.indices.at(-1)!)]).toEqual(["2:102", "2:105"]); // page 16, whole
+  });
+
+  it("keeps to pages for any daily amount, with parts you know already anywhere", () => {
+    const s = buildSequence(cfg({ direction: "forward", target: { type: "juz", juz: [1, 2, 3] }, start: { surah: 2, ayah: 1 } }), q);
+    for (const quota of [5, 8, 15, 18, 20, 25, 30, 45]) {
+      const known = noneMemorized();
+      s.forEach((i, k) => (known[i] = k % 37 > 30 ? 1 : 0));
+      for (const d of allDays(s, quota, known)) {
+        const pages = [...new Set(d.map((i) => q.pageOf[i]))];
+        const whole = pages.every((p) => d.includes(q.pageRange(p)[0]) && d.includes(q.pageRange(p)[1]));
+        expect(pages.length === 1 || whole, `${quota} lines: ${ref(d[0])}–${ref(d.at(-1)!)}`).toBe(true);
+      }
+    }
+  });
+
+  it("leaves two ayahs of the next page for their own day, even when they'd fit in the daily amount", () => {
+    // 2:108 on is known already: at 20 lines a day, page 16 used to bring 2:106–107 along.
+    const m = memorizedRange(q.indexOf(2, 108), q.indexOf(2, 141));
+    for (let i = q.indexOf(2, 1); i <= q.indexOf(2, 101); i++) m[i] = 1;
+    const p = takePortion(seq, m, 20, q);
+    expect([ref(p.indices[0]), ref(p.indices.at(-1)!)]).toEqual(["2:102", "2:105"]);
+    p.indices.forEach((i) => (m[i] = 1));
+    expect(takePortion(seq, m, 20, q).indices.map(ref)).toEqual(["2:106", "2:107"]);
+  });
+
+  it("going backwards, a long surah's last ayah on the next page doesn't go on top of a whole page", () => {
+    const days = allDays(buildSequence(cfg({ direction: "backward", target: { type: "surah", surahs: [39] }, start: { surah: 39, ayah: 1 } }), q), 15);
+    expect(days.slice(-2).map((d) => [ref(d[0]), ref(d.at(-1)!)])).toEqual([["39:68", "39:74"], ["39:75", "39:75"]]);
+  });
 });
 
 describe("dayIntensity", () => {

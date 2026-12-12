@@ -26,6 +26,8 @@ export type HearingEvents = {
   said?(words: string[]): void;
   /** What was heard for a word settled as not right (to remember if you said it right after all). */
   heard?(index: number, word: string): void;
+  /** You stopped for long before this word, the first one you hadn't said yet (frames.ts only). */
+  stopped?(index: number): void;
   /** For a recording. */
   trace?(kind: string, data?: unknown): void;
 };
@@ -147,11 +149,6 @@ export class Hearing {
     this.waiting = this.pending ? this.settle(false) : this.lastRest;
     this.settledWords = [];
     this.settledAt = [];
-  }
-
-  /** Going on while the session stopped by pausing may still be ending (and is let go): settles what it heard. */
-  catchUp() {
-    if (this.pending) this.waiting = this.settle(false);
   }
 
   /** Settles a step's words, moves on, and returns what's still being heard. */

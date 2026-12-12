@@ -72,3 +72,43 @@ export function PrivacyNote() {
     </p>
   );
 }
+
+/** A round icon button (the bottom bars of Listen and Recite). */
+export function RoundButton({
+  label,
+  onClick,
+  disabled,
+  active,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  /** A toggle that's on. */
+  active?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      aria-pressed={active}
+      title={label}
+      className={`flex h-10 w-10 items-center justify-center rounded-full border transition active:scale-95 disabled:opacity-30 ${active ? "border-accent bg-accent/15 text-accent" : "border-border text-muted hover:text-text"}`}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        className="h-5 w-5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
+        {children}
+      </svg>
+    </button>
+  );
+}

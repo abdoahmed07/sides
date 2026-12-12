@@ -6,6 +6,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
 import { localToday } from "@/core/dates";
+import type { Missed } from "@/recite/missed";
 import { repo } from "./dexie";
 
 export function usePlan() {
@@ -25,6 +26,11 @@ export function useDayLogs() {
 }
 export function useMeta<T>(key: string) {
   return useLiveQuery(() => repo.getMeta<T>(key).then((v) => (v === undefined ? null : v)), [key]);
+}
+const NONE_MISSED: Missed = {};
+/** The words missed while reciting, to mark on their pages (see recite/missed.ts). */
+export function useMissed(): Missed {
+  return useMeta<Missed>("missed") ?? NONE_MISSED;
 }
 export function useCheckins() {
   return useLiveQuery(() => repo.listCheckins(), []);

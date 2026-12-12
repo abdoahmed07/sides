@@ -73,7 +73,7 @@
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --font-sans: var(--font-geist-sans), var(--font-noto-arabic), ui-sans-serif, system-ui, sans-serif;
-  --font-quran: var(--font-amiri-quran), "Amiri Quran", serif;
+  --font-quran: var(--font-quran-text), "Scheherazade New", serif;
 }
 
 html,
@@ -111,29 +111,65 @@ body {
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -12px rgb(0 0 0 / 0.12);
 }
 
-/* The reader: a wider column on big screens, and on phones the page goes edge to edge, so the text is as big as it can be. */
-.mx-auto:has(.reader-wide) {
-  max-width: 54rem;
+/* The reader takes the whole screen, so the page behind it doesn't scroll. Its page is sized to fit, with
+   less room around it (on phones, nearly edge to edge). */
+html:has(.reader-screen) {
+  overflow: hidden;
+}
+.mushaf-sheet.fill {
+  padding: 0.55rem 0.8rem 0.3rem;
 }
 @media (max-width: 639px) {
-  .reader-wide .mushaf-sheet {
-    margin-inline: -0.75rem;
+  .mushaf-sheet.fill {
     border-radius: 0.75rem;
-    padding: 0.6rem 0.45rem 0.45rem;
+    padding: 0.45rem 0.4rem 0.25rem;
   }
 }
 
-/* The surah's name, in a framed band like the headings in a printed mushaf. */
-.surah-band {
-  font-size: 0.9em;
-  line-height: 1.6;
+/* The surah's name in a framed band, like the headings in a printed mushaf: a double frame, a fine rule
+   along the middle, the name in a cartouche over it, and a star at each end. */
+.surah-frame {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 1.5em;
+  padding: 0 0.4em;
+  border: 1px solid color-mix(in oklab, var(--accent) 55%, transparent);
+  border-radius: 0.3em;
+  background: color-mix(in oklab, var(--accent) 6%, var(--page));
+  box-shadow:
+    inset 0 0 0 0.12em var(--page),
+    inset 0 0 0 calc(0.12em + 1px) color-mix(in oklab, var(--accent) 28%, transparent);
+}
+.surah-frame::before {
+  content: "";
+  position: absolute;
+  inset-inline: 1.3em;
+  top: 50%;
+  height: 1px;
+  background: color-mix(in oklab, var(--accent) 35%, transparent);
+}
+.surah-name {
+  position: relative;
+  font-size: 0.86em;
+  line-height: 1.5;
   padding: 0 1.1em;
-  border-radius: 999px;
-  color: var(--accent);
-  background: var(--accent-soft);
-  border: 1px solid color-mix(in oklab, var(--accent) 45%, transparent);
-  box-shadow: 0 0 0 3px var(--page), 0 0 0 4px color-mix(in oklab, var(--accent) 25%, transparent);
   white-space: nowrap;
+  color: var(--accent);
+  background: var(--page);
+  border: 1px solid color-mix(in oklab, var(--accent) 50%, transparent);
+  border-radius: 999px;
+  box-shadow:
+    0 0 0 0.12em var(--page),
+    0 0 0 calc(0.12em + 1px) color-mix(in oklab, var(--accent) 22%, transparent);
+}
+.surah-star {
+  position: relative;
+  width: 0.62em;
+  height: 0.62em;
+  color: color-mix(in oklab, var(--accent) 80%, transparent);
 }
 
 input,

@@ -5,7 +5,7 @@
  *              (the traditional "Juz 30 backwards": An-Nas, Al-Falaq, ...).
  * The sequence is rotated to begin at the configured start ayah.
  */
-import type { QuranIndex } from "../quran";
+import { LINES_PER_PAGE, type QuranIndex } from "../quran";
 import type { MemorizedSelection, PlanConfig, Target } from "./schema";
 
 export function targetIndices(target: Target, q: QuranIndex): number[] {
@@ -65,11 +65,25 @@ export function buildSequence(config: Pick<PlanConfig, "target" | "direction" | 
 
 export type Portion = { indices: number[]; lines: number };
 
+/** Going backwards, a short surah is taken whole when it's less than a third over the day's amount (see `takePortion`). */
+const LITTLE_OVER = 4 / 3;
+
 /**
- * Takes the next daily portion: starting at the first not-yet-memorized ayah
- * at or after `fromPos`, add ayahs in sequence order while that brings the
- * portion closer to `quotaLines` (so the average matches the daily amount;
- * a single ayah longer than the quota is taken alone).
+ * Takes the next daily portion, starting at the first not-yet-memorized ayah
+ * at or after `fromPos`. It keeps to pages: part of one page, or whole pages,
+ * never a page and a couple of ayahs of another.
+ *  - More than a day's amount left on the page: it's split into even days, as
+ *    many as come closest to `quotaLines` (a single ayah longer than that is
+ *    taken alone).
+ *  - Starting partway into a page (after an older, longer portion, or "I
+ *    memorized further"): the rest of that page, so the days line up with
+ *    pages again.
+ *  - Otherwise the page, and with a page or more a day (`quotaLines` / 15,
+ *    rounded), whole pages up to that many. A page you partly know already
+ *    gets a day of its own.
+ *  - Going backwards, surah by surah, surahs start and end partway into pages:
+ *    short ones fill the day up to those pages' lines, and one that is only a
+ *    little longer is taken whole.
  * Stops at a gap (already-memorized ayah) or a jump of more than one page.
  */
 export function takePortion(
@@ -82,32 +96,54 @@ export function takePortion(
   let pos = fromPos;
   while (pos < seq.length && memorized[seq[pos]]) pos++;
   const startPos = pos;
-  const indices: number[] = [];
-  const spans = new Map<number, [number, number]>();
-  let lines = 0;
-  if (quotaLines <= 0) return { indices, lines, startPos, endPos: pos };
-  while (pos < seq.length) {
-    const i = seq[pos];
-    if (memorized[i]) break;
-    const p = q.pageOf[i];
-    if (indices.length) {
-      const prevPage = q.pageOf[indices[indices.length - 1]];
-      if (Math.abs(p - prevPage) > 1) break;
+  if (quotaLines <= 0 || pos >= seq.length) return { indices: [], lines: 0, startPos, endPos: pos };
+  const linesIn = (from: number, to: number) => q.linesOf(seq.slice(from, to));
+  // Where the plan leaves the page of `from` (or meets an ayah already memorized).
+  const pageEnd = (from: number) => {
+    let e = from;
+    while (e < seq.length && !memorized[seq[e]] && q.pageOf[seq[e]] === q.pageOf[seq[from]]) e++;
+    return e;
+  };
+  let end = pageEnd(pos);
+  let lines = linesIn(pos, end);
+  if (lines > quotaLines) {
+    const aim = lines / Math.round(lines / quotaLines);
+    const last = end;
+    end = pos + 1;
+    lines = linesIn(pos, end);
+    while (end < last) {
+      const more = linesIn(pos, end + 1);
+      // Aim for the closest fit: go over only if that lands nearer than stopping short.
+      if (more > aim && more - aim >= aim - lines) break;
+      end++;
+      lines = more;
     }
-    const cur = spans.get(p);
-    const s = q.startLineOf[i];
-    const e = q.endLineOf[i];
-    const nextSpan: [number, number] = cur ? [Math.min(cur[0], s), Math.max(cur[1], e)] : [s, e];
-    const nextLines = lines - (cur ? cur[1] - cur[0] + 1 : 0) + (nextSpan[1] - nextSpan[0] + 1);
-    // Aim for the closest fit: go over the quota only if that lands nearer to it
-    // than stopping short (long ayahs would otherwise make every day too small).
-    if (indices.length && nextLines > quotaLines && nextLines - quotaLines >= quotaLines - lines) break;
-    spans.set(p, nextSpan);
-    lines = nextLines;
-    indices.push(i);
-    pos++;
+    return { indices: seq.slice(pos, end), lines, startPos, endPos: end };
   }
-  return { indices, lines, startPos, endPos: pos };
+  if (pos > 0 && q.pageOf[seq[pos - 1]] === q.pageOf[seq[pos]]) return { indices: seq.slice(pos, end), lines, startPos, endPos: end };
+  // The next pages while they fit, each as far as the plan goes through it (a page cut short by an ayah you know already waits).
+  const room = quotaLines < LINES_PER_PAGE ? quotaLines : Math.round(quotaLines / LINES_PER_PAGE) * LINES_PER_PAGE;
+  while (end < seq.length && !memorized[seq[end]] && Math.abs(q.pageOf[seq[end]] - q.pageOf[seq[end - 1]]) <= 1) {
+    const next = pageEnd(end);
+    const piece = linesIn(end, next);
+    if (lines + piece > room || (next < seq.length && q.pageOf[seq[next]] === q.pageOf[seq[end]])) break;
+    end = next;
+    lines += piece;
+  }
+  // Going backwards: the rest of a surah begun today, when the day isn't whole pages and that's only a little more.
+  const last = seq[end - 1];
+  const surahLast = q.surahRange(q.surahOf[last])[1];
+  const surahEnd = end + surahLast - last;
+  const rest = seq.slice(end, surahEnd);
+  const wholePages = seq[pos] === q.pageRange(q.pageOf[seq[pos]])[0] && last === q.pageRange(q.pageOf[last])[1];
+  if (q.ayahOf[seq[pos]] === 1 && !wholePages && seq[surahEnd - 1] === surahLast && !rest.some((i) => memorized[i])) {
+    const more = q.linesOf(rest);
+    if (lines + more < room * LITTLE_OVER) {
+      end = surahEnd;
+      lines += more;
+    }
+  }
+  return { indices: seq.slice(pos, end), lines, startPos, endPos: end };
 }
 
 export type ContinuationStep = { index: number; lines: number };

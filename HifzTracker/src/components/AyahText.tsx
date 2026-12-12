@@ -2,78 +2,152 @@
 import { useEffect, useMemo } from "react";
 import { q } from "@/lib/app";
 import { portionOrder } from "@/audio/recitation";
-import { t } from "@/i18n";
+import { t, tp } from "@/i18n";
 import { useLang } from "@/i18n/react";
-import { useUnits } from "@/data/hooks";
+import { useMissed, useUnits } from "@/data/hooks";
+import { isMark, piecesOf, wordsOfPieces } from "@/core/quran/mushaf";
+import { placeOf } from "@/recite/heard-as";
 import { MushafPage, pagesOf, toArabicDigits, useMushaf } from "./Mushaf";
 
 export { loadText } from "./Mushaf";
 
+/** A word you got wrong last time (recite/missed.ts), and the bar over it while it's hidden. */
+export const MISSED = "rounded-md underline decoration-danger decoration-dotted decoration-2 underline-offset-8";
+export const MISSED_BAR = "bg-danger/45";
+
 /**
  * Some ayahs as they are in the mushaf: each of their pages whole, line for line, with what isn't part of
  * them shown faintly. With audio: `active` is highlighted (and scrolled to), `hidden` hides the words
- * (for reciting from memory; the page keeps its shape), and tapping an ayah calls `onPick`.
+ * (for reciting from memory; the page keeps its shape), and tapping an ayah calls `onPick`. The words you
+ * got wrong last time are marked.
  */
 export function AyahText({
   indices,
   active = null,
   hidden = false,
   onPick,
+  fill = false,
 }: {
   indices: number[];
   active?: number | null;
   hidden?: boolean;
   onPick?: (ayah: number) => void;
+  /** The ayahs' (first) page alone, sized so it all fits the room it's given (in a flex column). */
+  fill?: boolean;
 }) {
   const data = useMushaf();
   useLang();
   const sorted = useMemo(() => portionOrder(indices, q.surahOf), [indices]);
   const included = useMemo(() => new Set(indices), [indices]);
   const units = useUnits();
+  const missed = useMissed();
+  /** Each ayah's pieces you got wrong last time. */
+  const wrong = useMemo(() => {
+    const out = new Map<number, Set<number>>();
+    if (!data || data === "error" || !Object.keys(missed).length) return out;
+    for (const a of included) {
+      const words = wordsOfPieces(data.text[a]);
+      const mine = piecesOf(data.text[a]).flatMap((piece, k) => (!isMark(piece) && missed[placeOf(a, words[k])] ? [k] : []));
+      if (mine.length) out.set(a, new Set(mine));
+    }
+    return out;
+  }, [data, missed, included]);
   /** How many of each page's ayahs you've memorized. */
   const known = useMemo(() => new Map((units ?? []).map((u) => [u.page, u.ayahs.length])), [units]);
   useEffect(() => {
-    if (active === null) return;
+    // A page that fits the screen needs no scrolling.
+    if (active === null || fill) return;
     document.getElementById(`ayah-${active}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
-  }, [active]);
+  }, [active, fill]);
   if (data === "error") return <p className="text-sm text-danger">{t("Could not load the text.")}</p>;
   if (!data) return <p className="text-sm text-muted">{t("Loading text…")}</p>;
+  const page = (p: number) => ({
+    page: p,
+    data,
+    dim: (a: number) => !included.has(a),
+    ayahClass: (a: number) => (a === active ? "bg-accent-soft" : ""),
+    onPick: onPick ? (a: number) => included.has(a) && onPick(a) : undefined,
+    word: (a: number, k: number, w: string) => {
+      if (!included.has(a)) return w;
+      const bad = wrong.get(a)?.has(k);
+      if (!hidden) return bad ? <span className={MISSED}>{w}</span> : w;
+      return isMark(w.trim()) ? <span className="text-transparent">{w}</span> : <Hidden text={w} className={bad ? MISSED_BAR : undefined} />;
+    },
+  });
+  /** What the marks on a page are, if it has any. */
+  const wrongOn = (p: number) => {
+    const n = [...wrong].reduce((sum, [a, ks]) => sum + (q.pageOf[a] === p ? ks.size : 0), 0);
+    return (
+      n > 0 && (
+        <span className="flex items-center gap-1 normal-case tracking-normal text-danger">
+          <span className="inline-block h-1.5 w-1.5 rounded-full bg-danger" aria-hidden />
+          {tp({ one: "{n} wrong last time", other: "{n} wrong last time" }, n)}
+        </span>
+      )
+    );
+  };
+  /** How much of a page you've memorized, if any. */
+  const badge = (p: number) => {
+    const [first, last] = q.pageRange(p);
+    const have = known.get(p) ?? 0;
+    const all = have >= last - first + 1;
+    return (
+      have > 0 && (
+        <span className={`flex items-center gap-1 normal-case tracking-normal ${all ? "text-accent" : ""}`}>
+          <span className={`inline-block h-1.5 w-1.5 rounded-full ${all ? "bg-accent" : "border border-current"}`} aria-hidden />
+          {all ? t("Memorized") : t("Partly memorized")}
+        </span>
+      )
+    );
+  };
+  if (fill) {
+    const p = pagesOf(sorted)[0];
+    return (
+      <MushafPage
+        {...page(p)}
+        fill
+        footer={
+          <div className="relative flex h-5 items-center justify-center text-[11px] text-muted">
+            <span className="absolute start-0">{badge(p)}</span>
+            <PageNumber page={p} />
+            <span className="absolute end-0">{wrongOn(p)}</span>
+          </div>
+        }
+      />
+    );
+  }
   return (
     <div className="space-y-4">
       {pagesOf(sorted).map((p) => {
         const [first, last] = q.pageRange(p);
         const surahs = [...new Set(Array.from({ length: last - first + 1 }, (_, k) => q.surahOf[first + k]))];
-        const have = known.get(p) ?? 0;
-        const all = have >= last - first + 1;
         return (
-          <section key={p} data-page={p} aria-label={t("page {n}", { n: p })} className="mushaf-sheet">
+          <section key={p} aria-label={t("page {n}", { n: p })} className="mushaf-sheet">
             <p className="mb-2 flex items-baseline justify-between border-b border-accent/15 pb-2 text-[11px] font-medium uppercase tracking-wider text-muted">
               <span>{surahs.map((s) => q.surahName(s)).join(" · ")}</span>
               <span className="flex items-baseline gap-2">
-                {have > 0 && (
-                  <span className={`flex items-center gap-1 normal-case tracking-normal ${all ? "text-accent" : ""}`}>
-                    <span className={`inline-block h-1.5 w-1.5 rounded-full ${all ? "bg-accent" : "border border-current"}`} aria-hidden />
-                    {all ? t("Memorized") : t("Partly memorized")}
-                  </span>
-                )}
+                {wrongOn(p)}
+                {badge(p)}
                 <span>{t("Juz {n}", { n: q.juzOf[first] })}</span>
               </span>
             </p>
-            <MushafPage
-              page={p}
-              data={data}
-              dim={(a) => !included.has(a)}
-              ayahClass={(a) => (a === active ? "bg-accent-soft" : "")}
-              onPick={onPick ? (a) => included.has(a) && onPick(a) : undefined}
-              word={hidden ? (a, _k, w) => (included.has(a) ? <Hidden text={w} /> : w) : undefined}
-            />
-            <p className="mt-2 text-center text-xs text-muted" aria-hidden>
-              <span className="font-[family-name:var(--font-quran)] text-sm">{toArabicDigits(p)}</span>
+            <MushafPage {...page(p)} />
+            <p className="mt-2 text-center text-xs text-muted">
+              <PageNumber page={p} />
             </p>
           </section>
         );
       })}
     </div>
+  );
+}
+
+/** A page's number under it, in the mushaf's digits. */
+export function PageNumber({ page }: { page: number }) {
+  return (
+    <span className="font-[family-name:var(--font-quran)] text-sm leading-none text-muted" aria-hidden>
+      {toArabicDigits(page)}
+    </span>
   );
 }
 

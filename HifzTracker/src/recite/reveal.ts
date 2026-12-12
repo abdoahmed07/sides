@@ -11,6 +11,8 @@
  *    it, so a word that's simply still coming isn't flagged. (When you pause,
  *    what you said is settled, a mistake you stopped on included: see
  *    `align`'s `stopped`.)
+ *  - Marking mistakes, one that isn't sure yet (the Mac's `checking`) shows as
+ *    right until it is, so a word never turns red and then back.
  */
 import type { Alignment, WordStatus } from "./match";
 
@@ -19,7 +21,14 @@ export const FLAG_AFTER = 2;
 /** The last heard word of a live result is shown only when this close (it may be cut off). */
 export const LAST_WORD_SURE = 0.9;
 
-export type Live = { statuses: Alignment["statuses"]; heard: number };
+export type Live = {
+  statuses: Alignment["statuses"];
+  heard: number;
+  /** Words whose mistake isn't sure yet (frames.ts: Whisper hasn't had its say). */
+  checking?: number[];
+  /** Your first phrase, still going: where you seem to have started (frames.ts; sure once the phrase ends). */
+  start?: number;
+};
 
 /**
  * @param settled the words' settled statuses (from earlier parts)
@@ -50,6 +59,7 @@ export function reveal(
       if (ok[k]) rightAfter++;
     }
   }
+  if (!wait) for (const i of live?.checking ?? []) if (status[i] === "wrong" || status[i] === "skipped") status[i] = "correct";
   if (wait) {
     let lastRight = status.length - 1;
     while (lastRight >= 0 && status[lastRight] !== "correct") lastRight--;

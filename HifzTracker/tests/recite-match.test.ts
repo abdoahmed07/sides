@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import text from "../data/quran-text.json";
 import { acceptAt, align, ayahWords, fold, heardKey, hintText, LOOSE_SCORE, quranWords, similarity, suggestRating } from "../src/recite/match";
+import { stretch } from "../src/core/quran/mushaf";
 import { q } from "./helpers";
 
 const quran = text as unknown as string[];
@@ -271,6 +272,9 @@ describe("rating and hints", () => {
     expect(suggestRating(100, 2, 1)).toBe("okay");
     expect(suggestRating(20, 5, 0)).toBe("weak");
     expect(suggestRating(100, 0, 1)).toBe("okay");
+    // No mistakes: one long stop is still strong, a few aren't.
+    expect(suggestRating(100, 0, 0, 1)).toBe("strong");
+    expect(suggestRating(100, 0, 0, 2)).toBe("okay");
   });
 
   it("reveals long words a letter at a time and short words at once", () => {
@@ -280,5 +284,7 @@ describe("rating and hints", () => {
     expect(hintText(word, 2).length).toBeGreaterThan(hintText(word, 1).length);
     expect(hintText(word, 99)).toBe(word);
     expect(hintText("قُلْ", 1)).toBe("قُلْ");
+    // A word the page stretched with kashidas gets the same hints.
+    expect(hintText(stretch(word, 2), 5)).toBe(hintText(word, 5));
   });
 });

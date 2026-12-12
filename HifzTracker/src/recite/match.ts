@@ -7,16 +7,14 @@
  * differences don't count as mistakes.
  */
 
-/** Waqf (pause) signs and other marks that stand alone between words in the Uthmani text. */
-const STANDALONE_MARK = /^[ۖ-ٰۭ࣓-ࣿؐ-ؚ۞۩]+$/;
+import { isMark } from "../core/quran/mushaf";
+
+export { isMark };
 
 /** The words of one ayah as written (for display), without stand-alone pause signs. */
 export function ayahWords(text: string): string[] {
-  return text.split(/\s+/).filter((w) => w && !STANDALONE_MARK.test(w));
+  return text.split(/\s+/).filter((w) => w && !isMark(w));
 }
-
-/** A sign standing on its own in the text (a pause mark, ۞), which isn't one of the words recited. */
-export const isMark = (piece: string): boolean => STANDALONE_MARK.test(piece);
 
 /** One word in a common spelling for comparing Uthmani text with plain Arabic. */
 export function fold(word: string): string {
@@ -702,11 +700,12 @@ export type Rating = "strong" | "okay" | "weak";
 /**
  * A suggested rating from the result: no mistakes and no help → Strong; a few
  * (up to 1 in 20 words, at least 2) → Okay; more → Weak. Each hint counts as
- * half a mistake.
+ * half a mistake. No mistakes, but a few long stops (2 or more) → Okay, as the
+ * guide says.
  */
-export function suggestRating(words: number, mistakes: number, hints: number): Rating {
+export function suggestRating(words: number, mistakes: number, hints: number, stops = 0): Rating {
   const score = mistakes + hints / 2;
-  if (score === 0) return "strong";
+  if (score === 0) return stops > 1 ? "okay" : "strong";
   if (score <= Math.max(2, words / 20)) return "okay";
   return "weak";
 }
@@ -717,7 +716,8 @@ export function suggestRating(words: number, mistakes: number, hints: number): R
  */
 export function hintText(word: string, presses: number): string {
   if (presses <= 0) return "";
-  const letters = [...word.matchAll(/[ء-يٱ][ً-ٰٟۖ-ۭ]*/g)].map((m) => m[0]);
+  // Kashidas the page stretched the word with (a ـ with no mark on it) aren't letters.
+  const letters = [...word.replace(/\u0640(?![\u064B-\u065F\u0670\u06D6-\u06ED])/g, "").matchAll(/[ء-يٱ][ً-ٰٟۖ-ۭ]*/g)].map((m) => m[0]);
   if (letters.length <= 3 || presses >= letters.length) return word;
   return letters.slice(0, presses).join("") + "…";
 }

@@ -67,6 +67,16 @@ describe("revealing words while reciting", () => {
     const b = reveal(settled, { statuses: align(nas, three, 6, { known }).statuses, heard: three.length });
     expect(shown(b.status).slice(6, 12)).toBe("ssccc.");
   });
+
+  it("shows a mistake that isn't sure yet as right while marking, so it never turns red and back", () => {
+    const settled = pending().map((s, i): WordStatus => (i < 6 ? "correct" : i === 6 ? "wrong" : s));
+    const three = "من شر الوسواس".split(" ");
+    const live = { statuses: align(nas, three, 7, { known }).statuses, heard: three.length };
+    expect(shown(reveal(settled, live).status).slice(6, 12)).toBe("wsccc.");
+    expect(shown(reveal(settled, { ...live, checking: [6, 7] }).status).slice(6, 12)).toBe("ccccc.");
+    // Waiting on each word instead: it shows as not heard either way.
+    expect(reveal(settled, { ...live, checking: [6, 7] }, 0, true)).toEqual(reveal(settled, live, 0, true));
+  });
 });
 
 describe("the phone's speech recognition", () => {
@@ -105,7 +115,7 @@ describe("the phone's speech recognition", () => {
     const problems: SpeechProblem[] = [];
     const ends: number[] = [];
     const s = new WebSpeech({
-      onText: (text, final) => got.push({ text, final }),
+      onText: (text, final) => void got.push({ text, final }),
       onSessionEnd: () => ends.push(1),
       onError: (p) => problems.push(p),
     });

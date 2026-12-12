@@ -1,8 +1,8 @@
 /**
  * Microphone for Recite and check: 16 kHz mono audio, split into parts at the
  * natural pauses (breaths between ayahs). Each finished part goes to
- * `onPart`; while a part is still going, `onPartial` gets it every couple of
- * seconds so words can appear before you pause.
+ * `onPart`; while a part is still going, `onPartial` gets it a few times a
+ * second so words can appear before you pause.
  */
 import { levelOf } from "./level";
 
@@ -18,20 +18,26 @@ export const PAUSE_S = 0.6;
  */
 const STOPPING_S = 0.25;
 /**
- * The longest part, cut mid-flow if you don't pause: long enough for a long ayah in one go (a cut leaves
- * a fragment, like the drawn-out end of a word, that the model can't make sense of on its own). Live
- * checks of a long part stay quick: they re-read only its last seconds (ReciteCheck).
+ * Reciting in one long flow, a part this long ends at the next short breath (STOPPING_S) instead of
+ * waiting for a real pause: its words are checked sooner, and every live look at a growing part takes
+ * longer.
  */
-const MAX_PART_S = 20;
+const SOFT_MAX_S = 6;
+/** The longest part, cut mid-flow if you don't even breathe (the overlap keeps the word at the cut). */
+const MAX_PART_S = 12;
 /** How often the part so far is offered for a live preview (skipped while the model is busy). */
-const PARTIAL_EVERY_S = 0.8;
+const PARTIAL_EVERY_S = 0.3;
 /** Audio kept from just before the voice starts, so the soft start of the first word isn't cut off. */
 const PRE_ROLL_S = 0.4;
 /** The end of each part is repeated at the start of the next, so a word at a cut isn't lost. */
 const OVERLAP_S = 0.8;
 
 export type MicHandlers = {
-  onPart: (audio: Float32Array) => void;
+  /**
+   * `stopped`: it ended because you stopped (right after your last word, not at a pause). `voice`: when your
+   * voice began and ended in it, in seconds since the microphone started.
+   */
+  onPart: (audio: Float32Array, stopped: boolean, voice: [from: number, to: number]) => void;
   /** `stopping`: the voice has just stopped (probably a pause: this one may be the part's last check). */
   onPartial: (audio: Float32Array, stopping: boolean) => void;
   /** 0–1, for a level meter. */
@@ -110,6 +116,10 @@ export class Mic {
   private preRoll: Float32Array[] = [];
   private preRollSamples = 0;
   private tail: Float32Array | null = null;
+  /** Samples heard so far (the microphone's clock), and when the voice began and last sounded in this part. */
+  private clock = 0;
+  private voiceFrom = 0;
+  private voiceTo = 0;
 
   constructor(private h: MicHandlers) {}
 
@@ -183,6 +193,7 @@ export class Mic {
     // noisy one both work, and a long stretch of reciting never starts to count as "silence".
     if (!voice) this.floor = rms < this.floor ? rms : this.floor * 0.98 + rms * 0.02;
     this.h.onLevel?.(levelOf(rms));
+    this.clock += frame.length;
 
     if (!this.speaking && !voice) {
       this.preRoll.push(frame);
@@ -194,6 +205,7 @@ export class Mic {
     if (!this.speaking) {
       // A new part: the end of the previous one (if it just ended), then the moment before the voice.
       this.speaking = true;
+      this.voiceFrom = this.clock - frame.length;
       if (this.tail) this.part.push(this.tail);
       this.part.push(...this.preRoll);
       this.partSamples = this.part.reduce((n, c) => n + c.length, 0);
@@ -204,10 +216,18 @@ export class Mic {
     this.part.push(frame);
     this.partSamples += frame.length;
     this.silentSamples = voice ? 0 : this.silentSamples + frame.length;
-    if (voice) this.offeredAtStop = false;
+    if (voice) {
+      this.offeredAtStop = false;
+      this.voiceTo = this.clock;
+    }
     this.sincePartial += frame.length;
 
-    if (this.silentSamples >= PAUSE_S * RATE || this.partSamples >= MAX_PART_S * RATE) this.endPart();
+    if (
+      this.silentSamples >= PAUSE_S * RATE ||
+      this.partSamples >= MAX_PART_S * RATE ||
+      (this.partSamples >= SOFT_MAX_S * RATE && this.silentSamples >= STOPPING_S * RATE)
+    )
+      this.endPart();
     else if (this.sincePartial >= PARTIAL_EVERY_S * RATE || (!this.offeredAtStop && this.silentSamples >= STOPPING_S * RATE)) {
       const stopping = this.silentSamples >= STOPPING_S * RATE;
       if (stopping) this.offeredAtStop = true;
@@ -216,11 +236,11 @@ export class Mic {
     }
   }
 
-  private endPart() {
+  private endPart(stopped = false) {
     const audio = concat(this.part);
-    if (this.partSamples > 0.3 * RATE) this.h.onPart(audio);
-    // Keep the end for the next part only when it was cut mid-flow (no real pause).
-    this.tail = this.silentSamples < PAUSE_S * RATE ? audio.slice(Math.max(0, audio.length - OVERLAP_S * RATE)) : null;
+    if (this.partSamples > 0.3 * RATE) this.h.onPart(audio, stopped, [this.voiceFrom / RATE, this.voiceTo / RATE]);
+    // Keep the end for the next part only when it was cut mid-word (not at a breath or a pause).
+    this.tail = this.silentSamples < STOPPING_S * RATE ? audio.slice(Math.max(0, audio.length - OVERLAP_S * RATE)) : null;
     this.part = [];
     this.partSamples = 0;
     this.silentSamples = 0;
@@ -231,7 +251,7 @@ export class Mic {
 
   /** Stops listening; whatever was being said is sent as a last part. */
   stop() {
-    if (this.speaking) this.endPart();
+    if (this.speaking) this.endPart(true);
     if (typeof AudioWorkletNode !== "undefined" && this.node instanceof AudioWorkletNode) this.node.port.onmessage = null;
     this.node?.disconnect();
     this.stream?.getTracks().forEach((t) => t.stop());
