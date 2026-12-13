@@ -109,9 +109,10 @@ function frameFor(a) {
   frame.allow = "clipboard-read; clipboard-write; microphone; autoplay; fullscreen; screen-wake-lock";
   frame.addEventListener("load", () => {
     if (!view.hidden) matchTop();
-    // Ticking something off inside an app changes the badges: count again a moment later.
+    // Ticking something off inside an app changes the badges: count again a moment later. And a tap may open another page in it.
+    const used = () => { soonHome(); setTimeout(matchTop, 200); };
     try {
-      for (const ev of ["click", "change", "keyup"]) frame.contentWindow.addEventListener(ev, soonHome, { passive: true });
+      for (const ev of ["click", "change", "keyup"]) frame.contentWindow.addEventListener(ev, used, { passive: true });
     } catch { /* an app from another address */ }
   });
   view.append(frame);
@@ -119,13 +120,15 @@ function frameFor(a) {
   return view;
 }
 
-/** The colour at the top of a page: a bar fixed there (like Hifz's tabs), otherwise the page itself. */
+/** The colour at the top of a page: what's fixed there (Hifz's tabs, the bar over a page of the Quran), otherwise the page itself. */
 function topColor(doc) {
   const win = doc.defaultView;
   const solid = (c) => c && c !== "transparent" && !/rgba\(.*,\s*0\)$/.test(c);
+  let color = null;
   for (let n = doc.elementFromPoint(win.innerWidth / 2, 2); n && n !== doc.body; n = n.parentElement) {
     const cs = win.getComputedStyle(n);
-    if ((cs.position === "fixed" || cs.position === "sticky") && solid(cs.backgroundColor)) return cs.backgroundColor;
+    if (!color && solid(cs.backgroundColor)) color = cs.backgroundColor;
+    if (color && (cs.position === "fixed" || cs.position === "sticky")) return color;
   }
   const body = win.getComputedStyle(doc.body).backgroundColor;
   return solid(body) ? body : win.getComputedStyle(doc.documentElement).backgroundColor;
@@ -143,7 +146,7 @@ function asHex(color) {
   return "#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("");
 }
 
-/** The iPhone paints the strip under the clock in the theme colour, so it follows the app on screen. */
+/** The bar under the clock, and the iPhone's own strip behind the clock, follow the app on screen. */
 function matchTop() {
   let color = getComputedStyle(document.body).backgroundColor;
   const view = [...document.querySelectorAll(".view")].find((v) => !v.hidden && v.id !== "home");
@@ -152,6 +155,7 @@ function matchTop() {
     if (doc?.body) color = topColor(doc);
   } catch { /* an app from another address: keep the dashboard's colour */ }
   color = asHex(color);
+  $("underClock").style.backgroundColor = color;
   document.querySelectorAll('meta[name="theme-color"]').forEach((m) => (m.content = color));
 }
 

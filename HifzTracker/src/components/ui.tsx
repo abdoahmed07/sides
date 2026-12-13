@@ -73,6 +73,50 @@ export function PrivacyNote() {
   );
 }
 
+/** A line icon drawn with one path, on a 24 grid. */
+export function Icon({
+  d,
+  w = 1.9,
+  size = "h-[22px] w-[22px]",
+  fill,
+  className = "",
+}: {
+  d: string;
+  w?: number;
+  size?: string;
+  /** Filled in, instead of lines. */
+  fill?: boolean;
+  className?: string;
+}) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={`${size} shrink-0 ${className}`}
+      fill={fill ? "currentColor" : "none"}
+      stroke="currentColor"
+      strokeWidth={w}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d={d} />
+    </svg>
+  );
+}
+
+/** A small line of capitals over a title. (Arabic letters join, so no space between them.) */
+export const EYEBROW = "font-semibold uppercase tracking-wider rtl:tracking-normal";
+
+/** The green card at the top of Today: the next thing to do, or the day done. */
+export function GreenCard({ children }: { children: ReactNode }) {
+  return (
+    <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#2f6b4f] to-[#3f8a66] p-6 text-white shadow-[0_14px_34px_-16px_rgba(47,107,79,.7)]">
+      <span className="pointer-events-none absolute -end-10 -top-14 h-48 w-48 rounded-full bg-white/10" aria-hidden />
+      <div className="relative">{children}</div>
+    </section>
+  );
+}
+
 /** A round icon button (the bottom bars of Listen and Recite). */
 export function RoundButton({
   label,

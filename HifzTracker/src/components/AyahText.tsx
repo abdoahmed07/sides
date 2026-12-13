@@ -174,7 +174,8 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose} role="presentation">
+    // m-0: in a page with space between its parts (space-y), it would end above the bottom of the screen.
+    <div className="fixed inset-0 z-50 m-0 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose} role="presentation">
       <div
         role="dialog"
         aria-modal="true"

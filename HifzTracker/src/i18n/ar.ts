@@ -31,32 +31,65 @@ const ar: Dict = {
     "لديك خطة بالفعل. قبول خطة جديدة هنا يستبدلها (القديمة تبقى في السجل).",
   "AI planning works when you run the app locally. Use the form instead.":
     "التخطيط بالذكاء الاصطناعي يعمل عند تشغيل التطبيق محلياً. استخدم النموذج بدلاً من ذلك.",
-  "whole surah · about {pages}": "السورة كاملة · حوالي {pages}",
   "page {n}": "صفحة {n}",
   "Page {n}": "صفحة {n}",
   "last day in sabqi": "آخر يوم في المراجعة القريبة",
   "day {day} of {of}": "اليوم {day} من {of}",
   "How?": "كيف؟",
-  "Nothing recent to revise.": "لا يوجد حفظ قريب للمراجعة.",
-  "No older pages due today.": "لا توجد صفحات قديمة للمراجعة اليوم.",
   "I memorized further": "حفظت أكثر",
+  "Good morning": "صباح الخير",
+  "Good afternoon": "مساء الخير",
+  "Good evening": "مساء الخير",
+  "Today's hifz": "ورد اليوم",
+  "Keep going": "أحسنت، واصل",
+  "{n} parts left": { zero: "لم يبقَ شيء", one: "بقي مقطع واحد", two: "بقي مقطعان", few: "بقيت {n} مقاطع", many: "بقي {n} مقطعاً", other: "بقي {n} مقطع" },
+  Start: "ابدأ",
+  Continue: "أكمل",
+  "Coming up": "القادم",
+  Tomorrow: "غداً",
+  "Look it over": "ألقِ نظرة عليه",
+  "{done} of {n} done": "أُنجز {done} من {n}",
+  "New memorization": "آيات اليوم",
+  "Recent pages": "صفحات الأيام الأخيرة",
+  "Older pages": "الصفحات الأقدم",
+  "This week's surah": "سورة هذا الأسبوع",
+  "Whole surah · about {pages}": "السورة كاملة · حوالي {pages}",
+  "{n} more pages are due later.": {
+    zero: "لا صفحات أخرى مؤجلة.",
+    one: "صفحة واحدة أخرى مؤجلة.",
+    two: "صفحتان أخريان مؤجلتان.",
+    few: "{n} صفحات أخرى مؤجلة.",
+    many: "{n} صفحة أخرى مؤجلة.",
+    other: "{n} صفحة أخرى مؤجلة.",
+  },
+  "Do them today": { two: "راجعهما اليوم", other: "راجعها اليوم" },
+  "Your week in review is ready.": "ملخص أسبوعك جاهز.",
+  "See it": "اطّلع عليه",
+  "day streak": { zero: "يوم متتالٍ", one: "يوم متتالٍ", two: "يومان متتاليان", few: "أيام متتالية", many: "يوماً متتالياً", other: "يوم متتالٍ" },
+  "pages memorized": { zero: "صفحة محفوظة", one: "صفحة محفوظة", two: "صفحتان محفوظتان", few: "صفحات محفوظة", many: "صفحة محفوظة", other: "صفحة محفوظة" },
+  "ayahs memorized": { zero: "آية محفوظة", one: "آية محفوظة", two: "آيتان محفوظتان", few: "آيات محفوظة", many: "آية محفوظة", other: "آية محفوظة" },
+  "target reached": "تحقق الهدف",
+  finish: "موعد الانتهاء",
+  More: "المزيد",
+  "Test me on a random spot": "اختبرني في موضع عشوائي",
+  "Read the Quran": "اقرأ القرآن",
+  "My plan": "خطتي",
+  "Part {n} of {total}": "المقطع {n} من {total}",
+  "Hide text": "إخفاء النص",
+  "Memorize it, then recite it from memory. How did it go?": "احفظه ثم سمّعه غيباً. كيف كان الأداء؟",
+  "Recite it from memory. How did it go?": "سمّعها غيباً. كيف كان الأداء؟",
+  "I read it": "قرأتها",
+  Undo: "تراجع",
+  "Skip for now": "تخطّي الآن",
+  "Masha'Allah!": "ما شاء الله!",
+  "Today's hifz is done.": "أنجزت ورد اليوم.",
+  Alhamdulillah: "الحمد لله",
   Today: "اليوم",
   "about {n} min": "حوالي {n} دقيقة",
-  "{done}/{total} done": "{done}/{total} منجز",
   Sabaq: "الحفظ الجديد",
-  New: "جديد",
-  "Memorize this, then recite it from memory before you tick it.":
-    "احفظ هذا، ثم سمّعه غيباً قبل أن تضع علامة الإنجاز.",
   Sabqi: "المراجعة القريبة",
-  "Recite these recent pages from memory, then rate them. Each new page is revised here for {n} days, then moves to Manzil.":
-    "سمّع هذه الصفحات القريبة غيباً، ثم قيّمها. كل صفحة جديدة تُراجَع هنا لمدة {n} أيام، ثم تنتقل إلى المراجعة البعيدة.",
   Manzil: "المراجعة البعيدة",
-  "Recite these older pages from memory, check the text, then rate them.":
-    "سمّع هذه الصفحات القديمة غيباً، وتحقق من النص، ثم قيّمها.",
   Reading: "القراءة",
-  Weekly: "أسبوعياً",
-  "Read from the mushaf; it doesn't count as revision. Tick it when you're done.":
-    "اقرأ من المصحف؛ هذا لا يُحسب مراجعة. ضع علامة الإنجاز عندما تنتهي.",
   "Everything in your target is memorized. Revision continues every day.":
     "كل ما في هدفك محفوظ. المراجعة مستمرة كل يوم.",
   "At this pace you'll finish your target around {date}.":
@@ -100,14 +133,6 @@ const ar: Dict = {
     few: "{n} أسطر",
     many: "{n} سطراً",
     other: "{n} سطر",
-  },
-  "Streak: {n} days.": {
-    zero: "أيام متتالية: {n}.",
-    one: "أيام متتالية: يوم واحد.",
-    two: "أيام متتالية: يومان.",
-    few: "أيام متتالية: {n} أيام.",
-    many: "أيام متتالية: {n} يوماً.",
-    other: "أيام متتالية: {n} يوم.",
   },
   "Last {days} days: **{done} of {n}** pages revised": {
     zero: "آخر {days} يوماً: **{done} من {n}** صفحة تمت مراجعتها",
@@ -159,7 +184,7 @@ const ar: Dict = {
   "of 6236": "من 6236",
   "longest {n}": "الأطول {n}",
   "Estimated finish": "الانتهاء المتوقع",
-  Done: "منتهٍ",
+  Done: "تم",
   target: "الهدف",
   "Mushaf map": "خريطة المصحف",
   "604 pages, right to left as in the mushaf (page 1 top right). Tap a page to read it.":
@@ -318,11 +343,6 @@ const ar: Dict = {
   "Loading text…": "جارٍ تحميل النص…",
   Close: "إغلاق",
   Okay: "مقبول",
-  "Mark {title} as not done": "اجعل {title} غير منجز",
-  "Mark {title} as done": "اجعل {title} منجزاً",
-  "Show the text of {title}": "اعرض نص {title}",
-  "tap to read": "اضغط للقراءة",
-  "How well did it go?": "كيف كان الأداء؟",
   "The words": "المصطلحات",
   "Your day, step by step": "يومك خطوة بخطوة",
   "How to memorize a new portion": "كيف تحفظ وِرداً جديداً",
@@ -354,14 +374,15 @@ const ar: Dict = {
   Cycle: "الدورة",
   "How many days it takes manzil to go through everything you know once.":
     "عدد الأيام التي تحتاجها المراجعة البعيدة لتمرّ على كل ما تحفظه مرة واحدة.",
-  "Do them in this order. Revision first means new material never pushes out what you already know.":
-    "قم بها بهذا الترتيب. البدء بالمراجعة يعني أن الحفظ الجديد لا يزيح ما تحفظه بالفعل.",
-  "**Sabqi:** recite each recent page from memory, then tick it and rate it.":
-    "**المراجعة القريبة:** سمّع كل صفحة قريبة غيباً، ثم ضع علامة الإنجاز وقيّمها.",
-  "**Manzil:** recite today's older pages from memory, check against the text, tick and rate.":
-    "**المراجعة البعيدة:** سمّع صفحات اليوم القديمة غيباً، وقارنها بالنص، ثم ضع علامة الإنجاز وقيّمها.",
-  "**Sabaq:** memorize today's new portion (see below), recite it from memory, then tick it.":
-    "**الحفظ الجديد:** احفظ ورد اليوم الجديد (انظر بالأسفل)، وسمّعه غيباً، ثم ضع علامة الإنجاز.",
+  "Tap **Start** on Today. It takes you through your parts one by one, in this order:":
+    "اضغط **ابدأ** في صفحة اليوم، وستمرّ على مقاطع يومك واحداً تلو الآخر بهذا الترتيب:",
+  "**Sabaq:** memorize today's new portion (see below), recite it from memory, then rate how it went.":
+    "**الحفظ الجديد:** احفظ ورد اليوم الجديد (انظر بالأسفل)، وسمّعه غيباً، ثم قيّم أداءك.",
+  "**Sabqi:** recite each recent page from memory, then rate it.": "**المراجعة القريبة:** سمّع كل صفحة قريبة غيباً، ثم قيّمها.",
+  "**Manzil:** recite today's older pages from memory, check against the text, then rate them.":
+    "**المراجعة البعيدة:** سمّع صفحات اليوم القديمة غيباً، وقارنها بالنص، ثم قيّمها.",
+  "Short on time? Do the revision first, so new material never pushes out what you already know.":
+    "وقتك ضيق؟ ابدأ بالمراجعة، حتى لا يزيح الحفظ الجديد ما تحفظه بالفعل.",
   "Went further than the portion? Tap **I memorized further** and pick the last ayah you reached. Tomorrow continues from there.":
     "تجاوزت الورد؟ اضغط **حفظت أكثر** واختر آخر آية وصلت إليها. يكمل الغد من هناك.",
   "Tap any portion to open its text. The time shown at the top of Today is an estimate; it grows as you know more, because there is more to revise.":
@@ -376,8 +397,8 @@ const ar: Dict = {
     "**آية آية.** اقرأ الآية الأولى نظراً حوالي 5 مرات، ثم سمّعها غيباً حوالي 5 مرات. يمكن تقسيم الآيات الطويلة إلى مقاطع.",
   "**Link as you go.** After each new ayah, recite it together with the ones before it from the start of the portion. This joins them so you don't get stuck between ayahs.":
     "**اربط وأنت تتقدم.** بعد كل آية جديدة، سمّعها مع ما قبلها من بداية الورد. هذا يربطها فلا تتوقف بين الآيات.",
-  "**Recite the whole portion** from memory 3 to 5 times without a mistake. Then it counts as memorized and you can tick it.":
-    "**سمّع الورد كله** غيباً من 3 إلى 5 مرات بلا خطأ. عندها يُعدّ محفوظاً ويمكنك وضع علامة الإنجاز.",
+  "**Recite the whole portion** from memory 3 to 5 times without a mistake. Then it counts as memorized and you can rate it.":
+    "**سمّع الورد كله** غيباً من 3 إلى 5 مرات بلا خطأ. عندها يُعدّ محفوظاً ويمكنك تقييمه.",
   "**Recite it again later** the same day, for example in your prayers or before you sleep. It's much stronger tomorrow if you do.":
     "**سمّعه مرة أخرى لاحقاً** في اليوم نفسه، مثلاً في صلاتك أو قبل النوم. يكون أثبت بكثير في الغد إن فعلت.",
   "Always use the same mushaf layout. Your memory holds where each ayah sits on the page, and that helps when you recite.":
@@ -395,8 +416,8 @@ const ar: Dict = {
     "قيّمها بصدق (انظر بالأسفل). هذا يحدد متى تعود الصفحة.",
   "Best of all is reciting to someone who can follow along: a teacher, a friend, or a family member. If nobody is around, record yourself and check the recording against the text.":
     "الأفضل على الإطلاق أن تسمّع لشخص يتابعك: معلم أو صديق أو أحد أفراد العائلة. إن لم يكن أحد موجوداً، سجّل صوتك وقارن التسجيل بالنص.",
-  "No mistakes, or one tiny slip you corrected yourself. The page waits for its next turn in the manzil round.":
-    "بلا أخطاء، أو زلة صغيرة صححتها بنفسك. تنتظر الصفحة دورها التالي في جولة المراجعة البعيدة.",
+  "No mistakes, or just one on the page, and no more than a long stop or two. The page waits for its next turn in the manzil round.":
+    "بلا أخطاء، أو خطأ واحد فقط في الصفحة، ووقفة طويلة أو وقفتان على الأكثر. تنتظر الصفحة دورها التالي في جولة المراجعة البعيدة.",
   "You had to look, got stuck, or made several mistakes. The page comes back tomorrow.":
     "اضطررت للنظر، أو توقفت، أو أخطأت عدة مرات. الصفحة تعود غداً.",
   "Be honest. If you rate Strong after only reading a page, it waits a whole round and can slip without you noticing. Every page comes back once per manzil cycle, however you rate it.":
@@ -407,8 +428,8 @@ const ar: Dict = {
     "**تأخرت المراجعة؟** الصفحات المتأخرة تأتي أولاً. إن زاد التأخر، يقلل التطبيق الحفظ الجديد إلى النصف أو يجعل اليوم مراجعة فقط حتى تستدرك.",
   "**Travel, exams, Ramadan?** Add them in **Plan → More options** (or tell the assistant). Those days get lighter automatically.":
     "**سفر أو امتحانات أو رمضان؟** أضفها في **الخطة ← خيارات إضافية** (أو أخبر المساعد). تلك الأيام تصبح أخف تلقائياً.",
-  "**Too much or too little?** Use **Adjust plan** on Today. Every change shows the new finish date and time before you accept it.":
-    "**كثير جداً أو قليل جداً؟** استخدم **تعديل الخطة** في صفحة اليوم. كل تغيير يعرض تاريخ الانتهاء الجديد والوقت قبل أن توافق.",
+  "**Too much or too little?** Change your daily amount under **Plan**. You see the new finish date and the time it takes before you save.":
+    "**كثير جداً أو قليل جداً؟** غيّر مقدارك اليومي من **الخطة**. سترى تاريخ الانتهاء الجديد والوقت اللازم قبل أن تضغط «حفظ التغييرات».",
   "Same time every day. Many people find the time after Fajr easiest, when the mind is fresh.":
     "الوقت نفسه كل يوم. كثيرون يجدون الوقت بعد الفجر الأسهل، حين يكون الذهن صافياً.",
   "Short and daily beats long and occasional. A small portion every day lasts longer than a big one once a week.":
@@ -855,14 +876,6 @@ const ar: Dict = {
     many: "آخر {n} يوماً",
     other: "آخر {n} يوم",
   },
-  "{n}-day cycle": {
-    zero: "دورة {n} يوم",
-    one: "دورة يوم",
-    two: "دورة يومين",
-    few: "دورة {n} أيام",
-    many: "دورة {n} يوماً",
-    other: "دورة {n} يوم",
-  },
   "Manzil: the last {n} days": {
     zero: "المراجعة البعيدة: آخر {n} يوم",
     one: "المراجعة البعيدة: آخر يوم",
@@ -942,7 +955,7 @@ const ar: Dict = {
   "Recite and check couldn't start. Check your internet connection and try again.":
     "تعذّر بدء التسميع والتصحيح. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.",
   Recite: "تسميع",
-  "Save as done: {rating}": "احفظ كمنجز: {rating}",
+  "Save as done": "احفظ كمنجز",
   "Saved ✓": "تم الحفظ ✓",
   "Start reciting": "ابدأ التسميع",
   "Suggested rating:": "التقييم المقترح:",
@@ -995,8 +1008,7 @@ const ar: Dict = {
     other: "{n} كلمة خاطئة",
   },
   "Tap if you said it right": "اضغط إن كنت قلتها صحيحة",
-  "Marked wrong but you said it right? Tap the word to correct it.":
-    "عُلِّمت خاطئة لكنك قلتها صحيحة؟ اضغط على الكلمة لتصحيحها.",
+  "Said it right? Tap the word.": "قلتها صحيحة؟ اضغط على الكلمة.",
   "Listening and reciting": "الاستماع والتسميع",
   "Recitation audio streams from EveryAyah (everyayah.com) when you press play.":
     "يُبثّ صوت التلاوة من موقع EveryAyah (everyayah.com) عندما تضغط تشغيل.",
@@ -1005,6 +1017,8 @@ const ar: Dict = {
   "No microphone was found.": "لم يُعثر على ميكروفون.",
   "I can't hear anything. Is the microphone allowed and not muted? Try speaking a little louder.":
     "لا أسمع شيئاً. هل الميكروفون مسموح به وغير مكتوم؟ جرّب أن تتكلم بصوت أعلى قليلاً.",
+  "I can't make out every word. Hold the microphone closer (on a phone it's at the bottom).":
+    "لا أميّز كل الكلمات. قرّب الميكروفون منك (تجده في أسفل الهاتف).",
   "Ayah {n} of {total}": "الآية {n} من {total}",
   "Checking the last part…": "جارٍ التحقق من الجزء الأخير…",
   "Continue reciting": "تابع التسميع",
@@ -1026,6 +1040,30 @@ const ar: Dict = {
     many: "{n} وقفة طويلة",
     other: "{n} وقفة طويلة",
   },
+  "{n} long stops. Strong allows {max}.": {
+    zero: "{n} وقفة طويلة. «قوي» يسمح بـ{max}.",
+    one: "وقفة طويلة واحدة. «قوي» يسمح بـ{max}.",
+    two: "وقفتان طويلتان. «قوي» يسمح بـ{max}.",
+    few: "{n} وقفات طويلة. «قوي» يسمح بـ{max}.",
+    many: "{n} وقفة طويلة. «قوي» يسمح بـ{max}.",
+    other: "{n} وقفة طويلة. «قوي» يسمح بـ{max}.",
+  },
+  "Mistakes in {n} places. Strong allows {max}.": {
+    zero: "أخطاء في {n} موضع. «قوي» يسمح بـ{max}.",
+    one: "خطأ في موضع واحد. «قوي» يسمح بـ{max}.",
+    two: "أخطاء في موضعين. «قوي» يسمح بـ{max}.",
+    few: "أخطاء في {n} مواضع. «قوي» يسمح بـ{max}.",
+    many: "أخطاء في {n} موضعاً. «قوي» يسمح بـ{max}.",
+    other: "أخطاء في {n} موضع. «قوي» يسمح بـ{max}.",
+  },
+  "Mistakes or hints in {n} places. Strong allows {max}.": {
+    zero: "أخطاء أو تلميحات في {n} موضع. «قوي» يسمح بـ{max}.",
+    one: "خطأ أو تلميح في موضع واحد. «قوي» يسمح بـ{max}.",
+    two: "أخطاء أو تلميحات في موضعين. «قوي» يسمح بـ{max}.",
+    few: "أخطاء أو تلميحات في {n} مواضع. «قوي» يسمح بـ{max}.",
+    many: "أخطاء أو تلميحات في {n} موضعاً. «قوي» يسمح بـ{max}.",
+    other: "أخطاء أو تلميحات في {n} موضع. «قوي» يسمح بـ{max}.",
+  },
   "{n} wrong last time": {
     zero: "{n} خطأ في المرة الماضية",
     one: "خطأ واحد في المرة الماضية",
@@ -1044,14 +1082,15 @@ const ar: Dict = {
     many: "صُحّحت {n} كلمة أخطأت فيها في المرة الماضية",
     other: "صُحّحت {n} كلمة أخطأت فيها في المرة الماضية",
   },
-  "Practise these {n} ayahs": {
+  "Practise {n} ayahs": {
     zero: "تدرّب على {n} آية",
-    one: "تدرّب على هذه الآية",
-    two: "تدرّب على هاتين الآيتين",
-    few: "تدرّب على هذه الآيات ({n})",
-    many: "تدرّب على هذه الآيات ({n})",
-    other: "تدرّب على هذه الآيات ({n})",
+    one: "تدرّب على آية واحدة",
+    two: "تدرّب على آيتين",
+    few: "تدرّب على {n} آيات",
+    many: "تدرّب على {n} آية",
+    other: "تدرّب على {n} آية",
   },
+  "Mixed up with {ayah}. Tap to hear it.": "اختلطت عليك بـ{ayah}. اضغط لسماعها.",
   "Your turn. Tap the microphone and recite.": "دورك الآن. اضغط على الميكروفون وسمّع.",
   "Listen again": "استمع مرة أخرى",
   "Test me": "اختبرني",
@@ -1154,8 +1193,6 @@ const ar: Dict = {
   "kept until it's strong": "باقية حتى تثبت",
   "Your next new portion will be lighter, so you can make this one solid.": "سيكون حفظك الجديد التالي أخفّ، لتتمكن من تثبيت هذا.",
   "It comes back tomorrow.": "تعود غداً.",
-  "Done today": "المنجز اليوم",
-  "Your week in review is ready: what you learned and revised.": "ملخص أسبوعك جاهز: ما حفظته وما راجعته.",
   "See your week": "اطّلع على أسبوعك",
   "Manzil goes through your older pages in mushaf order, each once every {days}. A page you rate okay also comes back after 3 days, and one you rate weak the next day, on top of the round.":
     "المراجعة البعيدة تمرّ على صفحاتك القديمة بترتيب المصحف، كل صفحة مرة كل {days}. والصفحة التي تقيّمها مقبولة تعود أيضاً بعد 3 أيام، والضعيفة في اليوم التالي، زيادةً على الدورة.",
@@ -1217,8 +1254,10 @@ const ar: Dict = {
   "How the app works: sabaq, sabqi and manzil, how to memorize and revise, and what each rating does.":
     "كيف يعمل التطبيق: الحفظ الجديد والمراجعة القريبة والبعيدة، وكيف تحفظ وتراجع، وماذا يفعل كل تقييم.",
   "Open the guide": "افتح الدليل",
-  "A few hesitations or small mistakes, but you got through. The page comes back in 3 days.":
-    "بعض التردد أو أخطاء صغيرة، لكنك أكملت. تعود الصفحة بعد 3 أيام.",
+  "A few mistakes (up to four on a page) or many long stops, but you got through. The page comes back in 3 days.":
+    "بعض الأخطاء (أربعة على الأكثر في الصفحة) أو وقفات طويلة كثيرة، لكنك أكملت. تعود الصفحة بعد 3 أيام.",
+  "Recite suggests a rating this way. Wrong words next to each other, or a short ayah you skipped, are one mistake. On less than half a page, Strong means no mistakes.":
+    "هكذا يقترح التسميع التقييم: الكلمات الخاطئة المتجاورة، أو آية قصيرة تخطيتها، خطأ واحد. وفي أقل من نصف صفحة، «قوي» تعني بلا أخطاء.",
   "What a rating changes:": "ما الذي يغيّره التقييم:",
   "**Manzil:** an okay page comes back in 3 days and a weak one tomorrow, on top of that day's pages in the round.":
     "**المراجعة البعيدة:** تعود الصفحة المتوسطة بعد 3 أيام والضعيفة غداً، زيادةً على صفحات ذلك اليوم في الجولة.",
@@ -1272,19 +1311,8 @@ const ar: Dict = {
   "Recite and check uses your browser's speech recognition, and this browser has none.": "التسميع والتصحيح يستخدم خدمة التعرّف على الكلام في المتصفح، وهذا المتصفح لا يوفّرها.",
   "Speech recognition needs an internet connection. Check it and try again.": "التعرّف على الكلام يحتاج إلى اتصال بالإنترنت. تحقّق منه وحاول مرة أخرى.",
   "Your phone's speech recognition isn't available here. On iPhone, turn on Dictation (Settings › General › Keyboard) and open the app in Safari.": "التعرّف على الكلام في هاتفك غير متاح هنا. على الآيفون فعّل الإملاء (الإعدادات › عام › لوحة المفاتيح) وافتح التطبيق في Safari.",
-  "{n} more pages are due, but they wait for the next days so today stays about the size you usually do. New and weak pages come first.": {
-    zero: "لا صفحات أخرى مستحقة.",
-    one: "صفحة أخرى مستحقة، لكنها تنتظر الأيام القادمة كي يبقى يومك بحجمه المعتاد. الجديد والضعيف أولاً.",
-    two: "صفحتان أخريان مستحقتان، لكنها تنتظر الأيام القادمة كي يبقى يومك بحجمه المعتاد. الجديد والضعيف أولاً.",
-    few: "{n} صفحات أخرى مستحقة، لكنها تنتظر الأيام القادمة كي يبقى يومك بحجمه المعتاد. الجديد والضعيف أولاً.",
-    many: "{n} صفحة أخرى مستحقة، لكنها تنتظر الأيام القادمة كي يبقى يومك بحجمه المعتاد. الجديد والضعيف أولاً.",
-    other: "{n} صفحة أخرى مستحقة، لكنها تنتظر الأيام القادمة كي يبقى يومك بحجمه المعتاد. الجديد والضعيف أولاً.",
-  },
-  "Do them today too": "راجعها اليوم أيضاً",
   "**A day too full?** A day stays about the size you usually do. If pages pile up (ones you skipped, or brought back by your ratings), the rest waits for the next days: new and recent pages first, then weak ones, then the manzil round, then okay ones. Today says how many wait, and you can add them anyway.":
     "**يوم مزدحم أكثر من اللازم؟** يبقى يومك بالحجم الذي اعتدته تقريباً. إذا تراكمت الصفحات (ما تخطيته، أو ما أعادته تقييماتك)، ينتظر الباقي الأيام القادمة: الجديد والحديث أولاً، ثم الضعيف، ثم جولة المراجعة البعيدة، ثم المتوسط. تُظهر صفحة اليوم كم صفحة تنتظر، ويمكنك إضافتها رغم ذلك.",
-  "Finish today's list to earn ayah {n} of {total} for your collection.": "أكمل قائمة اليوم لتنال الآية {n} من {total} في مجموعتك.",
-  "Finish today's list to earn today's ayah.": "أكمل قائمة اليوم لتنال آية اليوم.",
   "New in your collection: ayah {n} of {total}": "جديد في مجموعتك: الآية {n} من {total}",
   "Today's ayah": "آية اليوم",
   "{n} days in a row!": {

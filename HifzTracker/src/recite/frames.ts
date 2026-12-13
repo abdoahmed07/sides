@@ -1,25 +1,27 @@
 /**
  * Checking a recitation against the page, letter by letter: the dashboard edition's way (on the Mac).
  *
- * The Quran model there (scripts/hear-server.mjs) doesn't just write down what it heard: for every 20 ms of
- * a phrase it says how likely each letter is. Each phrase is lined up with the page's letters from where you
- * are (CTC alignment: every letter takes at least one moment, in order, with pauses between), and each word
- * gets a score: how far, per moment, the page's letters are from the letters the model heard best there.
+ * The Quran model there (scripts/hear-server.mjs) doesn't just write down what it heard: for each moment of
+ * a phrase, 60 a second, it says how likely each letter is. Each phrase is lined up with the page's letters from
+ * where you are (CTC alignment: every letter takes at least one moment, in order, with pauses between), and each
+ * word gets a score: how far, per moment, the page's letters are from the letters the model heard best there.
  * A word said right scores close to 0; another word in its place, well below.
  *
  * Whisper hears each phrase too, as a second opinion: a word either of them heard right counts as right
  * (`secondOpinion`). Other voices in the room confuse each model in different places. So a mistake isn't
  * sure until Whisper has had its say: until then it shows as right (`checking`, reveal.ts).
  *
- * Tested on your own recitation of 2:1–2:16 (163 words, 20 phrases): the letter model alone flagged 4 words
- * you said, 2 with Whisper's opinion (Whisper's text alone, followed by hearing.ts: 12). In a room with
- * others talking (2:1–2:9, 73 words): 17 alone, 8 with Whisper's opinion. Of words swapped on the page for
- * others, it catches 39 of 40 very different ones and 32 of 40 close ones (33 without Whisper's opinion).
+ * Tested on 17 of your own recitations (1,608 words). At normal loudness it flags 23 of 1,006 words, and 22 of those
+ * were really said differently (the other one: people talking in the room). Said quietly, on a phone: 15 of 602, about
+ * 5 of them really. There the phone's filter for calls has taken out the soft letters, which no rule here can bring
+ * back (hearing the phrase again at other speeds, or averaging those, didn't help either). Of words swapped on the
+ * page for others, it catches 99% of very different ones and 81% of close ones; said quietly, 93% and 53%.
  * The phone edition follows what the phone writes instead (hearing.ts); both tell the recite screen the
  * same things.
  */
 import type { HearingEvents, Settled } from "./hearing";
 import { align, LOOSE_SCORE } from "./match";
+import type { MixUp } from "./mixed";
 import type { Live } from "./reveal";
 import { heardWords } from "./webspeech";
 
@@ -29,47 +31,83 @@ import { heardWords } from "./webspeech";
  */
 export type Frames = { lp: Float32Array; frames: number; tokens: string[]; voice?: [from: number, to: number] };
 
-/** The score a word needs to count as said right (log-probability per moment; 0 is exactly what was heard). */
-export const RIGHT = -0.4;
+/**
+ * How far off a word may be and still count as said right: this much on average (log-probability per moment),
+ * and more the less sure the model is of what it heard in the phrase (you recite quietly, others are talking)…
+ */
+const OFF = 0.4;
+const UNSURE = 3;
+const MOST_OFF = 1;
+/**
+ * …and so may each letter's worth of it (this many moments, 0.13 s), as if the word were no longer than 0.3 s: one
+ * letter said as another, or one too many, gets lost in a long word's average.
+ */
+const LETTER = 8;
+const SHORT = 19;
+/** A word's score is how much of that it used up: 0 is exactly what was heard, and at -1 it still counts as said right. */
+export const RIGHT = -1;
 /** The last word of a live check shows only when this close (it may be cut off mid-word), or right and done. */
-const SURE = -0.1;
+const SURE = -0.25;
 /** Moments (0.2 s) after a phrase's last word that show you've finished it: a breath or a pause. */
-const DONE = 10;
+const DONE = 12;
 /** Moments (2.5 s) of a first phrase by which a start further on is found: if not, it's the surah's opening letters. */
-const OPENING = 125;
+const OPENING = 150;
 /** A phrase may begin this many words back from where you are: a word said again, or the end of the last phrase. */
 const BACK = 3;
 /** At least this share of the letters heard in a phrase must be the page's, or it's something else (a cough, the isti'adha). */
 const PAGE = 0.5;
+/** How much likelier a phrase has to be as the page's words than as other words, to be the page's (log-probability). */
+const CLEARLY = 1.5;
 /** How far back a phrase may begin at all (saying a part again). */
 const FAR_BACK = 12;
-/** What going on further ahead than expected (a skipped word) or further back costs, per word. */
-const JUMP = 1;
+/** What going on further ahead than expected (a skipped word) or further back costs, per word (for so many words at most). */
+const JUMP = 2;
+const FAR = 20;
 /**
  * Seconds of silence before a word that are more than a breath: you had to think of it. Of the 144 pauses in
  * your own recitations, 125 were shorter; the places you got stuck were all longer.
  */
 export const LONG_STOP = 3;
 
+/**
+ * Your voice isn't clear enough when the model is less sure than this of the letters it heard best (their
+ * log-probability: 0 is sure) in your latest phrases. Your own recitations: -0.01 to -0.07, with others
+ * talking -0.15, and two said very quietly -0.20 to -0.29.
+ */
+const UNCLEAR = -0.18;
+/** How many phrases that is, and the least one of them counts (a cough isn't your voice). */
+const LATEST = 4;
+const LEAST_SURE = -0.4;
+
 /** Tokens that aren't letters: pauses, word breaks, harakat and the mushaf's small signs. */
 const BLANK = ["<pad>", "|", "-", "<s>", "</s>", "<unk>", "\u0640", "\u064B", "\u064C", "\u064D", "\u064E", "\u064F", "\u0650", "\u0651", "\u0652", "\u0670", "\u0653", "\u06E5", "\u06E6"];
 const ALIF = ["ا", "أ", "إ", "آ", "ٱ", "\u0670"];
-/** The model's letters that count for a letter of the page (spellings differ: hamza seats, ة/ه, ى/ي). */
+const HAMZA = ["ء", "أ", "إ", "ؤ", "ئ", "آ"];
+/** The model's letters that count for a letter of the page (spellings differ: hamza seats, ة/ه/ت, ى/ي/ا). */
 const SETS: Record<string, string[]> = {
   ا: ALIF,
   ٱ: ALIF,
-  إ: ALIF,
-  آ: ALIF,
-  أ: [...ALIF, "ء"],
-  ء: ["ء", "أ", "إ", "ؤ", "ئ", "آ"],
-  ؤ: ["ؤ", "ء", "و"],
-  ئ: ["ئ", "ء", "ي", "ى"],
+  أ: [...ALIF, ...HAMZA],
+  إ: [...ALIF, ...HAMZA],
+  آ: [...ALIF, ...HAMZA],
+  ء: HAMZA,
+  ؤ: [...HAMZA, "و"],
+  ئ: [...HAMZA, "ي", "ى"],
   ي: ["ي", "ى", "ئ", "ۦ"],
   ى: ["ي", "ى", "ئ", "ۦ"],
+  "\u0649\u0670": ["ى", ...ALIF],
+  // The alif of ًا isn't a letter of its own: said quietly or short, it comes out as a fatha.
+  "\u0627\u0670": ["ى", ...ALIF, "\u064E", "\u064B"],
   و: ["و", "ؤ", "ۥ"],
   ة: ["ة", "ه", "ت"],
+  ت: ["ت", "ة"],
   ه: ["ه", "ة"],
+  // Said very quietly, a ح comes out as a خ (and then a ق sounds nearer to the model: سَبْحًا was heard as سَبْقًا).
+  ح: ["ح", "خ"],
+  "\u0635\u06DC": ["س", "ص"],
 };
+/** After a letter: the model may leave it out (see `lettersOf`). */
+const MAYBE = "?";
 
 /**
  * Stands for a surah's opening letters (الٓمٓ), said by the letters' names, which the model writes every which
@@ -80,27 +118,43 @@ const ANY = "*";
 const ANY_COST = -2;
 
 /**
- * A word of the page → the letters to look for: the mushaf's spelling as it's said (ٱلصَّلَوٰةَ = الصلاة,
- * ذَٰلِكَ = ذالك, ءَامَنُوا۟ = آمنوا), without harakat and signs.
+ * A word of the page → the letters to look for, as the model spells it (plain Arabic), without harakat and signs:
+ * ٱلصَّلَوٰةَ = الصلاة, ذَٰلِكَ = ذالك. Letters that aren't said, or that only one of the spellings has, come with a
+ * "?" (قَالُوا۟ = قالو, شَيْـًٔا = شيئا, إِبْرَٰهِـۧمَ = إبراهيم): heard or not, they're right.
  */
 export function lettersOf(word: string): string[] {
   const w = word
-    .replace(/[\u064B-\u065F]/g, "")
-    .replace(/\u0648\u0670/g, "\u0627") // وٰ = ا
-    .replace(/\u0649\u0670/g, "\u0649") // ىٰ = ى
-    .replace(/\u0670/g, "\u0627") // the dagger alif: ا
-    .replace(/[\u06D6-\u06ED\u0640]/g, "")
-    .replace(/\u0621\u0627/g, "\u0627"); // ءا = آ
-  const letters = [...w].filter((c) => /[\u0621-\u064A\u0671]/.test(c));
+    .replace(/\u0648\u0670/g, "\u0627") // وٰ = ا, while وَٰ is a و and then ا (أَزْوَٰجًا)
+    .replace(/(\u0671\u0644)\u0651/, "$1\u0644?") // ٱلَّيْلِ = الليل
+    .replace(/([\u0627\u0648-\u064A])[\u06DF\u06E0]/g, "$1?") // marked silent: أُو۟لَـٰٓئِكَ, أَنَا۠
+    .replace(/\u0649\u0650(?=[\u06D6-\u06ED]*$)/, "\u0649\u064A?") // يُحْىِ = يحيي
+    .replace(/\u06E5/g, "\u0648?") // small letters: دَاوُۥدَ = داوود
+    .replace(/[\u06E6\u06E7]/g, "\u064A?")
+    .replace(/\u06E8/g, "\u0646?")
+    .replace(/\u0635[\u06DC\u06E3]/g, "\u0635\u06DC") // بَصْۜطَةً = بسطة
+    .replace(/[\u0640\u064B-\u0653\u0656-\u065F\u06D6-\u06DB\u06DD-\u06ED]/g, "")
+    .replace(/\u0654|\u0621(?=[\u0627\u0670])/g, "\u0621?") // a hamza on a stroke, and ءا = آ
+    .replace(/(?<!\u0649)\u0670/g, "\u0627") // the dagger alif: ا
+    .replace(/\u0627$/, /\u064B\u06E2?\u0627$/.test(word) ? "\u0627\u0670" : "\u0649\u0670"); // at the end, ا or ى (رَءَا = رأى), or the alif of ًا
+  const letters = w.match(/[\u0649\u0627]\u0670|\u0635\u06DC|[\u0621-\u064A\u0671]\??/g) ?? [];
   // The opening letters are the only words of the Quran written without harakat.
   return letters.length && !/[\u064B-\u0652]/.test(word) ? [ANY] : letters;
 }
 
 /**
  * One phrase lined up with the page: the words it covered, in order, with their scores, how much of what
- * was heard they explain (the share of its letters heard within them), and the moments after the last word.
+ * was heard they explain (the share of its letters heard within them), the moments before the first word and
+ * after the last one, and how likely the phrase is this way (log-probability, with what beginning there costs).
  */
-export type Fit = { words: { index: number; score: number }[]; first: number; last: number; cover: number; after: number };
+export type Fit = {
+  words: { index: number; score: number }[];
+  first: number;
+  last: number;
+  cover: number;
+  before: number;
+  after: number;
+  likely: number;
+};
 
 function logSumExp(row: Float32Array, ids: number[]): number {
   let m = -Infinity;
@@ -123,6 +177,7 @@ export function fit(f: Frames, letters: string[][], from: number, to: number, co
   const kinds = new Map<string, number>();
   const kindIds: (number[] | null)[] = [];
   const pos: number[] = [];
+  const maybe: boolean[] = [];
   const wordOf: number[] = [];
   const firstPos = new Map<number, number>();
   const lastPos = new Map<number, number>();
@@ -131,12 +186,14 @@ export function fit(f: Frames, letters: string[][], from: number, to: number, co
       if (!kinds.has(c)) {
         kinds.set(c, kindIds.length);
         // A letter the model doesn't write fits anything, like the opening letters.
-        const ids = c === ANY ? [] : idsOf(SETS[c] ?? [c]);
-        kindIds.push(ids.length ? ids : null);
+        const letter = c.replace(MAYBE, "");
+        const ids = c === ANY ? [] : idsOf(SETS[letter] ?? [letter]);
+        kindIds.push(ids.length ? (c === letter ? ids : [...ids, ...blank]) : null);
       }
       if (!firstPos.has(k)) firstPos.set(k, pos.length);
       lastPos.set(k, pos.length);
       pos.push(kinds.get(c)!);
+      maybe.push(c.endsWith(MAYBE));
       wordOf.push(k);
     }
   const N = pos.length;
@@ -149,6 +206,8 @@ export function fit(f: Frames, letters: string[][], from: number, to: number, co
   const best = new Float64Array(T);
   /** Whether the model heard a letter best (not a pause or a haraka). */
   const heardLetter = new Uint8Array(T);
+  let sure = 0;
+  let all = 0;
   const pauseIds = new Set(blank);
   for (let t = 0; t < T; t++) {
     const row = f.lp.subarray(t * V, t * V + V);
@@ -156,6 +215,10 @@ export function fit(f: Frames, letters: string[][], from: number, to: number, co
     for (let i = 1; i < V; i++) if (row[i] > row[m]) m = i;
     best[t] = row[m];
     heardLetter[t] = pauseIds.has(m) ? 0 : 1;
+    if (heardLetter[t]) {
+      sure += best[t];
+      all++;
+    }
     B[t] = logSumExp(row, blank);
     for (let j = 0; j < K; j++) {
       const ids = kindIds[j];
@@ -214,11 +277,15 @@ export function fit(f: Frames, letters: string[][], from: number, to: number, co
   let end = -1;
   for (const i of lastPos.values())
     for (const s of [2 * i + 1, 2 * i + 2]) if (end < 0 || dp[s] > dp[end]) end = s;
+  const likely = dp[end];
   const span = new Map<number, [number, number]>();
   const got = new Float64Array(T);
+  /** Moments that don't count on their own: a letter that may be missing, and the pause a letter needs before the same one again. */
+  const spare = new Uint8Array(T);
   let s = end;
   for (let t = T - 1; t >= 0; t--) {
     got[t] = emit(s, t);
+    spare[t] = (s % 2 ? maybe[(s - 1) / 2] : pos[s / 2 - 1] === pos[s / 2]) ? 1 : 0;
     if (s % 2) {
       const k = wordOf[(s - 1) / 2];
       const sp = span.get(k);
@@ -231,25 +298,43 @@ export function fit(f: Frames, letters: string[][], from: number, to: number, co
     }
     s -= how;
   }
+  const off = Math.min(MOST_OFF, OFF - UNSURE * (all ? sure / all : 0));
   const words = [...span.keys()]
     .sort((a, b) => a - b)
     .map((k) => {
       const [a, b] = span.get(k)!;
-      let sum = 0;
-      for (let t = a; t <= b; t++) sum += got[t] - best[t];
+      const less = Array.from({ length: b - a + 1 }, (_, j) => got[a + j] - best[a + j]);
+      const total = (xs: number[]) => xs.reduce((sum, x) => sum + x, 0);
+      const letter = less.map((x, j) => (spare[a + j] ? 0 : x));
+      const worst = Math.min(...letter.map((_, j) => total(letter.slice(j, j + LETTER))));
       // The opening letters can't be checked letter by letter: said at all, they count.
-      return { index: k, score: letters[k][0] === ANY ? 0 : sum / (b - a + 1) };
+      const score = letters[k][0] === ANY ? 0 : Math.min(total(less) / less.length, worst / SHORT) / off;
+      return { index: k, score };
     });
   if (!words.length) return null;
   const first = words[0].index;
   const last = words[words.length - 1].index;
+  const before = span.get(first)![0];
+  const until = span.get(last)![1];
   let inside = 0;
-  let all = 0;
-  for (let t = 0; t < T; t++) {
-    all += heardLetter[t];
-    if (t >= span.get(first)![0] && t <= span.get(last)![1]) inside += heardLetter[t];
+  for (let t = before; t <= until; t++) inside += heardLetter[t];
+  return { words, first, last, cover: all ? inside / all : 1, before, after: T - 1 - until, likely };
+}
+
+/** How sure the model was of the letters it heard best in a phrase, on average (0: sure). */
+export function sureness({ lp, frames, tokens }: Frames): number {
+  const pauses = new Set(BLANK.map((t) => tokens.indexOf(t)));
+  let sum = 0;
+  let n = 0;
+  for (let t = 0; t < frames; t++) {
+    const row = lp.subarray(t * tokens.length, (t + 1) * tokens.length);
+    let best = 0;
+    for (let i = 1; i < row.length; i++) if (row[i] > row[best]) best = i;
+    if (pauses.has(best)) continue;
+    sum += row[best];
+    n++;
   }
-  return { words, first, last, cover: all ? inside / all : 1, after: T - 1 - span.get(last)![1] };
+  return n ? sum / n : 0;
 }
 
 /**
@@ -261,6 +346,8 @@ export class FrameHearing {
   begun = false;
   start: number | null = null;
   private readonly letters: string[][];
+  /** The page's words last to first: what you surely didn't say, to compare a phrase with (`isPage`). */
+  private readonly backwards: string[][];
   /** Each word's best score so far (said again, the better one counts). */
   private readonly best = new Map<number, number>();
   /** What each settled word was settled as. */
@@ -269,6 +356,10 @@ export class FrameHearing {
   private readonly looks = new Map<number, number>();
   /** Mistakes of phrases whose second opinion is still to come: shown as right until it's in. */
   private readonly checking = new Set<number>();
+  /** The word at which you last went into another ayah (see `untilLeft`). */
+  private leftAt = -2;
+  /** How sure the model was of each of your latest phrases (`sureness`). */
+  private sure: number[] = [];
   /** When you last said something of the page (null: not since the microphone started)… */
   private saidTo: number | null = null;
   /** …and the seconds you've been silent since your last new word. */
@@ -286,6 +377,7 @@ export class FrameHearing {
     private readonly strict = false,
   ) {
     this.letters = expected.map(lettersOf);
+    this.backwards = this.letters.filter((l) => l.length && l[0] !== ANY).reverse();
     this.pointer = from;
   }
 
@@ -294,6 +386,11 @@ export class FrameHearing {
     if (this.begun) return;
     this.pointer = index;
     this.start = index;
+  }
+
+  /** Whether you're hard to hear (you recite quietly, or others are talking). */
+  get unclear(): boolean {
+    return this.sure.length === LATEST && this.sure.reduce((a, b) => a + b) / LATEST < UNCLEAR;
   }
 
   /** How far ahead you may be (and, not started yet, begin). */
@@ -323,14 +420,65 @@ export class FrameHearing {
     return true;
   }
 
-  private fitPhrase(f: Frames): Fit | null {
-    const p = this.pointer;
-    const end = this.reach();
+  /** What it costs a phrase to begin at word `k`, further on than where you are or far back (added to how likely it is). */
+  private cost(k: number): number {
+    const ahead = k - this.pointer;
     // Not started yet: you may begin anywhere on the way (a little further costs a little).
-    if (!this.begun) return fit(f, this.letters, p, end, (k) => -0.1 * (k - p));
-    return fit(f, this.letters, Math.max(0, p - FAR_BACK), end, (k) =>
-      k < p - BACK ? -JUMP * (p - BACK - k) : k > p ? -JUMP * (k - p) : 0,
-    );
+    if (!this.begun) return -0.1 * ahead;
+    return -JUMP * Math.min(FAR, Math.max(0, ahead, -ahead - BACK));
+  }
+
+  private fitPhrase(f: Frames): Fit | null {
+    return fit(f, this.letters, this.begun ? Math.max(0, this.pointer - FAR_BACK) : this.pointer, this.reach(), (k) => this.cost(k));
+  }
+
+  /**
+   * Whether a phrase is the page's at all, or something else (a cough, the isti'adha, people around you). Most of its
+   * letters must be the page's. Going on from where you are, hearing its words right says so (but for a last one
+   * that may be cut off). Otherwise it must be clearly likelier as those words than as any of the page's words in
+   * backward order, which you surely didn't say. So it can tell when no word is heard right, too (you recite very
+   * quietly). Going on past words not said takes two words heard right: a short noise can sound like one word.
+   */
+  private isPage(f: Frames, page: Fit): boolean {
+    const right = page.words.map((w) => w.score >= RIGHT);
+    // From where you are, or where the looks at this phrase so far took you.
+    const on = page.first <= Math.max(this.pointer, ...[...this.looks.keys()].map((k) => k + 1));
+    if (page.cover < PAGE || (!on && right.filter(Boolean).length < 2)) return false;
+    if (this.begun && on && right.every((r, j) => r || (j > 0 && j === right.length - 1))) return true;
+    const first = this.letters[page.first];
+    // Any sound fits the opening letters.
+    if (first[0] === ANY) return true;
+    const said = { ...f, lp: f.lp.subarray(page.before * f.tokens.length), frames: f.frames - page.before };
+    const these = fit(said, this.letters, page.first, page.last + 1, (k) => (k === page.first ? this.cost(k) : null));
+    // Words that begin alike would fit as well.
+    const others = fit(said, this.backwards, 0, this.backwards.length, (k) => (this.backwards[k].join() === first.join() ? null : 0));
+    return !these || !others || these.likely - others.likely >= CLEARLY;
+  }
+
+  /**
+   * A phrase in which you went into another ayah and stayed there (mixed.ts): only what you said before that is
+   * the page's, and the word you left at is a mistake. (The other ayah has words that sound like some further on:
+   * lined up with the page whole, the phrase would take you there.)
+   */
+  private untilLeft(left: MixUp, page: Fit | null): Fit | null {
+    const scores = new Map(page?.words.map((w) => [w.index, w.score]));
+    // Letter by letter is surer than the text: words surely said right are the page's (مُصَدِّقٌ, written مصدقا),
+    // and if the rest was right too, you never left.
+    let at = left.at;
+    while (scores.get(at)! >= SURE) at++;
+    if (at > left.at && page!.words.every((w) => w.index < at || w.score >= RIGHT)) return page;
+    // So were you back by the end, when its last two words are right (the text may have them otherwise).
+    const end = page?.words.slice(-2) ?? [];
+    if (end.length === 2 && end.every((w) => w.index > at && w.score >= RIGHT)) return page;
+    const first = Math.min(at, page?.first ?? at, ...left.said);
+    // Still in the other ayah since the last phrase: that's one mistake, not one for each phrase.
+    if (first === at && (!this.begun || at === this.leftAt + 1)) return null;
+    this.leftAt = at;
+    const words = Array.from({ length: at - first + 1 }, (_, k) => first + k).map((index) => ({
+      index,
+      score: index === at ? -Infinity : (scores.get(index) ?? (left.said.includes(index) ? 0 : -Infinity)),
+    }));
+    return { words, first, last: at, cover: 1, before: 0, after: DONE, likely: 0 };
   }
 
   /**
@@ -341,34 +489,36 @@ export class FrameHearing {
    */
   hearFrames(f: Frames, text: string, final: boolean): ((secondOpinion: string) => void) | undefined {
     const fitted = this.fitPhrase(f);
-    const right = fitted ? fitted.words.filter((w) => w.score >= RIGHT).length : 0;
-    // Nothing of the page in it (a cough, the isti'adha): most of it isn't the page, or no word is right.
-    // Going on past words not said takes two words heard right: a short noise can sound like one word.
-    const r = fitted && fitted.cover >= PAGE && right >= (fitted.first > this.pointer ? 2 : 1) ? fitted : null;
+    const page = fitted && this.isPage(f, fitted) ? fitted : null;
     if (!final) {
       // Each look hears the last seconds of the phrase so far (model-speech.ts), and may line the words it
       // heard before up a little differently. A word shown stays shown (with its best score) until the
       // phrase is settled, so the words on screen don't vanish and come back. The last word of a look counts
       // only when it's surely complete.
-      const words = r ? r.words.filter((w, j) => j < r.words.length - 1 || w.score >= SURE || (w.score >= RIGHT && r.after >= DONE)) : [];
+      const words = page ? page.words.filter((w, j) => j < page.words.length - 1 || w.score >= SURE || (w.score >= RIGHT && page.after >= DONE)) : [];
       if (this.begun || this.placed(words)) for (const w of words) this.looks.set(w.index, Math.max(this.looks.get(w.index) ?? -Infinity, w.score));
       else if (!this.looks.size && f.frames >= OPENING && this.letters[this.pointer]?.[0] === ANY) this.looks.set(this.pointer, 0);
       this.on.live?.(this.view());
       return;
     }
     this.looks.clear();
-    // Whisper's text is lined up from where this phrase began (or where you were), a few words back.
-    const began = r && (!this.begun || r.first < this.pointer) ? r.first : this.pointer;
+    const heard = heardWords(text);
+    if (heard.length > 1) this.sure = [...this.sure, Math.max(LEAST_SURE, sureness(f))].slice(-LATEST);
+    // Whisper's text is lined up from where this phrase began (or where you were).
+    const began = page && (!this.begun || page.first < this.pointer) ? page.first : this.pointer;
+    const left = this.begun || page ? this.on.elsewhere?.(heard, began) : null;
+    const r = left && !left.back ? this.untilLeft(left, page) : page;
     // The phrase's mistakes, sure once Whisper has had its say (called with "" if it heard nothing).
     const held: number[] = [];
     const rescue = (t: string) => {
       const was = this.pointer;
-      this.secondOpinion(t, Math.max(0, began - BACK), held);
+      this.secondOpinion(t, began, held);
       // New words only Whisper heard: what you've been silent for counts from them.
       if (this.pointer > was && f.voice) {
         this.saidTo = Math.max(this.saidTo ?? 0, f.voice[1]);
         this.silent = 0;
       }
+      if (!left && this.begun) this.on.elsewhere?.(heardWords(t), began);
       let sure = false;
       for (const k of held) sure = this.checking.delete(k) || sure;
       if (sure) this.on.live?.(this.view());
@@ -432,10 +582,10 @@ export class FrameHearing {
   }
 
   /**
-   * Whisper's text for a phrase, lined up with the page from word `from`. The words it heard right there
-   * count as right: those flagged, and those after where the letter model got to, one after another from
-   * where you are (you go on from them). It never turns a word wrong. Marking mistakes, it only takes
-   * back the mistakes of its own phrase (`flagged`): one of yours said again later stays a mistake.
+   * Whisper's text for a phrase, lined up with the page from word `from`. The words it heard right there count as
+   * right: those flagged, and those after where the letter model got to, one after another from where you are (you
+   * go on from them). It never turns a word wrong. Marking mistakes, it only takes back the mistakes of its own
+   * phrase (`flagged`): one of yours said again later stays a mistake.
    */
   private secondOpinion(text: string, from: number, flagged: number[]) {
     const heard = heardWords(text);
@@ -477,6 +627,7 @@ export class FrameHearing {
   newSession() {
     this.saidTo = null;
     this.silent = 0;
+    this.sure = [];
   }
   sessionEnded() {}
 
@@ -489,10 +640,18 @@ export class FrameHearing {
     this.pointer = Math.max(this.pointer, index + 1);
   }
 
-  /** For the screen: the phrase being said (each word's best score in its looks), and mistakes not sure yet. */
+  /**
+   * For the screen: the phrase being said (each word's best score in its looks), and mistakes not sure yet. A few
+   * words gone past that no look heard (said too quietly) are like ones heard wrong: they don't hold up the next ones.
+   */
   private view(): Live | null {
     if (!this.looks.size && !this.checking.size) return null;
-    const words = [...this.looks].sort(([a], [b]) => a - b);
+    const seen = [...this.looks].sort(([a], [b]) => a - b);
+    const words = seen.flatMap(([index, score], j): [number, number][] => {
+      const from = j ? seen[j - 1][0] + 1 : this.begun ? this.pointer : index;
+      const missed = index - from <= BACK ? Array.from({ length: Math.max(0, index - from) }, (_, k): [number, number] => [from + k, -Infinity]) : [];
+      return [...missed, [index, score]];
+    });
     const start = this.begun ? undefined : words.find(([, score]) => score >= RIGHT)?.[0];
     return {
       ...(start !== undefined && { start }),

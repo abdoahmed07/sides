@@ -36,6 +36,7 @@ export type Live = {
  * @param start where you started reciting (the words before it aren't part of it)
  * @param wait not marking mistakes: a word not heard right stays hidden (waiting for you to say it
  *   again) until you've gone on and a word after it is heard right; then it shows as not heard
+ * @param given words given to you (the first ones in a test): you may go on from after them
  * @returns what to show per word, and the first word still hidden
  */
 export function reveal(
@@ -43,6 +44,7 @@ export function reveal(
   live: Live | null,
   start = 0,
   wait = false,
+  given: readonly boolean[] = [],
 ): { status: WordStatus[]; next: number } {
   const status = [...settled];
   if (live) {
@@ -66,7 +68,7 @@ export function reveal(
     for (let i = lastRight + 1; i < status.length; i++) if (status[i] === "wrong" || status[i] === "skipped") status[i] = "pending";
   }
   let next = Math.min(start, status.length);
-  while (next < status.length && status[next] !== "pending") next++;
+  while (next < status.length && (status[next] !== "pending" || given[next])) next++;
   for (let i = next + 1; i < status.length; i++) status[i] = "pending";
   return { status, next };
 }

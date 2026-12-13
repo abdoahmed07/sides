@@ -93,7 +93,9 @@ export function ListenPlayer({
   onDone?: () => void;
 }) {
   useLang();
-  const ayahs = useMemo(() => portionOrder(indices, q.surahOf), [indices]);
+  /** Before reciting them: in the order given (an ayah, then the one it was mixed up with). */
+  const asGiven = !!onDone;
+  const ayahs = useMemo(() => (asGiven ? indices : portionOrder(indices, q.surahOf)), [indices, asGiven]);
   const n = ayahs.length;
   const [reciterId, setReciterId] = usePref<string>(
     "hifz:reciter",

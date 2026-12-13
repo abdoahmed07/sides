@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { isRtl, t } from "@/i18n";
 import { useLang } from "@/i18n/react";
 import { q } from "@/lib/app";
-import { useUnits } from "@/data/hooks";
+import { useMeta, useUnits } from "@/data/hooks";
+import type { Missed } from "@/recite/missed";
 import { pickSpot, spotsIn, type Spot } from "@/recite/spot";
 import { loadText } from "./AyahText";
 import { ReciteCheck } from "./ReciteCheck";
@@ -14,6 +15,8 @@ export function TestMe() {
   useLang();
   const router = useRouter();
   const units = useUnits();
+  /** The words you missed last time (not known until they've loaded, and the first spot waits for them). */
+  const missed = useMeta<Missed>("missed");
   const [text, setText] = useState<string[] | null>(null);
   useEffect(() => {
     loadText().then(setText, () => {});
@@ -22,7 +25,7 @@ export function TestMe() {
   const spots = useMemo(() => (units && text ? spotsIn(q, text, units.flatMap((u) => u.ayahs)) : null), [units, text]);
   return (
     <div className="reader-screen fixed inset-0 z-40 flex flex-col bg-bg">
-      <header className="shrink-0 border-b border-border bg-surface pt-[env(safe-area-inset-top)]">
+      <header className="shrink-0 border-b border-border bg-surface pt-[var(--safe-t)]">
         <div className="mx-auto flex h-12 max-w-[54rem] items-center gap-1 px-1.5 sm:px-3">
           <button
             onClick={() => (window.history.length > 1 ? router.back() : router.push("/"))}
@@ -41,25 +44,26 @@ export function TestMe() {
         </div>
       </header>
       <div className="mx-auto flex min-h-0 w-full max-w-[54rem] flex-1 flex-col px-1.5 pb-2 pt-2 sm:px-4 sm:pt-3">
-        {spots && (spots.length ? <Test spots={spots} slot={slot} /> : <p className="p-4 text-sm text-muted">{t("Nothing to test yet. Memorize a few ayahs first.")}</p>)}
+        {spots && missed !== undefined && (spots.length ? <Test spots={spots} missed={missed ?? {}} slot={slot} /> : <p className="p-4 text-sm text-muted">{t("Nothing to test yet. Memorize a few ayahs first.")}</p>)}
       </div>
-      <div ref={setSlot} className="shrink-0 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] empty:hidden" />
+      <div ref={setSlot} className="shrink-0 border-t border-border bg-surface pb-[var(--safe-b)] empty:hidden" />
     </div>
   );
 }
 
 /** One spot after another. */
-function Test({ spots, slot }: { spots: Spot[]; slot: HTMLElement | null }) {
-  const [asked, setAsked] = useState(() => [pickSpot(q, spots, new Set())!]);
+function Test({ spots, missed, slot }: { spots: Spot[]; missed: Missed; slot: HTMLElement | null }) {
+  const [asked, setAsked] = useState(() => [pickSpot(q, spots, new Set(), missed)!]);
   const spot = asked[asked.length - 1];
+  const given = useMemo(() => new Map([[spot.ayahs[0], spot.given]]), [spot]);
   return (
     <ReciteCheck
       key={asked.length}
       ayahs={spot.ayahs}
       slot={slot}
       test={{
-        given: spot.given,
-        onNext: () => setAsked([...asked, pickSpot(q, spots, new Set(asked.map((s) => q.pageOf[s.ayahs[0]])))!]),
+        given,
+        onNext: () => setAsked([...asked, pickSpot(q, spots, new Set(asked.map((s) => q.pageOf[s.ayahs[0]])), missed)!]),
       }}
     />
   );

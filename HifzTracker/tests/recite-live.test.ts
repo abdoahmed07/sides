@@ -43,6 +43,15 @@ describe("revealing words while reciting", () => {
     expect(reveal(settled, null, 0, false).status[2]).toBe("wrong");
   });
 
+  it("goes on past words given to you, also where you get to another place", () => {
+    const given = nas.map((_, i) => i < 2 || i === 6);
+    expect(reveal(pending(), null, 0, false, given).next).toBe(2);
+    // The first place said (0–5): the next word to say is the one after the word given there.
+    const said = pending().map((s, i): WordStatus => (i < 6 ? "correct" : s));
+    expect(reveal(said, null, 0, false, given).next).toBe(7);
+    expect(reveal(said, null, 0, false).next).toBe(6);
+  });
+
   it("reveals words in order: a later word waits for the one before it", () => {
     // Word 2 isn't heard clearly yet, word 3 is: only 0–1 show.
     const live = { statuses: [0, 1, 3].map((index, k) => ({ index, status: "correct" as const, score: 1, heard: k })), heard: 4 };

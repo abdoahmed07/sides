@@ -87,8 +87,8 @@ launchctl bootstrap "gui/$(id -u)" "$WHISPER_PLIST"
 # The Quran model for Recite: a letter model (wav2vec2 trained on Quran recitation) on the Mac's CPU, at
 # 127.0.0.1:5322, which checks each word against the page, run by HifzTracker/scripts/hear-server.mjs. The app reaches it through its own /api/hear.
 # About 240 MB, downloaded once, with onnxruntime-node next to it. Each phrase you recite is kept in
-# ~/.hifz/heard (audio and what was heard), to test models on your own voice. It stays on this Mac;
-# delete the folder any time.
+# ~/.hifz/heard (audio and what was heard), and what was marked in each recitation, to make the checking
+# better on your own voice. It stays on this Mac; delete the folder any time.
 HEAR_PORT=5322
 HEAR="$HOME_DIR/ctc"
 HEAR_LABEL="local.hifz.hear"

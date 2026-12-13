@@ -4,13 +4,15 @@
  * (mic.ts) is one session, with live looks while you recite and the whole phrase at the pause. What the
  * model heard, letter by letter, comes along with its text, for a FrameHearing (frames.ts) to follow.
  */
+import { meterFits } from "./level";
 import { Mic, RATE } from "./mic";
 import { hear, secondOpinion } from "./recognizer";
 import type { SpeechHandlers } from "./webspeech";
 
 /**
  * A live look hears only the last seconds of the phrase so far: the words before were shown by the looks
- * before, and the model takes longer the more it hears (0.2 s for 3 s of audio, 0.8 s for 12 s).
+ * before, and the model takes longer the more it hears (3 s of audio: a quarter of a second, 12 s: one; twice that
+ * when the Mac is on battery).
  */
 const LOOK_S = 3;
 /** How long a phrase's mistakes wait for Whisper's say before they show anyway (it takes 0.7 s, at most 1.4 s). */
@@ -18,8 +20,25 @@ const WHISPER_WAIT_MS = 1500;
 /** Quiet added after your last word when you stop, as at a pause: the model then hears the word to its end. */
 const QUIET_S = 0.3;
 
+/**
+ * A test (from 13 December 2026): on a phone, every other recitation uses the microphone without the phone's filter
+ * for calls. Which one it was is kept with each phrase's sound (see /api/hear), to find out which hears you better.
+ */
+function plainTurn(): boolean {
+  // (Where the level meter fits is a computer.)
+  if (meterFits()) return false;
+  try {
+    const plain = localStorage.getItem("hifz:lastMic") !== "plain";
+    localStorage.setItem("hifz:lastMic", plain ? "plain" : "filtered");
+    return plain;
+  } catch {
+    return false;
+  }
+}
+
 export class ModelSpeech {
   private mic: Mic | null = null;
+  private plain = false;
   /** Whether results still count (not after `detach`). */
   private live = false;
   /** Checks run one at a time, in order. */
@@ -34,16 +53,20 @@ export class ModelSpeech {
 
   start() {
     this.live = true;
-    const m = new Mic({
-      onLevel: (l) => l > 0.15 && this.h.onActivity?.(),
-      onPartial: (audio, stopping) => this.guess(audio, stopping),
-      onPart: (audio, stopped, voice) => this.part(audio, stopped, voice),
-    });
+    this.plain = plainTurn();
+    const m = new Mic(
+      {
+        onLevel: (l) => l > 0.15 && this.h.onActivity?.(),
+        onPartial: (audio, stopping) => this.guess(audio, stopping),
+        onPart: (audio, stopped, voice) => this.part(audio, stopped, voice),
+      },
+      this.plain,
+    );
     this.mic = m;
     m.start().then(
       () => {
         if (this.mic !== m) return;
-        this.h.onTrace?.("started");
+        this.h.onTrace?.("started", this.plain ? "plain" : "filtered");
         this.h.onStart?.();
       },
       (e: Error) => {
@@ -90,7 +113,7 @@ export class ModelSpeech {
         if (this.live) this.h.onText(text, false, frames);
       });
     this.run(async () => {
-      const { text, frames } = await hear(audio, true);
+      const { text, frames } = await hear(audio, this.plain ? "plain" : "filtered");
       if (!this.live) return;
       this.h.onTrace?.("heard", text);
       const rescue = this.h.onText(text, true, frames && { ...frames, voice });

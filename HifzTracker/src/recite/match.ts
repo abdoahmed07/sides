@@ -396,7 +396,7 @@ const CLIPPED = 0.1;
 /** How far back a word you stopped on still counts as repeating yourself. */
 const RECENT = 12;
 /** Said around a recitation, not part of it: the isti'adha, the basmala, "sadaqa Allahu l-'azim", amin. */
-const AROUND = new Set(["اعوذ", "بالله", "من", "الشيطان", "الرجيم", "بسم", "الله", "الرحمن", "الرحيم", "صدق", "العظيم", "امين"]);
+const AROUND = new Set(["اعوذ", "بالله", "من", "الشيطان", "الرجيم", "بسم", "الله", "الرحمن", "الرحمان", "الرحيم", "صدق", "العظيم", "امين"]);
 
 export type AlignOptions = {
   /**
@@ -476,6 +476,12 @@ function wordPlaces(expected: string[]): Map<string, number[]> {
   return places;
 }
 
+/** Where a heard word is in a text, in any spelling (or several heard words the mushaf writes as one: يا أهل = يَـٰٓأَهْلَ). */
+export function placesOf(expected: string[], ...heard: string[]): Set<number> {
+  const places = wordPlaces(expected);
+  return new Set([fold, bare].flatMap((spell) => places.get(heard.map(spell).join("")) ?? []));
+}
+
 /**
  * Every place in the text where some heard words are said in a row (checked strictly, as phone
  * recognition is), as the index of the first: to find where someone is who didn't go on from where
@@ -484,18 +490,14 @@ function wordPlaces(expected: string[]): Map<string, number[]> {
 export function findRun(expected: string[], run: string[], known: Set<string>): number[] {
   const h = run.filter((w) => fold(w));
   if (h.length < 2) return [];
-  const places = wordPlaces(expected);
   // Candidates: where the rarest of the first few words is, and where two of them are written as one
-  // (يا أهل = يَـٰٓأَهْلَ: the words after such a pair aren't where their own spelling is).
+  // (the words after such a pair aren't where their own spelling is).
   let best: Set<number> | null = null;
   const pairs = new Set<number>();
   for (let k = 0; k < Math.min(3, h.length); k++) {
-    const found = new Set<number>();
-    for (const key of [fold(h[k]), bare(h[k])]) for (const p of places.get(key) ?? []) found.add(Math.max(0, p - k));
+    const found = new Set([...placesOf(expected, h[k])].map((p) => Math.max(0, p - k)));
     if (found.size && (!best || found.size < best.size)) best = found;
-    if (k + 1 < h.length)
-      for (const key of [fold(h[k]) + fold(h[k + 1]), bare(h[k]) + bare(h[k + 1])])
-        for (const p of places.get(key) ?? []) pairs.add(Math.max(0, p - k));
+    if (k + 1 < h.length) for (const p of placesOf(expected, h[k], h[k + 1])) pairs.add(Math.max(0, p - k));
   }
   const starts = new Set<number>();
   for (const c of new Set([...(best ?? []), ...pairs])) {
@@ -698,16 +700,37 @@ export function align(expected: string[], heard: string[], from: number, opts: A
 export type Rating = "strong" | "okay" | "weak";
 
 /**
- * A suggested rating from the result: no mistakes and no help → Strong; a few
- * (up to 1 in 20 words, at least 2) → Okay; more → Weak. Each hint counts as
- * half a mistake. No mistakes, but a few long stops (2 or more) → Okay, as the
- * guide says.
+ * How many slips the words marked are: words next to each other are one (an ayah skipped), and a longer stretch
+ * one for every 5 words.
  */
-export function suggestRating(words: number, mistakes: number, hints: number, stops = 0): Rating {
-  const score = mistakes + hints / 2;
-  if (score === 0) return stops > 1 ? "okay" : "strong";
-  if (score <= Math.max(2, words / 20)) return "okay";
-  return "weak";
+export function countSlips(marked: boolean[]): number {
+  let n = 0;
+  let run = 0;
+  for (const m of marked) {
+    if (m && run % 5 === 0) n++;
+    run = m ? run + 1 : 0;
+  }
+  return n;
+}
+
+/**
+ * The most slips and long stops a recitation of this many words can have and still be Strong: one slip a page
+ * (about 120 words) and two stops. Under half a page: no slip, and one stop. Anyone slips once on a page they know
+ * well, and about one word in a hundred is marked though it was said right.
+ */
+export function strongest(words: number): { slips: number; stops: number } {
+  const slips = Math.round(words / 120);
+  return { slips, stops: Math.max(1, 2 * slips) };
+}
+
+/**
+ * A suggested rating from the result: Strong, with no more slips and stops than that. Okay, up to one slip in 25 words
+ * (at least 2), however many stops. More slips: Weak.
+ */
+export function suggestRating(words: number, slips: number, stops = 0): Rating {
+  const most = strongest(words);
+  if (slips <= most.slips && stops <= most.stops) return "strong";
+  return slips <= Math.max(2, words / 25) ? "okay" : "weak";
 }
 
 /**

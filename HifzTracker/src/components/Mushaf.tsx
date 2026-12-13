@@ -110,13 +110,18 @@ function layoutOf(page: number, lines: MushafLine[], family: string): Layout | n
   return out;
 }
 
+/** The height pages with `fill` had for their lines, before a `hold`. */
+let roomBefore = 0;
+
 /**
  * One page of the mushaf as printed: its 15 lines, each spread edge to edge, with the surah names and
  * basmalas where they are. The font is sized so the longest line fits the width, and the other lines are
  * stretched with kashidas as in print, rather than with wide gaps between the words.
  *
  * With `fill`, the page is on a sheet of its own, sized so the whole page fits its box (it takes the room
- * left in a flex column), with `footer` under the lines.
+ * left in a flex column), with `footer` under the lines. `hold`: something else needs some of that room now (how a
+ * recitation went). The text keeps the size it had: its lines move closer together, and if that isn't enough, the
+ * page scrolls.
  */
 export function MushafPage({
   page,
@@ -126,6 +131,7 @@ export function MushafPage({
   dim,
   onPick,
   fill,
+  hold = false,
   footer,
   labels = true,
 }: {
@@ -141,6 +147,7 @@ export function MushafPage({
   dim?: (ayah: number) => boolean;
   onPick?: (ayah: number) => void;
   fill?: boolean;
+  hold?: boolean;
   footer?: ReactNode;
   /** The ayahs' numbers and the surahs' names. A test leaves them out: it doesn't say where this is. */
   labels?: boolean;
@@ -163,7 +170,10 @@ export function MushafPage({
       // The first two pages are set narrower, in the middle, as printed.
       let size = Math.min(MAX_FONT, ((width * (page <= 2 ? 0.86 : 1)) / layout.widest) * 100 * 0.985);
       const height = sheet ? a.clientHeight - (sheet.offsetHeight - el.offsetHeight) : 0;
-      if (sheet) size = Math.min(size, height / (lines.length * LINE_HEIGHT));
+      if (sheet) {
+        if (!hold) roomBefore = height;
+        size = Math.min(size, Math.max(height, roomBefore) / (lines.length * LINE_HEIGHT));
+      }
       size = Math.max(8, Math.floor(size * 10) / 10);
       // Height to spare (the width set the size): the lines spread out into it, as on a printed page.
       const lineHeight = sheet ? Math.min(MOST_LINE_HEIGHT, Math.max(LINE_HEIGHT, Math.floor((height / (lines.length * size)) * 100) / 100)) : LINE_HEIGHT;
@@ -184,7 +194,7 @@ export function MushafPage({
       live = false;
       ro.disconnect();
     };
-  }, [lines, page]);
+  }, [lines, page, hold]);
 
   const narrow = page <= 2;
   // Each line is as wide as the widest, and no wider (on a wide screen, where the font is at its largest).
@@ -260,8 +270,8 @@ export function MushafPage({
   );
   if (!fill) return linesEl;
   return (
-    <div ref={area} className="flex min-h-0 min-w-0 flex-1 items-center justify-center">
-      <div className="mushaf-sheet fill" style={{ visibility: fit ? undefined : "hidden" }}>
+    <div ref={area} className={`flex min-h-0 min-w-0 flex-1 ${hold ? "overflow-y-auto overscroll-contain [scrollbar-width:none]" : ""}`}>
+      <div className="mushaf-sheet fill m-auto" style={{ visibility: fit ? undefined : "hidden" }}>
         {linesEl}
         {footer}
       </div>

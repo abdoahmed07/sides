@@ -16,7 +16,8 @@ export function EarnedAyah({ a, size = "1.3rem" }: { a: CollectedAyah; size?: st
   const meaning = t(a.meaning);
   return (
     <figure className="text-center">
-      <p className="quran leading-loose" style={{ fontSize: size }} lang="ar" dir="rtl">
+      {/* `!`: .quran is aligned to the right (globals.css). */}
+      <p className="quran text-center! leading-loose" style={{ fontSize: size }} lang="ar" dir="rtl">
         {text[q.indexOf(a.surah, a.ayah)]} <span className="ayah-num">{endMark(a.ayah)}</span>
       </p>
       <figcaption className="mt-1 text-xs text-muted">

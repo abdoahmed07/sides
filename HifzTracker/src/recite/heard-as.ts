@@ -37,6 +37,18 @@ export function rememberHeardAs(place: string, spelling: string) {
   s[place] = [spelling, ...was].slice(0, PER_PLACE);
   const places = Object.keys(s);
   for (const p of places.slice(0, Math.max(0, places.length - MAX_PLACES))) delete s[p];
+  save(s);
+}
+
+/** You got the word at `place` wrong after all: none of the spellings remembered there count any more. */
+export function forgetHeardAs(place: string) {
+  const s = load();
+  if (!s[place]) return;
+  delete s[place];
+  save(s);
+}
+
+function save(s: Store) {
   try {
     localStorage.setItem(KEY, JSON.stringify(s));
   } catch {

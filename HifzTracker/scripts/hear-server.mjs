@@ -1,6 +1,6 @@
 /**
  * The Quran model for Recite on the Mac (the dashboard edition). A phrase of your recitation goes in (16 kHz
- * mono, raw float32). Out comes, for every 20 ms, how likely each letter is (log-probabilities), and the
+ * mono, raw float32). Out comes, 60 times a second, how likely each letter is (log-probabilities), and the
  * letters it heard best, as text. The app lines those up with the page (src/recite/frames.ts).
  *
  * The model: wav2vec2 XLSR-53 trained on Quran recitation by rabah2026, writing letters with harakat, as the
@@ -16,14 +16,64 @@ import { join } from "node:path";
 
 const [dir, port] = process.argv.slice(2);
 const RATE = 16000;
+/**
+ * How much slower the model gets to hear a phrase. It learned from slow recitation: at everyday speed it
+ * misses letters, most of all quiet ones. This way it hears your own recitations better at any loudness.
+ * (The model gives 50 moments a second, so that's 60 a second of yours.)
+ */
+const SLOWER = 1.2;
 const ort = createRequire(join(dir, "package.json"))("onnxruntime-node");
 const vocab = JSON.parse(readFileSync(join(dir, "vocab.json"), "utf8"));
 const tokens = [];
 for (const [t, i] of Object.entries(vocab)) tokens[i] = t;
 const session = await ort.InferenceSession.create(join(dir, "onnx/model_q4.onnx"), { intraOpNumThreads: 6 });
 
+/** The pieces `slower` works with: 25 ms, half over each other, fading in and out. */
+const PIECE = RATE / 40;
+const STEP = PIECE / 2;
+const FADE = Float32Array.from({ length: PIECE }, (_, k) => 0.5 - 0.5 * Math.cos((2 * Math.PI * k) / PIECE));
+/** How far from its place a piece may be taken. */
+const NEAR = PIECE / 4;
+
+/**
+ * The same sound, longer, at the same pitch: pieces of it, laid further apart than they were taken, each from
+ * where it goes on most like the piece before it (WSOLA).
+ */
+function slower(audio) {
+  const length = Math.floor(audio.length * SLOWER);
+  const out = new Float32Array(length + PIECE);
+  const faded = new Float32Array(length + PIECE);
+  let at = 0;
+  for (let to = 0; to < length; to += STEP) {
+    const goesOn = at + STEP;
+    const place = Math.floor(to / SLOWER);
+    at = place;
+    let most = -Infinity;
+    if (to && goesOn + PIECE < audio.length)
+      for (let i = Math.max(place % 2, place - NEAR); i <= place + NEAR && i + PIECE < audio.length; i += 2) {
+        let alike = 0;
+        let loud = 1e-9;
+        for (let k = 0; k < PIECE; k += 2) {
+          alike += audio[i + k] * audio[goesOn + k];
+          loud += audio[i + k] ** 2;
+        }
+        alike /= Math.sqrt(loud);
+        if (alike > most) {
+          most = alike;
+          at = i;
+        }
+      }
+    for (let k = 0; k < PIECE && at + k < audio.length; k++) {
+      out[to + k] += audio[at + k] * FADE[k];
+      faded[to + k] += FADE[k];
+    }
+  }
+  return out.subarray(0, length).map((v, i) => (faded[i] > 1e-3 ? v / faded[i] : 0));
+}
+
 /** A phrase → what the model heard in it. */
-async function hear(audio) {
+async function hear(phrase) {
+  const audio = slower(phrase);
   // The model's own normalizing (preprocessor_config.json): zero mean, unit variance.
   let mean = 0;
   for (const v of audio) mean += v;

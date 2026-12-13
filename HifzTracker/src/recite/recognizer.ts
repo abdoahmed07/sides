@@ -13,15 +13,15 @@ export async function loadModel(): Promise<void> {
   if (!r.ok) throw new Error((await r.text()) || `HTTP ${r.status}`);
 }
 
-/** What the model heard: its best letters as text, and how likely each letter is every 20 ms (null: too short to tell). */
+/** What the model heard: its best letters as text, and how likely each letter is, 60 times a second (null: too short to tell). */
 export type Heard = { text: string; frames: Frames | null };
 
 /**
- * 16 kHz mono audio → what the model heard. `final`: a whole phrase, not a live look at one still going
- * (only those are kept for testing models, see /api/hear).
+ * 16 kHz mono audio → what the model heard. `final`: a whole phrase, not a live look at one still going, and the
+ * microphone it came from (only those are kept for testing models, see /api/hear).
  */
-export async function hear(audio: Float32Array, final = false): Promise<Heard> {
-  const r = await fetch(`${URL_}${final ? "?final=1" : ""}`, { method: "POST", body: audio as Float32Array<ArrayBuffer> });
+export async function hear(audio: Float32Array, final?: "plain" | "filtered"): Promise<Heard> {
+  const r = await fetch(`${URL_}${final ? `?final=${final}` : ""}`, { method: "POST", body: audio as Float32Array<ArrayBuffer> });
   if (!r.ok) throw new Error((await r.text()) || `HTTP ${r.status}`);
   const { text, tokens, lp } = (await r.json()) as { text: string; tokens: string[]; lp: string };
   if (!lp) return { text, frames: null };

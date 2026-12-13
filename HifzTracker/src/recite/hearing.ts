@@ -7,6 +7,7 @@
  */
 import { follow, type Step } from "./follow";
 import { align, fold, LOOSE_SCORE, wordFits, type WordStatus } from "./match";
+import type { MixUp } from "./mixed";
 import type { Live } from "./reveal";
 import { heardWords } from "./webspeech";
 
@@ -28,6 +29,8 @@ export type HearingEvents = {
   heard?(index: number, word: string): void;
   /** You stopped for long before this word, the first one you hadn't said yet (frames.ts only). */
   stopped?(index: number): void;
+  /** A phrase with words that aren't the page's, said from the page's word `from`: whether they're from another ayah you know. */
+  elsewhere?(heard: string[], from: number): MixUp | null;
   /** For a recording. */
   trace?(kind: string, data?: unknown): void;
 };
@@ -176,6 +179,7 @@ export class Hearing {
       }
       this.on.statuses(updates);
     }
+    if (step.settled.some((s) => s.status !== "correct")) this.on.elsewhere?.(p.fresh.slice(0, step.used), step.settled[0].index);
     this.pointer = Math.max(this.pointer, step.next);
     return this.consume(p, step.used);
   }

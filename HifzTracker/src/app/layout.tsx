@@ -27,7 +27,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  // Use the whole screen; the tab bar keeps clear of the iPhone's home bar (env(safe-area-inset-bottom)).
+  // Use the whole screen; what's at its edges keeps clear of the clock and the home bar (--safe-t and --safe-b).
   viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#f7f5f0" },
@@ -35,8 +35,9 @@ export const viewport: Viewport = {
   ],
 };
 
-// Applies the saved theme before paint to avoid a flash.
-const themeScript = `(function(){try{var t=localStorage.getItem('hifz:theme')||'system';var d=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}})();`;
+// Applies the saved theme before paint to avoid a flash, and again when the device changes between light and dark
+// (many phones do at sunset, with the app still open).
+const themeScript = `(function(){try{var m=matchMedia('(prefers-color-scheme: dark)');var set=function(){var t=localStorage.getItem('hifz:theme')||'system';document.documentElement.classList.toggle('dark',t==='dark'||(t==='system'&&m.matches));};set();m.addEventListener('change',set);}catch(e){}})();`;
 
 // Inside a frame (the dashboard), the tab bar goes to the top so it doesn't sit on the dashboard's own tabs.
 const embedScript = `(function(){try{if(window.self!==window.top)document.documentElement.classList.add('embedded');}catch(e){document.documentElement.classList.add('embedded');}})();`;
@@ -58,7 +59,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             {children}
           </Shell>
         ) : (
-          <div className="mx-auto flex min-h-dvh max-w-2xl flex-col px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))] sm:pb-8 sm:pt-20 embedded:pb-8 embedded:pt-20">
+          <div className="mx-auto flex min-h-dvh max-w-2xl flex-col px-4 pb-[calc(6.5rem+var(--safe-b))] pt-[calc(1rem+var(--safe-t))] sm:pb-8 sm:pt-20 embedded:pb-8 embedded:pt-20">
             <Nav />
             <main className="flex-1">
               <MovedBanner />

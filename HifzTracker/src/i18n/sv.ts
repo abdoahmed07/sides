@@ -31,32 +31,58 @@ const sv: Dict = {
     "Du har redan en plan. Godkänner du en ny här ersätts den (den gamla finns kvar i Historik).",
   "AI planning works when you run the app locally. Use the form instead.":
     "AI-planering fungerar när du kör appen lokalt. Använd formuläret i stället.",
-  "whole surah · about {pages}": "hela suran · ungefär {pages}",
   "page {n}": "sida {n}",
   "Page {n}": "Sida {n}",
   "last day in sabqi": "sista dagen i sabqi",
   "day {day} of {of}": "dag {day} av {of}",
   "How?": "Hur?",
-  "Nothing recent to revise.": "Inget nytt att repetera.",
-  "No older pages due today.": "Inga äldre sidor att repetera idag.",
   "I memorized further": "Jag memorerade mer",
+  "Good morning": "God morgon",
+  "Good afternoon": "God eftermiddag",
+  "Good evening": "God kväll",
+  "Today's hifz": "Dagens pass",
+  "Keep going": "Du är på god väg",
+  "{n} parts left": { one: "{n} del kvar", other: "{n} delar kvar" },
+  Start: "Börja",
+  Continue: "Fortsätt",
+  "Coming up": "Kommande",
+  Tomorrow: "I morgon",
+  "Look it over": "Titta gärna igenom",
+  "{done} of {n} done": "{done} av {n} klara",
+  "New memorization": "Nytt att memorera",
+  "Recent pages": "Senaste sidorna",
+  "Older pages": "Äldre sidor",
+  "This week's surah": "Veckans sura",
+  "Whole surah · about {pages}": "Hela suran · ungefär {pages}",
+  "{n} more pages are due later.": { one: "{n} sida till väntar till senare.", other: "{n} sidor till väntar till senare." },
+  "Do them today": { one: "Gör den idag", other: "Gör dem idag" },
+  "Your week in review is ready.": "Din vecka i sammandrag är klar.",
+  "See it": "Visa",
+  "day streak": { one: "dag i rad", other: "dagar i rad" },
+  "pages memorized": { one: "memorerad sida", other: "memorerade sidor" },
+  "ayahs memorized": { one: "memorerad vers", other: "memorerade verser" },
+  "target reached": "målet är nått",
+  finish: "slutdatum",
+  More: "Mer",
+  "Test me on a random spot": "Testa mig på ett slumpat ställe",
+  "Read the Quran": "Läs Koranen",
+  "My plan": "Min plan",
+  "Part {n} of {total}": "Del {n} av {total}",
+  "Hide text": "Dölj text",
+  "Memorize it, then recite it from memory. How did it go?": "Memorera den och recitera den sedan utantill. Hur gick det?",
+  "Recite it from memory. How did it go?": "Recitera den utantill. Hur gick det?",
+  "I read it": "Jag har läst den",
+  Undo: "Ångra",
+  "Skip for now": "Hoppa över så länge",
+  "Masha'Allah!": "Masha'Allah!",
+  "Today's hifz is done.": "Dagens pass är klart.",
+  Alhamdulillah: "Alhamdulillah",
   Today: "Idag",
   "about {n} min": "ungefär {n} min",
-  "{done}/{total} done": "{done}/{total} klart",
   Sabaq: "Sabaq",
-  New: "Nytt",
-  "Memorize this, then recite it from memory before you tick it.":
-    "Memorera detta och recitera det sedan utantill innan du bockar av det.",
   Sabqi: "Sabqi",
-  "Recite these recent pages from memory, then rate them. Each new page is revised here for {n} days, then moves to Manzil.":
-    "Recitera de här senaste sidorna utantill och betygsätt dem sedan. Varje ny sida repeteras här i {n} dagar och flyttas sedan till manzil.",
   Manzil: "Manzil",
-  "Recite these older pages from memory, check the text, then rate them.":
-    "Recitera de här äldre sidorna utantill, kontrollera mot texten och betygsätt dem sedan.",
   Reading: "Läsning",
-  Weekly: "Varje vecka",
-  "Read from the mushaf; it doesn't count as revision. Tick it when you're done.":
-    "Läs ur mushafen; det räknas inte som repetition. Bocka av när du är klar.",
   "Everything in your target is memorized. Revision continues every day.":
     "Allt i ditt mål är memorerat. Repetitionen fortsätter varje dag.",
   "At this pace you'll finish your target around {date}.":
@@ -87,7 +113,6 @@ const sv: Dict = {
   "Nothing yet.": "Inget än.",
   "{n} pages": { one: "{n} sida", other: "{n} sidor" },
   "{n} lines": { one: "{n} rad", other: "{n} rader" },
-  "Streak: {n} days.": { one: "Svit: {n} dag.", other: "Svit: {n} dagar." },
   "Last {days} days: **{done} of {n}** pages revised": {
     one: "Senaste {days} dagarna: **{done} av {n}** sida repeterad",
     other: "Senaste {days} dagarna: **{done} av {n}** sidor repeterade",
@@ -283,11 +308,6 @@ const sv: Dict = {
   "Loading text…": "Laddar texten…",
   Close: "Stäng",
   Okay: "Okej",
-  "Mark {title} as not done": "Markera {title} som inte klar",
-  "Mark {title} as done": "Markera {title} som klar",
-  "Show the text of {title}": "Visa texten för {title}",
-  "tap to read": "tryck för att läsa",
-  "How well did it go?": "Hur gick det?",
   "The words": "Orden",
   "Your day, step by step": "Din dag, steg för steg",
   "How to memorize a new portion": "Så memorerar du en ny del",
@@ -319,14 +339,15 @@ const sv: Dict = {
   Cycle: "Cykel",
   "How many days it takes manzil to go through everything you know once.":
     "Hur många dagar det tar för manzil att gå igenom allt du kan en gång.",
-  "Do them in this order. Revision first means new material never pushes out what you already know.":
-    "Gör dem i den här ordningen. Repetition först gör att nytt aldrig tränger undan det du redan kan.",
-  "**Sabqi:** recite each recent page from memory, then tick it and rate it.":
-    "**Sabqi:** recitera varje nylig sida utantill, bocka sedan av och betygsätt den.",
-  "**Manzil:** recite today's older pages from memory, check against the text, tick and rate.":
-    "**Manzil:** recitera dagens äldre sidor utantill, kontrollera mot texten, bocka av och betygsätt.",
-  "**Sabaq:** memorize today's new portion (see below), recite it from memory, then tick it.":
-    "**Sabaq:** memorera dagens nya del (se nedan), recitera den utantill och bocka sedan av.",
+  "Tap **Start** on Today. It takes you through your parts one by one, in this order:":
+    "Tryck på **Börja** på Idag. Då går du igenom dina delar en i taget, i den här ordningen:",
+  "**Sabaq:** memorize today's new portion (see below), recite it from memory, then rate how it went.":
+    "**Sabaq:** memorera dagens nya del (se nedan), recitera den utantill och betygsätt sedan hur det gick.",
+  "**Sabqi:** recite each recent page from memory, then rate it.": "**Sabqi:** recitera varje nylig sida utantill och betygsätt den sedan.",
+  "**Manzil:** recite today's older pages from memory, check against the text, then rate them.":
+    "**Manzil:** recitera dagens äldre sidor utantill, kontrollera mot texten och betygsätt dem sedan.",
+  "Short on time? Do the revision first, so new material never pushes out what you already know.":
+    "Ont om tid? Gör repetitionen först, så att nytt aldrig tränger undan det du redan kan.",
   "Went further than the portion? Tap **I memorized further** and pick the last ayah you reached. Tomorrow continues from there.":
     "Kom du längre än delen? Tryck på **Jag memorerade mer** och välj den sista vers du nådde. I morgon fortsätter du därifrån.",
   "Tap any portion to open its text. The time shown at the top of Today is an estimate; it grows as you know more, because there is more to revise.":
@@ -341,8 +362,8 @@ const sv: Dict = {
     "**En vers i taget.** Läs den första versen med texten framför dig ungefär 5 gånger och recitera den sedan utan att titta ungefär 5 gånger. Långa verser kan delas upp i fraser.",
   "**Link as you go.** After each new ayah, recite it together with the ones before it from the start of the portion. This joins them so you don't get stuck between ayahs.":
     "**Länka ihop efter hand.** Efter varje ny vers, recitera den tillsammans med de tidigare från början av delen. Då hänger de ihop och du fastnar inte mellan verserna.",
-  "**Recite the whole portion** from memory 3 to 5 times without a mistake. Then it counts as memorized and you can tick it.":
-    "**Recitera hela delen** utantill 3 till 5 gånger utan fel. Då räknas den som memorerad och du kan bocka av den.",
+  "**Recite the whole portion** from memory 3 to 5 times without a mistake. Then it counts as memorized and you can rate it.":
+    "**Recitera hela delen** utantill 3 till 5 gånger utan fel. Då räknas den som memorerad och du kan betygsätta den.",
   "**Recite it again later** the same day, for example in your prayers or before you sleep. It's much stronger tomorrow if you do.":
     "**Recitera den igen senare** samma dag, till exempel i bönen eller innan du somnar. Den sitter mycket bättre i morgon om du gör det.",
   "Always use the same mushaf layout. Your memory holds where each ayah sits on the page, and that helps when you recite.":
@@ -360,8 +381,8 @@ const sv: Dict = {
     "Betygsätt ärligt (se nedan). Det avgör när sidan kommer tillbaka.",
   "Best of all is reciting to someone who can follow along: a teacher, a friend, or a family member. If nobody is around, record yourself and check the recording against the text.":
     "Allra bäst är att recitera för någon som kan följa med: en lärare, en vän eller någon i familjen. Finns ingen till hands, spela in dig själv och jämför inspelningen med texten.",
-  "No mistakes, or one tiny slip you corrected yourself. The page waits for its next turn in the manzil round.":
-    "Inga fel, eller en liten miss som du rättade själv. Sidan väntar på sin nästa tur i manzil-varvet.",
+  "No mistakes, or just one on the page, and no more than a long stop or two. The page waits for its next turn in the manzil round.":
+    "Inga fel, eller bara ett på sidan, och högst ett eller två långa stopp. Sidan väntar på sin nästa tur i manzil-varvet.",
   "You had to look, got stuck, or made several mistakes. The page comes back tomorrow.":
     "Du var tvungen att titta, fastnade eller gjorde flera fel. Sidan kommer tillbaka i morgon.",
   "Be honest. If you rate Strong after only reading a page, it waits a whole round and can slip without you noticing. Every page comes back once per manzil cycle, however you rate it.":
@@ -372,8 +393,8 @@ const sv: Dict = {
     "**Ligger repetitionen efter?** Försenade sidor kommer först. Växer eftersläpningen halverar appen den nya delen eller gör dagen till enbart repetition tills du kommit ikapp.",
   "**Travel, exams, Ramadan?** Add them in **Plan → More options** (or tell the assistant). Those days get lighter automatically.":
     "**Resa, prov, ramadan?** Lägg till dem under **Plan → Fler alternativ** (eller berätta för assistenten). De dagarna blir lättare automatiskt.",
-  "**Too much or too little?** Use **Adjust plan** on Today. Every change shows the new finish date and time before you accept it.":
-    "**För mycket eller för lite?** Använd **Ändra planen** på Idag. Varje ändring visar det nya slutdatumet och tiden innan du godkänner den.",
+  "**Too much or too little?** Change your daily amount under **Plan**. You see the new finish date and the time it takes before you save.":
+    "**För mycket eller för lite?** Ändra din dagliga mängd under **Plan**. Du ser det nya slutdatumet och hur lång tid det tar innan du sparar.",
   "Same time every day. Many people find the time after Fajr easiest, when the mind is fresh.":
     "Samma tid varje dag. Många tycker att tiden efter fajr är lättast, när huvudet är utvilat.",
   "Short and daily beats long and occasional. A small portion every day lasts longer than a big one once a week.":
@@ -761,7 +782,6 @@ const sv: Dict = {
     "Din e-post används bara för att svara dig.",
   "Your email": "Din e-post",
   "Last {n} days": { one: "Senaste {n} dagen", other: "Senaste {n} dagarna" },
-  "{n}-day cycle": { one: "{n}-dagarscykel", other: "{n}-dagarscykel" },
   "Manzil: the last {n} days": {
     one: "Manzil: den senaste {n} dagen",
     other: "Manzil: de senaste {n} dagarna",
@@ -839,7 +859,7 @@ const sv: Dict = {
   "Recite and check couldn't start. Check your internet connection and try again.":
     "Recitera och kontrollera kunde inte starta. Kontrollera internetanslutningen och försök igen.",
   Recite: "Recitera",
-  "Save as done: {rating}": "Spara som klar: {rating}",
+  "Save as done": "Spara som klar",
   "Saved ✓": "Sparat ✓",
   "Start reciting": "Börja recitera",
   "Suggested rating:": "Föreslaget betyg:",
@@ -863,8 +883,7 @@ const sv: Dict = {
   "Mark mistakes instead": "Markera fel i stället",
   "{n} wrong words": { one: "{n} fel ord", other: "{n} fel ord" },
   "Tap if you said it right": "Tryck om du sa det rätt",
-  "Marked wrong but you said it right? Tap the word to correct it.":
-    "Markerat som fel men du sa det rätt? Tryck på ordet för att rätta det.",
+  "Said it right? Tap the word.": "Sa du det rätt? Tryck på ordet.",
   "Listening and reciting": "Lyssna och recitera",
   "Recitation audio streams from EveryAyah (everyayah.com) when you press play.":
     "Reciteringsljudet strömmas från EveryAyah (everyayah.com) när du trycker på spela.",
@@ -873,6 +892,8 @@ const sv: Dict = {
   "No microphone was found.": "Ingen mikrofon hittades.",
   "I can't hear anything. Is the microphone allowed and not muted? Try speaking a little louder.":
     "Jag hör ingenting. Är mikrofonen tillåten och inte avstängd? Försök prata lite högre.",
+  "I can't make out every word. Hold the microphone closer (on a phone it's at the bottom).":
+    "Jag hör inte alla ord tydligt. Håll mikrofonen närmare (på en telefon sitter den nertill).",
   "Ayah {n} of {total}": "Vers {n} av {total}",
   "Checking the last part…": "Kontrollerar den sista delen…",
   "Continue reciting": "Fortsätt recitera",
@@ -887,6 +908,12 @@ const sv: Dict = {
     "Tryck på mikrofonen och börja recitera. Använd lampan om du fastnar.",
   "What the app heard": "Vad appen hörde",
   "{n} long stops": { one: "{n} långt stopp", other: "{n} långa stopp" },
+  "{n} long stops. Strong allows {max}.": { one: "{n} långt stopp. Stark tillåter {max}.", other: "{n} långa stopp. Stark tillåter {max}." },
+  "Mistakes in {n} places. Strong allows {max}.": { one: "Fel på {n} ställe. Stark tillåter {max}.", other: "Fel på {n} ställen. Stark tillåter {max}." },
+  "Mistakes or hints in {n} places. Strong allows {max}.": {
+    one: "Fel eller ledtråd på {n} ställe. Stark tillåter {max}.",
+    other: "Fel eller ledtrådar på {n} ställen. Stark tillåter {max}.",
+  },
   "{n} wrong last time": { one: "{n} fel förra gången", other: "{n} fel förra gången" },
   "Red: words you got wrong last time. Tap the microphone and start.":
     "Rött: ord du sa fel förra gången. Tryck på mikrofonen och börja.",
@@ -894,7 +921,8 @@ const sv: Dict = {
     one: "Nu rätt: {n} ord du sa fel förra gången",
     other: "Nu rätt: {n} ord du sa fel förra gången",
   },
-  "Practise these {n} ayahs": { one: "Öva på den här versen", other: "Öva på de här {n} verserna" },
+  "Practise {n} ayahs": { one: "Öva på {n} vers", other: "Öva på {n} verser" },
+  "Mixed up with {ayah}. Tap to hear it.": "Förväxlad med {ayah}. Tryck för att höra den.",
   "Your turn. Tap the microphone and recite.": "Din tur. Tryck på mikrofonen och recitera.",
   "Listen again": "Lyssna igen",
   "Test me": "Testa mig",
@@ -956,8 +984,6 @@ const sv: Dict = {
   "kept until it's strong": "kvar tills den sitter",
   "Your next new portion will be lighter, so you can make this one solid.": "Din nästa nya del blir lättare, så att du kan befästa den här.",
   "It comes back tomorrow.": "Den kommer tillbaka i morgon.",
-  "Done today": "Klart idag",
-  "Your week in review is ready: what you learned and revised.": "Din vecka i sammandrag är klar: vad du har lärt dig och repeterat.",
   "See your week": "Se din vecka",
   "Manzil goes through your older pages in mushaf order, each once every {days}. A page you rate okay also comes back after 3 days, and one you rate weak the next day, on top of the round.":
     "Manzil går igenom dina äldre sidor i mushafens ordning, varje sida en gång på {days}. En sida du ger betyget okej kommer också tillbaka efter 3 dagar, och en du ger betyget svag nästa dag, utöver omgången.",
@@ -977,8 +1003,10 @@ const sv: Dict = {
   "How the app works: sabaq, sabqi and manzil, how to memorize and revise, and what each rating does.":
     "Så fungerar appen: sabaq, sabqi och manzil, hur du memorerar och repeterar, och vad varje betyg gör.",
   "Open the guide": "Öppna guiden",
-  "A few hesitations or small mistakes, but you got through. The page comes back in 3 days.":
-    "Några tvekanden eller små fel, men du tog dig igenom. Sidan kommer tillbaka om 3 dagar.",
+  "A few mistakes (up to four on a page) or many long stops, but you got through. The page comes back in 3 days.":
+    "Några fel (högst fyra på en sida) eller många långa stopp, men du tog dig igenom. Sidan kommer tillbaka om 3 dagar.",
+  "Recite suggests a rating this way. Wrong words next to each other, or a short ayah you skipped, are one mistake. On less than half a page, Strong means no mistakes.":
+    "Så föreslår Recitera ett betyg. Fel ord bredvid varandra, eller en kort vers du hoppade över, räknas som ett fel. På mindre än en halv sida betyder Stark inga fel.",
   "What a rating changes:": "Det här ändrar betyget:",
   "**Manzil:** an okay page comes back in 3 days and a weak one tomorrow, on top of that day's pages in the round.":
     "**Manzil:** en okej sida kommer tillbaka om 3 dagar och en svag i morgon, utöver dagens sidor i varvet.",
@@ -1024,15 +1052,8 @@ const sv: Dict = {
   "Recite and check uses your browser's speech recognition, and this browser has none.": "Recitera och kontrollera använder webbläsarens taligenkänning, och den här webbläsaren har ingen.",
   "Speech recognition needs an internet connection. Check it and try again.": "Taligenkänningen behöver internetanslutning. Kontrollera den och försök igen.",
   "Your phone's speech recognition isn't available here. On iPhone, turn on Dictation (Settings › General › Keyboard) and open the app in Safari.": "Telefonens taligenkänning är inte tillgänglig här. På iPhone: slå på Diktering (Inställningar › Allmänt › Tangentbord) och öppna appen i Safari.",
-  "{n} more pages are due, but they wait for the next days so today stays about the size you usually do. New and weak pages come first.": {
-    one: "{n} sida till ska repeteras, men den väntar till de närmaste dagarna så att dagen blir ungefär lika stor som du brukar. Nytt och svagt kommer först.",
-    other: "{n} sidor till ska repeteras, men de väntar till de närmaste dagarna så att dagen blir ungefär lika stor som du brukar. Nytt och svagt kommer först.",
-  },
-  "Do them today too": "Gör dem i dag också",
   "**A day too full?** A day stays about the size you usually do. If pages pile up (ones you skipped, or brought back by your ratings), the rest waits for the next days: new and recent pages first, then weak ones, then the manzil round, then okay ones. Today says how many wait, and you can add them anyway.":
     "**En för full dag?** En dag blir ungefär lika stor som du brukar. Om sidor hopar sig (sådana du hoppat över eller som dina betyg tagit tillbaka) väntar resten till de närmaste dagarna: nytt och nyligen memorerat först, sedan svaga sidor, sedan manzil-varvet, sedan okej sidor. I dag visar hur många som väntar, och du kan lägga till dem ändå.",
-  "Finish today's list to earn ayah {n} of {total} for your collection.": "Gör klart dagens lista för att få vers {n} av {total} till din samling.",
-  "Finish today's list to earn today's ayah.": "Gör klart dagens lista för att få dagens vers.",
   "New in your collection: ayah {n} of {total}": "Nytt i din samling: vers {n} av {total}",
   "Today's ayah": "Dagens vers",
   "{n} days in a row!": { one: "{n} dag i rad!", other: "{n} dagar i rad!" },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import text from "../data/quran-text.json";
-import { acceptAt, align, ayahWords, fold, heardKey, hintText, LOOSE_SCORE, quranWords, similarity, suggestRating } from "../src/recite/match";
+import { acceptAt, align, ayahWords, countSlips, fold, heardKey, hintText, LOOSE_SCORE, quranWords, similarity, suggestRating } from "../src/recite/match";
 import { stretch } from "../src/core/quran/mushaf";
 import { q } from "./helpers";
 
@@ -267,14 +267,22 @@ describe("when you stop", () => {
 });
 
 describe("rating and hints", () => {
-  it("suggests a rating from mistakes and hints", () => {
-    expect(suggestRating(100, 0, 0)).toBe("strong");
-    expect(suggestRating(100, 2, 1)).toBe("okay");
-    expect(suggestRating(20, 5, 0)).toBe("weak");
-    expect(suggestRating(100, 0, 1)).toBe("okay");
-    // No mistakes: one long stop is still strong, a few aren't.
-    expect(suggestRating(100, 0, 0, 1)).toBe("strong");
-    expect(suggestRating(100, 0, 0, 2)).toBe("okay");
+  it("counts words next to each other as one slip", () => {
+    const slips = (marked: string) => countSlips([...marked].map((c) => c === "x"));
+    expect(["......", "..x...", "xx.x..", "x.x..x"].map(slips)).toEqual([0, 1, 2, 3]);
+    // An ayah of four words skipped is one, and one of twelve is more.
+    expect([".xxxx.", ".xxxxxxxxxxxx"].map(slips)).toEqual([1, 3]);
+  });
+
+  it("suggests Strong with a slip on a page, Okay with a few, and Weak with more", () => {
+    const page = (slips: number, stops = 0) => suggestRating(113, slips, stops);
+    expect([0, 1, 2, 4, 5].map((n) => page(n))).toEqual(["strong", "strong", "okay", "okay", "weak"]);
+    // A long stop or two doesn't matter; more do, but only so much.
+    expect([1, 2, 3, 8].map((n) => page(0, n))).toEqual(["strong", "strong", "okay", "okay"]);
+    // A slip a page for three pages, and none in a few lines.
+    expect([3, 4].map((n) => suggestRating(380, n))).toEqual(["strong", "okay"]);
+    expect([0, 1, 3].map((n) => suggestRating(40, n))).toEqual(["strong", "okay", "weak"]);
+    expect([1, 2].map((n) => suggestRating(40, 0, n))).toEqual(["strong", "okay"]);
   });
 
   it("reveals long words a letter at a time and short words at once", () => {

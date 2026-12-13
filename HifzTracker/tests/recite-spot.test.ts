@@ -46,6 +46,26 @@ describe("a random spot to be tested on", () => {
     expect(pickSpot(q, spots, asked)).not.toBeNull();
   });
 
+  it("is a place you got wrong last time, about half the time", () => {
+    const wrong = { [`${baqarah(120)}:7`]: "2026-12-10" };
+    const isThere = (s: { ayahs: number[] }) => s.ayahs.includes(baqarah(120));
+    // Every draw of 0 to 1, evenly spread, for the choice between the two.
+    const picks = Array.from({ length: 100 }, (_, k) => {
+      const draws = [k / 100, Math.random(), Math.random()];
+      return pickSpot(q, spots, new Set(), wrong, () => draws.shift()!)!;
+    });
+    expect(picks.slice(0, 50).every(isThere)).toBe(true);
+    expect(picks.slice(50).filter(isThere).length).toBeLessThan(10);
+    // Not when the word you missed is given to you, nor on a page you've been asked already.
+    const alone = spots.filter((s) => s.ayahs[0] === baqarah(120) || !isThere(s));
+    const given = alone.find((s) => s.ayahs[0] === baqarah(120))!.given;
+    const first = (word: number, asked: number[] = []) => {
+      const draws = [0, 0, 0];
+      return isThere(pickSpot(q, alone, new Set(asked), { [`${baqarah(120)}:${word}`]: "2026-12-10" }, () => draws.shift()!)!);
+    };
+    expect([first(given), first(given - 1), first(given, [q.pageOf[baqarah(120)]])]).toEqual([true, false, false]);
+  });
+
   it("isn't there when you know nothing yet, and is a short one when you know little", () => {
     expect(pickSpot(q, spotsIn(q, quran, []), new Set())).toBeNull();
     const [a] = q.surahRange(112);

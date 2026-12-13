@@ -122,7 +122,17 @@ function ReaderView({
   });
   /** Listen and Recite start on the page open, and it follows them to where they got to. */
   const startPage = pages[pageIdx];
-  const follow = useCallback((p: number) => setPageIdx((k) => (pages.includes(p) ? pages.indexOf(p) : k)), [pages]);
+  /** Practising an ayah you mixed up with one of these, the page shown is another one: the header is that page's. */
+  const [elsewhere, setElsewhere] = useState<number | null>(null);
+  const head = useMemo(() => (elsewhere ? describe({ kind: "page", page: elsewhere }) : view), [elsewhere, view]);
+  const follow = useCallback(
+    (p: number) => {
+      const here = pages.includes(p);
+      if (here) setPageIdx(pages.indexOf(p));
+      setElsewhere(here ? null : p);
+    },
+    [pages],
+  );
   useEffect(() => {
     if (target.kind !== "ayahs") saveLastRead(target);
   }, [target]);
@@ -147,14 +157,14 @@ function ReaderView({
   // Reading, turning goes page by page, and on into the next surah or juz (or back into the one before).
   const paging = tab === "read";
   const canTurn = (dir: "prev" | "next") =>
-    paging ? (dir === "next" ? pageIdx < pages.length - 1 || !!view.next : pageIdx > 0 || !!view.prev) : !!view[dir];
+    paging ? (dir === "next" ? pageIdx < pages.length - 1 || !!view.next : pageIdx > 0 || !!view.prev) : !!head[dir];
   const turn = (dir: "prev" | "next") => {
     if (paging) {
       const k = pageIdx + (dir === "next" ? 1 : -1);
       if (k >= 0 && k < pages.length) return setPageIdx(k);
       landAtEnd = dir === "prev";
     }
-    go(view[dir]);
+    go(head[dir]);
   };
   // Arrow keys turn pages the way a mushaf does: left is the next page.
   const keys = useEffectEvent((e: KeyboardEvent) => {
@@ -204,7 +214,7 @@ function ReaderView({
   };
   const atEdge = (dir: "prev" | "next") => !paging || (dir === "next" ? pageIdx === pages.length - 1 : pageIdx === 0);
   const label = (dir: "prev" | "next") =>
-    target.kind === "page" || !atEdge(dir) ? (dir === "next" ? t("Next page") : t("Previous page")) : neighbour(dir);
+    target.kind === "page" || elsewhere || !atEdge(dir) ? (dir === "next" ? t("Next page") : t("Previous page")) : neighbour(dir);
   const nextLabel = label("next");
   const prevLabel = label("prev");
   /** On a wide screen, a tall button each side of the page to turn it (the next page is to the left). */
@@ -223,17 +233,17 @@ function ReaderView({
   );
   // The page open, whichever tab (Listen and Recite turn it as they go).
   const subtitle =
-    pages.length > 1
+    pages.length > 1 && !elsewhere
       ? `${t("Page {n}", { n: pages[pageIdx] })} · ${t("{n} of {total}", { n: pageIdx + 1, total: pages.length })}`
-      : view.subtitle;
+      : head.subtitle;
 
   return (
     <div className="reader-screen fixed inset-0 z-40 flex flex-col bg-bg">
-      <header className="shrink-0 border-b border-border bg-surface pt-[env(safe-area-inset-top)]">
+      <header className="shrink-0 border-b border-border bg-surface pt-[var(--safe-t)]">
         <div className="mx-auto flex h-12 max-w-[54rem] items-center gap-1 px-1.5 sm:px-3">
           <IconLink onClick={back} label={t("Back")} path={isRtl() ? "M9 6l6 6-6 6" : "M15 6l-6 6 6 6"} />
           <div className="min-w-0 flex-1 px-1 leading-tight">
-            <h1 className="truncate text-[15px] font-semibold">{view.title}</h1>
+            <h1 className="truncate text-[15px] font-semibold">{head.title}</h1>
             <p className="truncate text-xs text-muted">{subtitle}</p>
           </div>
           <div className="flex shrink-0 gap-0.5 rounded-lg bg-surface-2 p-0.5" role="tablist">
@@ -250,7 +260,10 @@ function ReaderView({
                 aria-selected={tab === k}
                 aria-label={label}
                 title={label}
-                onClick={() => setTab(k)}
+                onClick={() => {
+                  setTab(k);
+                  setElsewhere(null);
+                }}
                 className={`flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium transition ${
                   tab === k ? "bg-surface text-text shadow-sm" : "text-muted hover:text-text"
                 }`}
@@ -272,7 +285,7 @@ function ReaderView({
       {/* The page, as big as fits. */}
       <div
         className={`mx-auto flex min-h-0 w-full max-w-[54rem] flex-1 flex-col px-1.5 pt-2 sm:px-4 sm:pt-3 ${
-          tab === "read" ? "pb-[calc(0.5rem+env(safe-area-inset-bottom))] sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))]" : "pb-2"
+          tab === "read" ? "pb-[calc(0.5rem+var(--safe-b))] sm:pb-[calc(0.75rem+var(--safe-b))]" : "pb-2"
         }`}
         {...swipe}
       >
@@ -288,7 +301,7 @@ function ReaderView({
       </div>
 
       {/* Listen and Recite put their controls here, at the bottom where a thumb reaches them. */}
-      <div ref={setSlot} className="shrink-0 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] empty:hidden" />
+      <div ref={setSlot} className="shrink-0 border-t border-border bg-surface pb-[var(--safe-b)] empty:hidden" />
     </div>
   );
 }

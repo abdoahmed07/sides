@@ -27,10 +27,25 @@ const SOFT_MAX_S = 6;
 const MAX_PART_S = 12;
 /** How often the part so far is offered for a live preview (skipped while the model is busy). */
 const PARTIAL_EVERY_S = 0.3;
+/**
+ * How loud a voice has to be (well over the background, too): a quiet one where the room can be heard, as its
+ * breaths and rustling aren't your voice. Phones filter out nearly everything that isn't a voice: where the
+ * background is next to nothing, a murmur is enough.
+ */
+const QUIET = 0.006;
+const MURMUR = 0.003;
+/**
+ * Without the phone's filter for calls (`plain`) the sound comes in much quieter. It's turned up until your voice is
+ * about this loud, at most this many times, so the rest here works the same with both. It follows the loudest
+ * moment of late: at once when you get louder, slowly (half in 5 s) when you get quieter.
+ */
+const LOUD = 0.1;
+const MOST = 60;
+const HALF_S = 5;
 /** Audio kept from just before the voice starts, so the soft start of the first word isn't cut off. */
 const PRE_ROLL_S = 0.4;
-/** The end of each part is repeated at the start of the next, so a word at a cut isn't lost. */
-const OVERLAP_S = 0.8;
+/** The end of a part cut mid-flow is repeated at the start of the next, so a word at the cut isn't lost (a long one takes over a second). */
+const OVERLAP_S = 1.5;
 
 export type MicHandlers = {
   /**
@@ -120,8 +135,16 @@ export class Mic {
   private clock = 0;
   private voiceFrom = 0;
   private voiceTo = 0;
+  private loudest = LOUD / 20;
 
-  constructor(private h: MicHandlers) {}
+  /**
+   * `plain`: the sound as the microphone hears it. Otherwise the phone filters it as for a call, which takes out a
+   * room full of people, and with a quiet voice some of its soft letters too.
+   */
+  constructor(
+    private h: MicHandlers,
+    private plain = false,
+  ) {}
 
   /**
    * Call straight from the tap on "Start": the audio engine is created before
@@ -136,7 +159,7 @@ export class Mic {
     const resumed = ctx.resume().catch(() => {});
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({
-        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        audio: { channelCount: 1, echoCancellation: !this.plain, noiseSuppression: !this.plain, autoGainControl: !this.plain },
       });
     } catch (e) {
       void ctx.close();
@@ -145,7 +168,16 @@ export class Mic {
     }
     await resumed;
     if (ctx.state !== "running") await ctx.resume().catch(() => {});
-    const src = ctx.createMediaStreamSource(this.stream);
+    let src: AudioNode = ctx.createMediaStreamSource(this.stream);
+    if (this.plain)
+      // A hand on the phone rumbles, below any voice: the phone's filter takes that out, so without it we do (one
+      // after another, they cut steeply enough).
+      for (let i = 0; i < 2; i++) {
+        const rumble = ctx.createBiquadFilter();
+        rumble.type = "highpass";
+        rumble.frequency.value = 80;
+        src = src.connect(rumble);
+      }
     this.node = (await this.tap(ctx)) ?? this.scriptProcessor(ctx);
     src.connect(this.node);
     // Connected to the output so the browser keeps it running; it outputs silence.
@@ -187,8 +219,15 @@ export class Mic {
   private feed(frame: Float32Array) {
     let sum = 0;
     for (const v of frame) sum += v * v;
-    const rms = Math.sqrt(sum / frame.length);
-    const voice = rms > Math.max(0.006, this.floor * 2.5);
+    let rms = Math.sqrt(sum / frame.length);
+    if (this.plain) {
+      this.loudest = Math.max(rms, this.loudest * 0.5 ** (frame.length / RATE / HALF_S));
+      const up = Math.min(MOST, LOUD / this.loudest);
+      frame = frame.map((v) => Math.max(-1, Math.min(1, v * up)));
+      rms *= up;
+    }
+    // (Turned up, your breaths come through as well: they're well under your voice.)
+    const voice = rms > Math.max(this.floor * 2.5, this.plain ? LOUD / 10 : Math.min(QUIET, Math.max(MURMUR, this.floor * 10)));
     // Learn the background noise level only in the quiet moments, so a quiet room and a
     // noisy one both work, and a long stretch of reciting never starts to count as "silence".
     if (!voice) this.floor = rms < this.floor ? rms : this.floor * 0.98 + rms * 0.02;

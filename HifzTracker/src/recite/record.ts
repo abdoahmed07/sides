@@ -2,7 +2,8 @@
  * A recording of one recitation, for finding what went wrong: what the phone's speech recognition
  * wrote and when, how loud the microphone was, and what the app decided. No sound is recorded. It
  * stays in the app until the page is left, unless you save it (to send to whoever helps you); while
- * developing (`pnpm dev`) it's also saved in the project, in `recordings/`.
+ * developing (`pnpm dev`) it's also saved in the project, in `recordings/`, and the dashboard edition
+ * keeps it on the Mac (see /api/hear).
  */
 export type Recording = {
   app: "hifz-recite-recording";
@@ -112,4 +113,9 @@ export async function saveRecording(rec: Recording) {
 export function keepWhileDeveloping(rec: Recording) {
   if (process.env.NODE_ENV !== "development") return;
   void fetch(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/recordings`, { method: "POST", body: JSON.stringify(rec) }).catch(() => {});
+}
+
+/** The dashboard edition: keeps the recording on the Mac, next to the sound of its phrases (see /api/hear). */
+export function keepOnMac(rec: Recording) {
+  void fetch(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/hear`, { method: "PUT", body: JSON.stringify(rec) }).catch(() => {});
 }

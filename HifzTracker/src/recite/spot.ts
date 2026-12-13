@@ -4,6 +4,7 @@
  */
 import type { QuranIndex } from "@/core/quran";
 import { ayahWords, fold } from "./match";
+import type { Missed } from "./missed";
 
 /** The ayahs to recite, and how many of their first words are given. */
 export type Spot = { ayahs: number[]; given: number };
@@ -16,6 +17,9 @@ const MOST_GIVEN = 6;
 const LINES = 7;
 /** …or at least this, where the surah (or what you've memorized) ends sooner. */
 const FEW_LINES = 3;
+
+/** How often you're asked one of the places you got wrong last time, while there are any. */
+const MISSED = 0.5;
 
 /** Every spot you can be asked: the ayahs you've memorized whose first words are enough to tell which one it is. */
 export function spotsIn(q: QuranIndex, text: string[], memorized: number[]): Spot[] {
@@ -44,13 +48,19 @@ export function spotsIn(q: QuranIndex, text: string[], memorized: number[]): Spo
 
 /**
  * One of them at random: first the page, so a page of short ayahs doesn't come up more often than others, and
- * one you haven't been asked yet (`asked`) while there are any left.
+ * one you haven't been asked yet (`asked`) while there are any left. About half the time it's one with a word you
+ * got wrong last time (`missed`).
  */
-export function pickSpot(q: QuranIndex, spots: Spot[], asked: ReadonlySet<number>, random: () => number = Math.random): Spot | null {
-  const pages = [...new Set(spots.map((s) => q.pageOf[s.ayahs[0]]))];
-  const fresh = pages.filter((p) => !asked.has(p));
-  const from = fresh.length ? fresh : pages;
-  const page = from[Math.floor(random() * from.length)];
-  const here = spots.filter((s) => q.pageOf[s.ayahs[0]] === page);
+export function pickSpot(q: QuranIndex, spots: Spot[], asked: ReadonlySet<number>, missed: Missed = {}, random: () => number = Math.random): Spot | null {
+  const pageOf = (s: Spot) => q.pageOf[s.ayahs[0]];
+  const wrong = Object.keys(missed).map((place) => place.split(":").map(Number));
+  // (A word that's given isn't asked.)
+  const again = (s: Spot) => wrong.some(([ayah, word]) => s.ayahs.includes(ayah) && (ayah !== s.ayahs[0] || word >= s.given));
+  const fresh = spots.filter((s) => !asked.has(pageOf(s)));
+  let from = fresh.length ? fresh : spots;
+  if (random() < MISSED && from.some(again)) from = from.filter(again);
+  const pages = [...new Set(from.map(pageOf))];
+  const page = pages[Math.floor(random() * pages.length)];
+  const here = from.filter((s) => pageOf(s) === page);
   return here[Math.floor(random() * here.length)] ?? null;
 }

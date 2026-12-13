@@ -3,9 +3,10 @@
  * Anywhere else (Vercel, `pnpm dev` without them) the route answers 404.
  *   GET: is the letter model running?
  *   POST (16 kHz mono float32): what the letter model heard (HIFZ_HEAR_URL: scripts/hear-server.mjs),
- *     { text, tokens, lp } (see recognizer.ts). ?final=1 for a whole phrase.
+ *     { text, tokens, lp } (see recognizer.ts). For a whole phrase, ?final= the microphone it came from.
  *   POST ?whisper=1: Whisper's text for a whole phrase (HIFZ_WHISPER_URL: whisper.cpp on the graphics chip),
  *     { text }. A second opinion: it can only turn words the letter model flagged right.
+ *   PUT: a finished recitation (its recording, see record.ts), kept next to its phrases.
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -14,8 +15,8 @@ import { NextResponse, type NextRequest } from "next/server";
 const MODEL = process.env.HIFZ_HEAR_URL;
 const WHISPER = process.env.HIFZ_WHISPER_URL;
 /**
- * Where each whole phrase you recite is kept (its audio and what was heard), to test other models
- * on your own voice. Set by install-hifz.sh; it stays on the Mac.
+ * Where each whole phrase you recite is kept (its audio and what was heard), and what each recitation came to, to
+ * make the checking better on your own voice. Set by install-hifz.sh; it stays on the Mac.
  */
 const KEEP = process.env.HIFZ_HEARD_DIR;
 const RATE = 16000;
@@ -62,15 +63,30 @@ export async function POST(req: NextRequest) {
   const r = await fetch(MODEL, { method: "POST", body: bytes });
   if (!r.ok) return new NextResponse(await r.text(), { status: 502 });
   const heard = (await r.json()) as { text: string };
-  if (KEEP && req.nextUrl.searchParams.get("final")) {
+  const mic = req.nextUrl.searchParams.get("final");
+  if (KEEP && mic) {
     const name = join(KEEP, new Date().toISOString().replace(/[:.]/g, "-"));
     // Not kept is no reason to fail the recitation.
     await mkdir(KEEP, { recursive: true })
       .then(() => writeFile(`${name}.wav`, new Uint8Array(wav(new Float32Array(bytes)))))
-      .then(() => writeFile(`${name}.json`, JSON.stringify({ heard: heard.text })))
+      .then(() => writeFile(`${name}.json`, JSON.stringify({ heard: heard.text, mic })))
       .catch(() => {});
   }
   return NextResponse.json(heard);
+}
+
+/** What was marked in a finished recitation, and what you then tapped as right or wrong. Sent again after each tap. */
+export async function PUT(req: NextRequest) {
+  if (!KEEP) return new NextResponse(null, { status: 404 });
+  const text = await req.text();
+  if (text.length > 5_000_000) return new NextResponse(null, { status: 413 });
+  const { app, meta } = JSON.parse(text) as { app?: string; meta?: { date?: string } };
+  // (The date becomes the file's name: nothing else gets through.)
+  if (app !== "hifz-recite-recording" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(meta?.date ?? ""))
+    return new NextResponse(null, { status: 400 });
+  await mkdir(KEEP, { recursive: true });
+  await writeFile(join(KEEP, `${meta!.date!.replace(/[:.]/g, "-")}.marks.json`), text);
+  return new NextResponse(null, { status: 204 });
 }
 
 /** Whisper's text for a whole phrase. */

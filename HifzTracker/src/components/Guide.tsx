@@ -107,15 +107,18 @@ export function Guide() {
       </Section>
 
       <Section id="day" title={t("Your day, step by step")}>
-        <p className="text-muted">{t("Do them in this order. Revision first means new material never pushes out what you already know.")}</p>
+        <p>
+          <Rich text={t("Tap **Start** on Today. It takes you through your parts one by one, in this order:")} />
+        </p>
         <Steps
           items={[
-            t("**Sabqi:** recite each recent page from memory, then tick it and rate it."),
-            t("**Manzil:** recite today's older pages from memory, check against the text, tick and rate."),
-            t("**Sabaq:** memorize today's new portion (see below), recite it from memory, then tick it."),
+            t("**Sabaq:** memorize today's new portion (see below), recite it from memory, then rate how it went."),
+            t("**Sabqi:** recite each recent page from memory, then rate it."),
+            t("**Manzil:** recite today's older pages from memory, check against the text, then rate them."),
             t("Went further than the portion? Tap **I memorized further** and pick the last ayah you reached. Tomorrow continues from there."),
           ]}
         />
+        <p className="text-muted">{t("Short on time? Do the revision first, so new material never pushes out what you already know.")}</p>
         <p className="text-muted">
           {t(
             "Tap any portion to open its text. The time shown at the top of Today is an estimate; it grows as you know more, because there is more to revise.",
@@ -139,7 +142,7 @@ export function Guide() {
             t(
               "**Link as you go.** After each new ayah, recite it together with the ones before it from the start of the portion. This joins them so you don't get stuck between ayahs.",
             ),
-            t("**Recite the whole portion** from memory 3 to 5 times without a mistake. Then it counts as memorized and you can tick it."),
+            t("**Recite the whole portion** from memory 3 to 5 times without a mistake. Then it counts as memorized and you can rate it."),
             t(
               "**Recite it again later** the same day, for example in your prayers or before you sleep. It's much stronger tomorrow if you do.",
             ),
@@ -175,10 +178,13 @@ export function Guide() {
 
       <Section id="rate" title={t("How to rate a page")}>
         <dl className="space-y-3">
-          <Term word={t("Strong")} text={t("No mistakes, or one tiny slip you corrected yourself. The page waits for its next turn in the manzil round.")} />
-          <Term word={t("Okay")} text={t("A few hesitations or small mistakes, but you got through. The page comes back in 3 days.")} />
+          <Term word={t("Strong")} text={t("No mistakes, or just one on the page, and no more than a long stop or two. The page waits for its next turn in the manzil round.")} />
+          <Term word={t("Okay")} text={t("A few mistakes (up to four on a page) or many long stops, but you got through. The page comes back in 3 days.")} />
           <Term word={t("Weak")} text={t("You had to look, got stuck, or made several mistakes. The page comes back tomorrow.")} />
         </dl>
+        <p className="text-muted">
+          {t("Recite suggests a rating this way. Wrong words next to each other, or a short ayah you skipped, are one mistake. On less than half a page, Strong means no mistakes.")}
+        </p>
         <p>{t("What a rating changes:")}</p>
         <Bullets
           items={[
@@ -205,7 +211,7 @@ export function Guide() {
               "**A day too full?** A day stays about the size you usually do. If pages pile up (ones you skipped, or brought back by your ratings), the rest waits for the next days: new and recent pages first, then weak ones, then the manzil round, then okay ones. Today says how many wait, and you can add them anyway.",
             ),
             t("**Travel, exams, Ramadan?** Add them in **Plan → More options** (or tell the assistant). Those days get lighter automatically."),
-            t("**Too much or too little?** Use **Adjust plan** on Today. Every change shows the new finish date and time before you accept it."),
+            t("**Too much or too little?** Change your daily amount under **Plan**. You see the new finish date and the time it takes before you save."),
           ]}
         />
       </Section>
