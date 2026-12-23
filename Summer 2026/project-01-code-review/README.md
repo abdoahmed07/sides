@@ -2,7 +2,7 @@
 
 A collaborative web app for inline code commenting with live updates. Paste or upload code, share the link, and leave comments on specific lines. Comments appear instantly for everyone viewing the same snippet.
 
-**Live demo:** [codereview-rho.vercel.app](https://codereview-rho.vercel.app)
+**Live demo:** [codereview-rho.vercel.app](https://codereview-rho.vercel.app). The [example review](https://codereview-rho.vercel.app/review/example) opens without an account.
 
 ## What it does
 

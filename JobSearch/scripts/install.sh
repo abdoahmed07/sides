@@ -1,8 +1,8 @@
 #!/bin/sh
 # Builds the tool into ~/.jobsearch and sets up three things:
 #  - the website at http://localhost:5317, always running (starts with the Mac)
-#  - the morning check for new jobs at 08:00 (or when the Mac wakes up, if it was asleep)
-#  - an email check every 30 minutes, once the mail password is in the Keychain
+#  - a check for new jobs at 08:00, 12:00 and 17:00 (or when the Mac wakes up, if it was asleep)
+#  - an email check every 30 minutes, for answers and job alerts, once the mail password is in the Keychain
 # Undo with scripts/uninstall.sh.
 set -e
 cd "$(dirname "$0")/.."
@@ -42,10 +42,11 @@ cat > "$PLIST" <<PLIST
         <key>JOBSEARCH_HOME</key><string>$HOME_DIR</string>
     </dict>
     <key>StartCalendarInterval</key>
-    <dict>
-        <key>Hour</key><integer>8</integer>
-        <key>Minute</key><integer>0</integer>
-    </dict>
+    <array>
+        <dict><key>Hour</key><integer>8</integer><key>Minute</key><integer>0</integer></dict>
+        <dict><key>Hour</key><integer>12</integer><key>Minute</key><integer>0</integer></dict>
+        <dict><key>Hour</key><integer>17</integer><key>Minute</key><integer>0</integer></dict>
+    </array>
     <key>StandardOutPath</key><string>$HOME_DIR/morning.log</string>
     <key>StandardErrorPath</key><string>$HOME_DIR/morning.log</string>
 </dict>
@@ -114,4 +115,4 @@ launchctl bootstrap "gui/$(id -u)" "$WEB_PLIST"
 launchctl bootstrap "gui/$(id -u)" "$MAIL_PLIST"
 
 echo "Done. Open http://localhost:5317 to see your jobs."
-echo "It checks for new jobs every morning at 08:00 and for email every 30 minutes, and tells you with a notification."
+echo "It checks for new jobs at 08:00, 12:00 and 17:00 and for email every 30 minutes, and tells you with a notification."

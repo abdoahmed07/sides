@@ -1,12 +1,12 @@
 // The job list. Ad text from the server is only ever set with textContent.
 
 const $ = (s) => document.querySelector(s);
-const state = { list: "inbox", ads: [], selected: new Set(), filter: "", minPoints: 6 };
+const state = { list: "inbox", ads: [], selected: new Set(), filter: "", place: "", minPoints: 6 };
 let undo = null;
 let lookedSent = false;
 
 const LIST_MARK = { inbox: "None", applied: "Applied", rejected: "Rejected", hidden: "NotInterested" };
-const KIND_NAME = { Interview: "Interview", Test: "Test", Offer: "Offer", Rejection: "Rejected", Received: "Got it", Other: "Email" };
+const KIND_NAME = { Interview: "Interview", Test: "Test", Offer: "Offer", Apply: "Please apply", Question: "Question", Contact: "Someone to contact", Rejection: "Rejected", Received: "Got it", Other: "Email" };
 const DONE_TEXT = { Applied: "Marked as applied", Rejected: "Moved to rejected", NotInterested: "Moved to not interested", None: "Moved back" };
 
 async function api(path, body) {
@@ -27,14 +27,21 @@ function message(text, problem = false) {
   m.classList.toggle("problem", problem);
 }
 
+function showCounts(counts) {
+  for (const [k, v] of Object.entries(counts)) $(`[data-count="${k}"]`).textContent = v || (k === "mail" || k === "people" ? "" : v);
+}
+
 async function load() {
   const asks = state.list === "questions";
+  const people = state.list === "people";
   $("#questions").hidden = !asks;
-  if (asks) {
+  $("#people").hidden = !people;
+  if (asks || people) {
     for (const id of ["#jobBar", "#ads", "#mails", "#mailBar", "#mailSetup", "#selection"]) $(id).hidden = true;
     message("");
-    await fillJobPicker();
-    return;
+    if (asks) return fillJobPicker();
+    api("api/state").then((s) => showCounts(s.counts), () => {});
+    return loadPeople();
   }
   const mailTab = state.list === "mail";
   $("#jobBar").hidden = mailTab;
@@ -45,16 +52,17 @@ async function load() {
   if (mailTab) {
     $("#selection").hidden = true;
     const s = await api("api/state").catch(() => null);
-    if (s) for (const [k, v] of Object.entries(s.counts)) $(`[data-count="${k}"]`).textContent = v || (k === "mail" ? "" : v);
+    if (s) showCounts(s.counts);
     return loadMail();
   }
   try {
     const [s, ads] = await Promise.all([api("api/state"), api(`api/ads?list=${state.list}`)]);
     state.ads = ads;
     state.minPoints = s.minPoints;
-    for (const [k, v] of Object.entries(s.counts)) $(`[data-count="${k}"]`).textContent = v || (k === "mail" ? "" : v);
+    showCounts(s.counts);
     $("#lastFetch").textContent = s.lastFetch ? `Last checked ${when(s.lastFetch)}` : "Not checked yet";
     state.selected = new Set([...state.selected].filter((id) => ads.some((a) => a.id === id)));
+    countPlaces();
     render();
     if (state.list === "inbox" && !lookedSent) {
       lookedSent = true;
@@ -72,11 +80,23 @@ function when(iso) {
   return today ? `today ${time}` : `${d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} ${time}`;
 }
 
+// A remote job has "+7 remote" among its reasons, wherever the company is.
+function placeOf(a) {
+  if (/(^|, )[+-]\d+ remote(,|$)/.test(a.reasons)) return "remote";
+  return { "Stockholms län": "stockholm", "Västra Götalands län": "goteborg" }[a.region] || "other";
+}
+
 function visible() {
   const f = state.filter.trim().toLowerCase();
-  if (!f) return state.ads;
-  return state.ads.filter((a) =>
-    [a.headline, a.employer, a.municipality, a.region].some((x) => x && x.toLowerCase().includes(f)));
+  return state.ads.filter((a) => (!state.place || placeOf(a) === state.place)
+    && (!f || [a.headline, a.employer, a.municipality, a.region, a.source].some((x) => x && x.toLowerCase().includes(f))));
+}
+
+// "Stockholm area (143)" in the place picker.
+function countPlaces() {
+  const n = { "": state.ads.length };
+  for (const a of state.ads) n[placeOf(a)] = (n[placeOf(a)] || 0) + 1;
+  for (const o of $("#place").options) o.textContent = `${o.textContent.replace(/ \(\d+\)$/, "")} (${n[o.value] || 0})`;
 }
 
 function daysText(a) {
@@ -107,7 +127,7 @@ function render() {
 
   if (ads.length === 0) {
     message({
-      inbox: state.filter ? "No jobs match the filter." : "Nothing left to look at. New jobs show up here every morning.",
+      inbox: state.filter || state.place ? "No jobs match the filter." : "Nothing left to look at. New jobs show up here by themselves.",
       applied: "No applications yet.",
       rejected: "No rejections. Jobs move here by themselves when a company turns you down by email.",
       hidden: "Nothing here.",
@@ -143,7 +163,7 @@ function render() {
 
     const meta = card.querySelector(".meta");
     const hours = { heltid: "full-time", deltid: "part-time" }[(a.workingHours || "").toLowerCase()] || (a.workingHours || "").toLowerCase();
-    const parts = [a.employer, a.municipality, hours].filter(Boolean);
+    const parts = [a.employer, a.municipality, hours, a.source].filter(Boolean);
     meta.textContent = parts.join(" · ") + (parts.length ? " · " : "");
     const days = document.createElement("span");
     const history = state.list === "applied" || state.list === "rejected";
@@ -287,6 +307,8 @@ async function showApplyItem() {
   $("#eBlock").hidden = true;
   loadEmailApply(a);
   showApplyQuestions(a);
+  $("#adBox").hidden = a.wholeAd;
+  $("#adText").value = localStorage.getItem(`jobs:ad:${a.id}`) || "";
 
   $("#lText").value = "";
   $("#wText").value = "";
@@ -364,7 +386,7 @@ $("#lWrite").addEventListener("click", async () => {
   letterStatus("Reading the ad and writing. This takes up to a minute, longer the first time.");
   try {
     const lang = $("#lLang").value || null;
-    const r = await api(`api/letter/${a.id}/write`, { language: lang });
+    const r = await api(`api/letter/${a.id}/write`, { language: lang, ad: $("#adText").value });
     if (queue.items[queue.i] !== a) return; // moved on while it was writing
     $("#lText").value = r.text;
     $("#lCopy").disabled = false;
@@ -379,6 +401,9 @@ $("#lWrite").addEventListener("click", async () => {
     b.disabled = false;
   }
 });
+
+// The ad I paste stays in this browser, like the questions.
+$("#adText").addEventListener("input", () => localStorage.setItem(`jobs:ad:${queue.items[queue.i].id}`, $("#adText").value));
 
 $("#lText").addEventListener("input", () => {
   $("#lCopy").disabled = $("#lPdf").disabled = !$("#lText").value.trim();
@@ -523,6 +548,7 @@ $("#selectAll").addEventListener("change", (e) => {
 });
 
 $("#filter").addEventListener("input", (e) => { state.filter = e.target.value; render(); });
+$("#place").addEventListener("change", (e) => { state.place = e.target.value; render(); });
 
 function openTab(list) {
   for (const t of document.querySelectorAll(".tabs button")) t.setAttribute("aria-selected", t.dataset.list === list);
@@ -542,7 +568,7 @@ $("#refresh").addEventListener("click", async () => {
     message(r.newFits === 0 ? "No new jobs that fit." : `${r.newFits} new ${r.newFits === 1 ? "job fits" : "jobs fit"} you.`);
     await load();
     if (r.newFits > 0) message(`${r.newFits} new ${r.newFits === 1 ? "job fits" : "jobs fit"} you. They're marked New.`);
-    if (r.remoteProblem) message(`${$("#message").textContent} ${r.remoteProblem}`, true);
+    if (r.problem) message(`${$("#message").textContent} ${r.problem}`, true);
   } catch (e) {
     message(e.message, true);
   } finally {
@@ -551,9 +577,14 @@ $("#refresh").addEventListener("click", async () => {
   }
 });
 
-if (location.hash === "#mail") openTab("mail");
-else if (location.hash === "#questions") openTab("questions");
-else load();
+// The page opens on another list with an address like #people. The scripts after this one have to load first.
+function openFromAddress() {
+  const list = location.hash.slice(1);
+  if (["people", "mail", "questions"].includes(list)) openTab(list);
+  else load();
+}
+window.addEventListener("DOMContentLoaded", openFromAddress);
+window.addEventListener("hashchange", openFromAddress);
 
 // The short answer to "why this job?"
 function whyStatus(text, problem = false) {
@@ -568,7 +599,7 @@ async function writeWhy(a, language) {
   b.textContent = "Writing...";
   whyStatus("Writing the short answer.");
   try {
-    const r = await api(`api/why/${a.id}/write`, { language: language || null });
+    const r = await api(`api/why/${a.id}/write`, { language: language || null, ad: $("#adText").value });
     if (queue.items[queue.i] !== a) return; // moved on while it was writing
     $("#wText").value = r.text;
     whyStatus("Check it's true, then Copy letter takes it along.");
@@ -703,7 +734,7 @@ $("#aqWrite").addEventListener("click", async () => {
   b.textContent = "Writing...";
   aqStatus("Writing the answers. It takes up to a minute.");
   try {
-    const r = await api("api/answers", { questions: $("#aqQuestions").value, adId: a.id, language: $("#lLang").value || null });
+    const r = await api("api/answers", { questions: $("#aqQuestions").value, ad: $("#adText").value, adId: a.id, language: $("#lLang").value || null });
     if (queue.items[queue.i] !== a) return; // moved on while it was writing
     showAnswers(r.answers, $("#aqAnswers"));
     aqStatus(`${r.answers.length} ${r.answers.length === 1 ? "answer" : "answers"}. Check they're true, then copy.`);

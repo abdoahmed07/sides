@@ -63,6 +63,14 @@ int main() {
     if (!cfg.stepMode)
         cfg.fastMode = readBool("Fast mode (no delay between ticks)?",  false);
 
+    std::cout << "  Seed, to repeat an earlier run [default=random]: ";
+    std::string seed;
+    std::getline(std::cin, seed);
+    if (!seed.empty()) {
+        try { cfg.seed = static_cast<unsigned>(std::stoul(seed)); }
+        catch (...) { std::cout << "  Not a number, so the seed is random.\n"; }
+    }
+
     std::cout << "\n\033[1;32m  Configuration accepted. Starting...\033[0m\n\n";
 
     Simulation sim(cfg);

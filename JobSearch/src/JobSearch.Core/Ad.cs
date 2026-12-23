@@ -1,8 +1,11 @@
 namespace JobSearch.Core;
 
+/// <summary>Someone an ad says to contact, as the ad writes it.</summary>
+public sealed record AdContact(string? Name, string Email, string? Role);
+
 /// <summary>
-/// One job ad, cut down to what the tool needs. Contact names, emails and
-/// phone numbers from the ad are never read into this.
+/// One job ad, cut down to what the tool needs. Contact names and emails
+/// from the ad are never stored.
 /// </summary>
 public sealed record Ad
 {
@@ -34,6 +37,9 @@ public sealed record Ad
     /// </summary>
     public string? ApplyEmail { get; init; }
     public string? ApplyReference { get; init; }
+
+    /// <summary>The people the ad says to contact. Only read when I write to one of them.</summary>
+    public IReadOnlyList<AdContact> Contacts { get; init; } = [];
 
     /// <summary>The ad text. Used for points, never stored.</summary>
     public string Text { get; init; } = "";

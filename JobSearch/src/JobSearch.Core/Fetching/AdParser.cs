@@ -71,11 +71,22 @@ public static class AdParser
             ApplyLink = Str(apply, "url"),
             ApplyEmail = Str(apply, "email")?.Trim(),
             ApplyReference = Str(apply, "reference")?.Trim(),
+            Contacts = Contacts(h),
             WorkingHours = Str(Obj(h, "working_hours_type"), "label"),
             WorkplaceModel = Str(Obj(h, "workplace_model"), "label"),
             ExperienceRequired = Bool(h, "experience_required"),
             Text = Str(Obj(h, "description"), "text") ?? "",
         };
+    }
+
+    // Usually a list, but some ads have one person on its own, or plain text in the list.
+    static List<AdContact> Contacts(JsonElement h)
+    {
+        if (!h.TryGetProperty("application_contacts", out var c)) return [];
+        return (c.ValueKind == JsonValueKind.Array ? c.EnumerateArray().ToList() : [c])
+            .Where(p => Str(p, "email") is not null)
+            .Select(p => new AdContact(Str(p, "name")?.Trim(), Str(p, "email")!.Trim(), $"{Str(p, "description")} {Str(p, "contact_type")}".Trim()))
+            .ToList();
     }
 
     static JsonElement? Obj(JsonElement? e, string name) =>

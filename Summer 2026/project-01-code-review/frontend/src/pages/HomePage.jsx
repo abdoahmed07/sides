@@ -29,15 +29,15 @@ export default function HomePage() {
           Paste code, share the link, and leave inline comments in real time.
           No setup, no PRs, no waiting.
         </p>
-        <div className="flex items-center justify-center gap-4">
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
           <Link
-            to="/register"
+            to="/review/example"
             className="bg-blue-600 hover:bg-blue-500 text-white px-6 py-3 rounded-md font-medium"
           >
-            Get started for free
+            Try it without an account
           </Link>
-          <Link to="/login" className="text-gray-400 hover:text-white">
-            Sign in →
+          <Link to="/register" className="text-gray-400 hover:text-white">
+            Get started for free →
           </Link>
         </div>
       </div>

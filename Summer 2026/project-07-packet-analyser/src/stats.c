@@ -18,7 +18,8 @@ void update_stats(Stats* stats, const PacketInfo* info) {
 
     // Track source IPs — linear search through the table, add if not present
     // For a production tool I'd use a hash map here, but this is fine for a portfolio project
-    if (info->is_ip && stats->src_ip_count < MAX_TRACKED_IPS) {
+    // When the table is full, IPs already in it still get counted
+    if (info->is_ip) {
         int found = 0;
         for (int i = 0; i < stats->src_ip_count; i++) {
             if (strcmp(stats->src_ips[i].ip, info->src_ip) == 0) {
@@ -27,7 +28,7 @@ void update_stats(Stats* stats, const PacketInfo* info) {
                 break;
             }
         }
-        if (!found) {
+        if (!found && stats->src_ip_count < MAX_TRACKED_IPS) {
             strncpy(stats->src_ips[stats->src_ip_count].ip, info->src_ip, INET_ADDRSTRLEN);
             stats->src_ips[stats->src_ip_count].packet_count = 1;
             stats->src_ip_count++;
@@ -69,7 +70,7 @@ void print_summary(const Stats* stats) {
 
     // Top 5 destination ports
     printf("\nTop destination ports:\n");
-    typedef struct { int port; uint16_t count; } PortEntry;
+    typedef struct { int port; uint64_t count; } PortEntry;
     PortEntry top[5] = {0};
     for (int p = 0; p < 65536; p++) {
         if (stats->top_ports[p] > top[4].count) {
@@ -82,6 +83,6 @@ void print_summary(const Stats* stats) {
         }
     }
     for (int i = 0; i < 5 && top[i].count > 0; i++) {
-        printf("  port %-6d  %d packets\n", top[i].port, top[i].count);
+        printf("  port %-6d  %llu packets\n", top[i].port, (unsigned long long)top[i].count);
     }
 }

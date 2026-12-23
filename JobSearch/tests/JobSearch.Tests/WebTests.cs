@@ -17,12 +17,14 @@ public sealed class WebFixture : IDisposable
     {
         Directory.CreateDirectory(Home);
         Environment.SetEnvironmentVariable("JOBSEARCH_HOME", Home);
-        File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "settings.example.json"), Path.Combine(Home, "settings.json"));
+        // Emails end up as files in a folder, so a test can never send one.
+        var settings = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "settings.example.json")).TrimEnd()[..^1];
+        File.WriteAllText(Path.Combine(Home, "settings.json"), settings + $", \"sendToFolder\": {System.Text.Json.JsonSerializer.Serialize(Path.Combine(Home, "out"))} }}");
 
         using (var store = new AdStore($"Data Source={Path.Combine(Home, "jobs.db")};Pooling=False"))
         {
             var now = DateTime.Now;
-            store.AddNew([Ad("1", 15), Ad("2", 9), Ad("3", 2)], now);
+            store.AddNew([Ad("1", 15), Ad("2", 13), Ad("3", 2), Ad("linkedin-4", 14)], now);
             store.SetMark("3", Mark.Applied, now);
         }
         using (var mails = new JobSearch.Core.Mail.MailStore($"Data Source={Path.Combine(Home, "jobs.db")};Pooling=False"))
@@ -30,7 +32,7 @@ public sealed class WebFixture : IDisposable
             var h = new JobSearch.Core.Mail.MailHeader("INBOX", 1, "<m1>", "Anna", "no-reply@teamtailor.com", null, "Intervju", DateTime.Now, false);
             mails.Add(h, "Vi vill träffa dig.", null, new JobSearch.Core.Mail.MailSort(JobSearch.Core.Mail.MailKind.Interview, "They want to meet."), DateTime.Now);
         }
-        Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseSetting("InboxUrl", ""));
+        Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseSetting("InboxUrl", "").UseSetting("SendEvery", "0"));
     }
 
     static ScoredAd Ad(string id, int points) => new(
@@ -72,6 +74,19 @@ public class WebTests(WebFixture web) : IClassFixture<WebFixture>
         var inbox = await Client().GetFromJsonAsync<List<AdDto>>("/api/ads?list=inbox");
         Assert.Equal(["1", "2"], inbox!.Where(a => a.Id is "1" or "2").Select(a => a.Id));
         Assert.DoesNotContain(inbox!, a => a.Id == "3"); // 2 points is below minPoints
+    }
+
+    [Fact]
+    public async Task An_ad_says_which_site_it_is_from_and_if_its_text_is_missing()
+    {
+        var ads = await Client().GetFromJsonAsync<List<System.Text.Json.JsonElement>>("/api/ads?list=inbox");
+        (string?, bool) About(string id) { var a = ads!.Single(a => a.GetProperty("id").GetString() == id); return (a.GetProperty("source").GetString(), a.GetProperty("wholeAd").GetBoolean()); }
+        Assert.Equal(("Platsbanken", true), About("2"));
+        Assert.Equal(("LinkedIn", false), About("linkedin-4"));
+
+        var res = await Client().GetAsync("/api/apply/linkedin-4");
+        Assert.Equal(HttpStatusCode.NotFound, res.StatusCode);
+        Assert.Contains("paste it", await res.Content.ReadAsStringAsync());
     }
 
     [Fact]
@@ -175,7 +190,7 @@ public class WebTests(WebFixture web) : IClassFixture<WebFixture>
         Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync("/api/letter/2/file", new { text = " ", noFinder = true })).StatusCode);
     }
 
-    record MailDto(long Id, string Subject, string Kind, string? AdId, string? Job, bool Done, bool NoReply);
+    record MailDto(long Id, string Subject, string Kind, string? AdId, string? Job, string? Link, bool Done, bool NoReply);
     record MailListDto(string Account, bool Ready, string AddCommand, List<MailDto> Mails);
 
     [Fact]
@@ -248,6 +263,57 @@ public class WebTests(WebFixture web) : IClassFixture<WebFixture>
         (await c.PostAsJsonAsync($"/api/mail/{id}/delete", new { })).EnsureSuccessStatusCode();
         Assert.Equal("other", Mark("1"));                          // deleted: back to Applied
         await c.PostAsJsonAsync("/api/mark", new { ids = new[] { "1" }, mark = "None" });
+    }
+
+    record AnswerDto(long Id, string Kind, string Summary, bool Done);
+    record PersonDto(string Id, string Status, string Subject, string Body, DateTime? At, string? Employer, AnswerDto? Answer);
+    record PeopleDto(bool Connected, bool Auto, List<PersonDto> Emails);
+
+    [Fact]
+    public async Task Emails_to_people_wait_for_Send_and_can_be_changed_skipped_and_stopped()
+    {
+        using (var outreach = new JobSearch.Core.People.OutreachStore($"Data Source={Path.Combine(web.Home, "jobs.db")};Pooling=False"))
+            foreach (var id in new[] { "1", "2" })
+                outreach.Add(new(id, JobSearch.Core.People.OutreachKind.Ask, JobSearch.Core.Letters.Language.Swedish, "Fråga", "Hej hej", "person" + id), DateTime.Now);
+        var c = Client();
+        async Task<Dictionary<string, PersonDto>> Get() => (await c.GetFromJsonAsync<PeopleDto>("/api/people"))!.Emails.ToDictionary(e => e.Id);
+        Assert.True((await c.GetFromJsonAsync<PeopleDto>("/api/people"))!.Connected);
+        Assert.Contains("\"people\":2", await c.GetStringAsync("/api/state"));
+        Assert.All((await Get()).Values, e => Assert.Equal(("Ready", true), (e.Status, e.At > DateTime.Now))); // says when it would go
+
+        (await c.PostAsJsonAsync("/api/people/text/1", new { subject = "Ny fråga", body = "Ny text" })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync("/api/people/text/1", new { subject = "", body = "x" })).StatusCode);
+        (await c.PostAsJsonAsync("/api/people/set", new { items = new[] { "2" }, status = "Skipped" })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync("/api/people/set", new { items = new[] { "1" }, status = "Sent" })).StatusCode);
+
+        // The page sends the ones it showed. One I've skipped stays where it is.
+        Assert.Contains("\"queued\":1", await (await c.PostAsJsonAsync("/api/people/send", new { items = new[] { "1", "2" } })).Content.ReadAsStringAsync());
+        var now = await Get();
+        Assert.Equal(("Queued", "Ny fråga", "Skipped"), (now["1"].Status, now["1"].Subject, now["2"].Status));
+
+        (await c.PostAsJsonAsync("/api/people/set", new { items = new[] { "1" }, status = "Ready" })).EnsureSuccessStatusCode();
+        Assert.Equal("Ready", (await Get())["1"].Status);
+        (await c.PostAsJsonAsync("/api/people/auto", new { on = true })).EnsureSuccessStatusCode();
+        Assert.True((await c.GetFromJsonAsync<PeopleDto>("/api/people"))!.Auto);
+
+        // It goes, and they answer. The answer shows next to my email, and gives the ad.
+        var db = $"Data Source={Path.Combine(web.Home, "jobs.db")};Pooling=False";
+        using (var ads = new AdStore(db))
+        using (var outreach = new JobSearch.Core.People.OutreachStore(db))
+        using (var mails = new JobSearch.Core.Mail.MailStore(db))
+        {
+            outreach.Queue("1", DateTime.Now);
+            outreach.Start("1");
+            outreach.Finish("1", JobSearch.Core.People.OutreachStatus.Sent, DateTime.Now.AddHours(-1), "<mine>");
+            var h = new JobSearch.Core.Mail.MailHeader("INBOX", 3, "<answer>", "Anna", "anna@firm.se", null, "Sv: Ny fråga", DateTime.Now, false);
+            mails.Add(h, "Sök via annonsen.", new(ads.Find("1")!, "it's a reply"), new(JobSearch.Core.Mail.MailKind.Apply, "They want me to apply."), DateTime.Now);
+        }
+        var answer = (await Get())["1"].Answer!;
+        Assert.Equal(("Apply", "They want me to apply.", false), (answer.Kind, answer.Summary, answer.Done));
+        var mail = (await c.GetFromJsonAsync<MailListDto>("/api/mail"))!.Mails.Single(m => m.Id == answer.Id);
+        Assert.Equal(("Ad 1", "https://example.com/1"), (mail.Job, mail.Link));
+        (await c.PostAsJsonAsync($"/api/mail/{mail.Id}/delete", new { })).EnsureSuccessStatusCode();
+        Assert.Null((await Get())["1"].Answer);
     }
 
     record ApplyDto(string? Email, string? Subject, string? Body, string? Language);

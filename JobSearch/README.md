@@ -1,15 +1,15 @@
 # JobSearch
 
-A website on my Mac that shows me the new job ads that fit me, helps me apply, and watches my email for the answers. It fetches ads from Arbetsförmedlingen, and remote jobs from anywhere that I can apply for, every morning, gives each one points from my settings, shows why, and keeps track of what I've applied to and where I was turned down.
+A website on my Mac that shows me the new job ads that fit me, helps me apply, writes to the people behind the jobs, and watches my email for the answers. Three times a day it fetches ads from Platsbanken, about 370 companies' own career sites, other Swedish job boards and two sites for remote jobs. It also reads the job alerts that LinkedIn and Indeed email me. Every ad gets points from my settings, with the reasons, and the tool keeps track of what I've applied to and where I was turned down.
 
 ```
- 15  Junior Cloud RAN Layer 1 SW Developer · Ericsson AB
-     Stockholm, heltid · 7 days left
-     +3 Stockholms län, +6 Python, C++, Git, Linux, +3 junior, +3 graduate
+ 19  Junior Cloud RAN Layer 1 SW Developer · Ericsson AB
+     Platsbanken · Stockholm, heltid · 7 days left
+     +7 Stockholms län, +6 Python, C++, Git, Linux, +3 junior, +3 graduate
      https://ericsson-ab.contactrh.com/jobs/9669/44600481
 ```
 
-It has three parts: finding jobs, applying (cover letters and a form filler), and an email watcher that spots interview invites. Everything that goes out, an application or a reply, I read and send myself.
+It has four parts: finding jobs, applying (cover letters and a form filler), emails to the people behind the jobs, and an email watcher that spots interview invites. Nothing goes out before I press send, unless I turn that on for the emails to people.
 
 ## Running it
 
@@ -21,20 +21,21 @@ scripts/install.sh
 
 This builds everything into `~/.jobsearch` and sets up three things on the Mac:
 - **The website** at http://localhost:5317, always running. It only listens on this Mac.
-- **The morning check** at 08:00 (or when the Mac wakes up). It fetches new ads and sends a notification like "4 new jobs fit you".
-- **The email check** every 30 minutes, once the mail password is in the Keychain. It sends a notification like "Interview: Anna Lind".
+- **The job checks** at 08:00, 12:00 and 17:00 (or when the Mac wakes up). They fetch new ads, write emails to the people behind them, and send a notification like "4 new jobs fit you". If the network isn't up yet, they try again every minute for ten minutes.
+- **The email check** every 30 minutes, once the mail password is in the Keychain. It puts the jobs from LinkedIn and Indeed alerts in the list, and sends a notification like "Interview: Anna Lind" for answers.
 
 `scripts/uninstall.sh` turns them off. Settings (`settings.json`) and saved ads (`jobs.db`) stay in `~/.jobsearch`. Run `install.sh` again after changing the code.
 
 ### The website
 
-- **To look at:** every ad that fits and that I haven't decided on, best first. New ones are marked New.
+- **To look at:** every ad that fits and that I haven't decided on, best first. New ones are marked New, and each one says which site it's from. The place picker shows only the Stockholm area, the Göteborg area, remote or the rest.
 - **Apply** opens a panel with:
   - a button that opens the employer's application page in a new tab
   - my details (name, email, phone, city, postal code, links), each with a Copy button
   - buttons that show my English or Swedish CV in Finder, ready to drag onto the form
   - a cover letter for that job, written by a local AI from the ad and my details, which I read, change and copy, or save as a PDF for forms that want a file
   - for ads that want the application by email, an "Apply by email" part: the address (from Platsbanken's apply field, or from the ad text when it's next to words like "ansökan" or "CV"), their reference in the subject, and a short email in the ad's language. "Make the email in Mail" makes a new message in Mail through AppleScript, with my CV and the cover letter as a PDF attached. (An .eml file marked `X-Unsent` opens read-only in Apple Mail, so that doesn't work.) The Mac asks once if the tool may control Mail. I check it and press send. The apply address is only read when I apply, never stored
+  - for a job that only came with its title, like from a LinkedIn email, a box to paste the ad in, so the letter and the answers fit the job. What I paste stays in the browser
   - "Yes, I sent it", which moves the job to Applied
 - Each job is either applied for or not interested. There's no Saved list, so nothing piles up.
 - **Rejected:** a job moves there by itself when a rejection email is surely about it. Sure means the email names the role, or I applied to only one job at that company. If the email names another role at the company, it isn't linked to my job at all. If it's a guess, it's linked but nothing moves until I pick the job. Deleting the email or sorting it as something else moves the job back to Applied.
@@ -71,25 +72,78 @@ The letter writer sits behind one interface (`ILetterWriter`), so a paid model c
 
 After the letter it also writes a short answer (two to four sentences) for forms that ask why I want the job. Copy letter copies both: the letter as plain text for pasting by hand, and an HTML copy that carries the short answer for the Fill form button.
 
-### Remote jobs from abroad
+### People
 
-Besides Platsbanken it fetches remote jobs from [Himalayas](https://himalayas.app/api), a free API with about 120,000 remote jobs. Its terms allow a personal tool like this within the rate limits, and it pauses between pages and waits when asked to. Only jobs I can actually apply for are kept:
+The People tab has an email ready for each person an ad names, so I reach someone and not only a form. One click on Send sends them all, one at a time, from my own iCloud address.
+
+- **Who gets one:**
+  - jobs I applied to a week ago: how is it going?
+  - jobs that want the application by email: the email is the application
+  - jobs that fit: could I be a match, and if not, do you know someone who can help me?
+  - every other company in Sweden with a tech job out: I'm looking for a job, can you help me or do you know someone who can? Asked once per company. Public employers don't get one, since they have to advertise every job
+  - companies whose website takes open applications by email: the email is one, and asks who else could help. The websites were read once, and only the ones that ask for it were kept, so new ones don't come by themselves
+- **Nobody gets two emails**, however many ads name them.
+- **What it says:** set sentences, the ad's title, and the thing I've built that fits the ad best. No AI. It's in Swedish or English like the ad, or in the language the ad wants the CV or application in, and the CV follows. Everything about me comes from `~/.jobsearch/outreach.json`, so it's true and stays out of the repo. I can read and change every email before it goes. My CV is attached, unless the ad says no to applications by email.
+- **When they go:** 08:30 to 16:30 on working days, two minutes apart, at most 50 a day and two a week to one company. What closes first goes first, and open applications go last since they never close. From 23 December to 6 January only for jobs that close before people are back: on the first weekday after Christmas or New Year, the last one before the job closes, or right away if it closes before that. iCloud allows 1,000 a day but no bulk email, so the number stays low. The Mac has to be on. If it was asleep, they go when it wakes up, or the next working day.
+- **Right before an email goes** the ad, or the company's page, is read again. If it's gone, or names someone else, the email isn't sent. If one company's website is down, the others go in the meantime and it gets one more try an hour later.
+- **If iCloud refuses an email**, it's moved to "Not sent" and the next one goes. After three in a row the rest wait until the next day.
+- **Answers** are on top of the People tab, each with what kind it is and what they say in one line. A tip about who to write to instead is its own kind, "Someone to contact". "Read the answer" opens it under Email. An email that bounces is moved to "Not sent".
+- **New jobs** get their emails from the checks three times a day. They wait for Send, unless "Send new ones by themselves" is on.
+
+`outreach.json` looks like this. Without it, no emails are written.
+
+```json
+{
+  "swedish": "Jag läser till ingenjör och vill jobba {hours}. {place} Jag talar svenska och engelska.",
+  "english": "I'm studying engineering and I want to work {hours}. {place} I speak Swedish and English.",
+  "places": [
+    { "regions": ["Stockholms län"], "swedish": "Jag flyttar gärna till Stockholm.", "english": "I'm happy to move to Stockholm." },
+    { "swedish": "Jag kan flytta dit jobbet finns.", "english": "I can move to where the job is." }
+  ],
+  "proof": [
+    { "words": ["React", "Node.js"], "swedish": "Jag har byggt en webbapp.", "english": "I've built a web app." },
+    { "words": ["C++", "Linux"], "swedish": "Jag har skrivit en drivrutin.", "english": "I've written a driver." }
+  ]
+}
+```
+
+`{hours}` becomes "heltid" or "deltid" ("full time" or "part time"). `{place}` becomes the line for the region the job is in, or the one without regions. The proof with the most words from the ad is used, or the first one if none match.
+
+To try it without sending anything, put `"sendToFolder": "/some/folder"` in `settings.json`. The emails are saved there as files instead.
+
+### Where the jobs come from
+
+| Site | What it has | How it's read |
+|---|---|---|
+| Platsbanken | All IT ads, and the tech jobs among the technical ones | Arbetsförmedlingen's open data |
+| Company sites | Jobs from about 370 companies, many never on Platsbanken | The open job lists that Teamtailor, Ashby, Greenhouse and Lever give for each company |
+| Other Swedish sites | The Hub, Ingenjörsjobb, Studentjob, Ledigajobb and more | JobAd Links, also Arbetsförmedlingen's open data |
+| [Himalayas](https://himalayas.app/api) and [Jobicy](https://jobicy.com) | Remote jobs | Their free APIs |
+| LinkedIn and Indeed | What my job alerts there find | The alert emails they send me |
+
+- **Company sites:** most are found by themselves, from where ads on Platsbanken say to apply. The rest are in `companySites` in the settings. To add one, look at the address of its job page: `jobs.ashbyhq.com/legora` is `"ashby:legora"`, `job-boards.greenhouse.io/yubico` is `"greenhouse:yubico"`, `jobs.lever.co/netlight` is `"lever:netlight"`, and a Teamtailor site is `"teamtailor:"` and its whole address. They have every kind of job, so only the tech ones are kept.
+- **LinkedIn and Indeed** don't let programs read their sites, so the tool doesn't. It needs job alerts by email, set up once on each site. It knows the layout of LinkedIn's alerts and Indeed's emails with one job. The local AI reads any other layout, and a job only counts if its title is in the email word for word. A LinkedIn job only comes with its title, company and place, so it gets a few points for being a tech job, and the ad itself is one click away.
+- **Not read:** company sites whose robots.txt says no, like Volvo Cars, Scania and Ericsson. A LinkedIn alert covers those too.
+- **The same job on two sites** shows once. It's the same when both links have the same job number, or when the title, company and place match.
+- **Closed jobs:** company sites list every job they have open, so one that's gone from the list is closed. Other jobs without a deadline leave the list after 45 days.
+
+Remote jobs are kept only if I can apply for them:
 
 - open to Sweden: the job lists no countries, or lists Sweden (EU-wide jobs list every EU country)
 - working hours that include Swedish time (UTC+1 or +2)
 - employed, not contractor, since invoicing would need my own company (`remoteContractors` in settings turns this on)
 - not asking for US or UK citizenship or work rights, living there, or a security clearance
 
-On 3 December that kept 203 of 444 jobs, and 18 had 6 points or more. Remote cards say where the job is open, like "Remote, 52 countries". Himalayas can't give one job back later, so the text of remote jobs that fit is kept for the cover letter.
+Himalayas has about 120,000 remote jobs, and its terms allow a personal tool like this within the rate limits, so it pauses between pages and waits when asked to. It's searched for entry-level jobs first, since they drown among the senior ones. Both sites ask for a link back, which is where the title goes. They can't give one job back later, so the text of remote jobs that fit is kept for the cover letter.
 
 ### Email
 
-The Email tab shows the answers to my applications. Every 30 minutes (or with "Check email") it reads my iCloud inbox and junk folder over IMAP. It only reads. It never sends, moves, deletes or marks anything as read.
+The Email tab shows the answers to my applications. Jobs from alert emails go in the job list instead, as above. Every 30 minutes (or with "Check email") it reads my iCloud inbox and junk folder over IMAP. This part only reads. It never sends, moves, deletes or marks anything as read.
 
 1. It lists new emails by sender and subject only. One is worth opening if it's from a company I applied to, from a recruiting site (Teamtailor, Varbi, Workday and about 30 more), or a personal email with job words in the subject. Newsletters are left alone.
 2. It links the email to the job, checking the role the email names, by the sender's domain (`goteborgsstad.se` is Göteborgs Stad), the sender's name, or the company name in the subject or text.
-3. The local AI sorts it: interview, test, offer, rejection, "got your application", other, or not about a job at all. If the AI is off, phrases like "tyvärr" and "boka en tid" sort it instead.
-4. Interviews, tests and offers go first and send a notification. A rejection moves its job to Rejected, as above. The Applied tab shows the newest answer on each job.
+3. The local AI sorts it: interview, test, offer, "please apply", question, rejection, "got your application", other, or not about a job at all. For an answer to one of the emails under People it also knows what I asked. If the AI is off, phrases like "tyvärr" and "boka en tid" sort it instead.
+4. The ones that need something from me go first and send a notification. "Please apply" has a button to the ad. A rejection moves its job to Rejected, as above. A job I only asked about isn't counted as applied until they want to meet or send a test. The Applied tab shows the newest answer on each job.
 5. "Write a reply" drafts an answer with the AI. When they offer times it writes them as `[välj: ...]` for me to pick, and it never makes up dates. "Open in Mail" puts it in a new Mail draft, and I press send.
 
 The first check reads the last 60 days. Emails that aren't about jobs are never saved, only a fingerprint of their id so they aren't read again. Job emails stay in `~/.jobsearch/jobs.db`.
@@ -212,19 +266,20 @@ Undo with `scripts/uninstall-dashboard.sh`.
 
 ```
 src/JobSearch.Core/
-  Fetching/   JobSearch API → ads. Retries, and splits big searches into time windows
+  Fetching/   one class per site → ads. Retries, and splits big searches into time windows
   Scoring/    points and reasons from settings.json
   Storage/    SQLite: seen ads, their points, the last fetch
-src/JobSearch.Cli/   the command and the morning check
+src/JobSearch.Cli/   the command and the checks three times a day
 src/JobSearch.Core/Letters/   cover letters through a local model, and the PDF
-src/JobSearch.Core/Mail/      IMAP with MailKit, matching emails to jobs, sorting, replies
+src/JobSearch.Core/Mail/      IMAP with MailKit, job alerts, matching emails to jobs, sorting, replies
+src/JobSearch.Core/People/    who to write to, the emails, when they go, and sending them
 src/JobSearch.Web/   the website: a small ASP.NET Core API and one plain HTML page
 tests/               xUnit, with saved ads so no internet is needed
 ```
 
 - **Ads:** the [JobSearch API](https://jobsearch.api.jobtechdev.se) is Arbetsförmedlingen's open data, no key needed. It stops paging at 2,000 results, so a bigger search is split in half by date until each half fits.
-- **Points:** places, full-time or part-time, my skills (capped, so a long list of buzzwords can't win alone), good and bad words, and the years of experience the ad asks for. A word in the title counts double, and some words, like "erfaren", only count in the title, since "erfarna kollegor" in the text is often a junior role. A number only counts as years of experience when a word like "erfarenhet" or "dokumenterad" is close by.
-- **Checked by hand:** on 3 December I read 30 random ads. The first version showed 15 of them and only about 3 suited me. After the changes above it shows 6, 4 of them good, and it hides none of the good ones. The tests use 17 real ads from that day (contact lines removed), so a change that moves their points shows up.
-- **When things go wrong:** if the API is down it tries three times, then shows what's saved from earlier. Odd ads are skipped and counted instead of stopping the run.
+- **Points:** places (remote counts as much as Stockholm and Göteborg, the rest a bit less), full-time or part-time, my skills (capped, so a long list of buzzwords can't win alone), good and bad words, and the years of experience the ad asks for. A word in the title counts double, and some words, like "erfaren" and "manager", only count in the title, since "erfarna kollegor" or "your manager" in the text says nothing about the job. A number only counts as years of experience when a word like "erfarenhet" or "dokumenterad" is close by.
+- **Checked by hand:** on 3 December I read 30 random ads. The first version showed 15 of them and only about 3 suited me. After the changes above it shows 6, 4 of them good, and it hides none of the good ones. The tests use 17 real ads from that day (contact lines removed), so a change that moves their points shows up. On 22 December the new sites and points took the list from 16 jobs to 296.
+- **When things go wrong:** every site is asked on its own, so one that's down doesn't stop the others. If none of them answers, it shows what's saved from earlier. Odd ads are skipped and counted instead of stopping the run.
 - **Safety:** the website only listens on 127.0.0.1. Changes need an `X-Jobs` header, which a page on another site can't send without the browser asking first, so other sites can't mark ads behind my back.
-- **Privacy:** contact names, emails and phone numbers are never read. The ad text is used for points and not stored.
+- **Privacy:** contact names and addresses are read from the ad when an email goes, and never stored. I keep a fingerprint of each address, enough to know an answer when it comes and to not write twice. The ad text is used for points and not stored.

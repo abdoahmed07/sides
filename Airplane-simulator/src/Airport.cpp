@@ -89,5 +89,12 @@ void Airport::_assignToRunways(int currentTime) {
 }
 
 void Airport::_burnQueuedFuel() {
-    _arrivalQueue.forEachMut([](Plane& p) { p.burnFuel(); });
+    // Burning fuel can move a plane into a more urgent group, but the queue is
+    // only sorted when a plane joins. So take every plane out and put it back.
+    std::vector<Plane> waiting;
+    while (!_arrivalQueue.isEmpty()) waiting.push_back(_arrivalQueue.dequeue());
+    for (Plane& p : waiting) {
+        p.burnFuel();
+        _arrivalQueue.enqueue(p);
+    }
 }

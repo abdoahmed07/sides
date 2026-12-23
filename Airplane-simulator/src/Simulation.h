@@ -1,5 +1,6 @@
 #pragma once
 #include "Airport.h"
+#include <ctime>
 #include <string>
 #include <vector>
 
@@ -11,12 +12,15 @@ struct SimConfig {
     int         departureRate  = 3;     // avg departures per 10 min
     bool        stepMode       = false; // true = press Enter each tick
     bool        fastMode       = false; // true = no sleep between ticks
+    unsigned    seed           = static_cast<unsigned>(std::time(nullptr)); // same seed = same run
 };
 
 class Simulation {
 public:
     explicit Simulation(SimConfig cfg);
     void run();
+
+    const Stats& stats() const { return _airport.stats(); }
 
 private:
     SimConfig _cfg;

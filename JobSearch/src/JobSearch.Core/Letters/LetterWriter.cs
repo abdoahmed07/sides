@@ -33,6 +33,29 @@ public static class LetterPrompt
         return sv > en ? Language.Swedish : Language.English;
     }
 
+    /// <summary>
+    /// The language to write to them in. "Skicka ditt CV på engelska" in a Swedish ad means English. If they
+    /// don't ask for one, or take both, it's the language the ad is in.
+    /// </summary>
+    public static Language ForAd(string text)
+    {
+        bool sv = false, en = false;
+        foreach (Match m in Wish.Matches(text))
+        {
+            var (s, e) = (Regex.IsMatch(m.Value, "svenska|swedish", RegexOptions.IgnoreCase), Regex.IsMatch(m.Value, "engelska|english", RegexOptions.IgnoreCase));
+            if (s != e) { sv |= s; en |= e; }
+        }
+        return sv != en ? (sv ? Language.Swedish : Language.English) : Detect(OpenToAll.Replace(text, ""));
+    }
+
+    // "Your CV in English", "ansökan och personligt brev på svenska", to the end of the sentence. Not "du som söker kan skriva på engelska".
+    static readonly Regex Wish = new(
+        @"\b(ansök(an|ning\w*)?|cv\w*|personligt brev|applications?|apply|resumes?|résumés?|cover letters?)\b((?!kommunic|uttryck|\btala|\bprata|\bskriva\b|flytande|fluen|speak|communic)[^.!?\n]){0,60}?\b(på|in) (svenska|engelska|swedish|english)\b[^.!?\n]*",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    // Platsbanken adds this in Swedish to English ads too.
+    static readonly Regex OpenToAll = new(@"Öppen för alla\s+Vi fokuserar på din kompetens.*?efter dina behov\.", RegexOptions.Singleline | RegexOptions.CultureInvariant);
+
     public static string Build(LetterRequest r)
     {
         var lang = r.Language == Language.Swedish ? "Swedish" : "English";

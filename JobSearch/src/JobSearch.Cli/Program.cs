@@ -1,6 +1,7 @@
 using JobSearch.Core;
 using JobSearch.Core.Fetching;
 using JobSearch.Core.Mail;
+using JobSearch.Core.People;
 using JobSearch.Core.Scoring;
 using JobSearch.Core.Storage;
 
@@ -16,10 +17,12 @@ const string Help = """
     jobs rescore         fetch every open ad again and give new points
                          (after changing settings.json)
 
-    jobs --morning       fetch quietly and tell me with a Mac notification
-                         (what the morning run uses)
+    jobs --morning       fetch quietly, write emails to the people behind
+                         new jobs, and tell me with a Mac notification
+                         (what the runs at 08, 12 and 17 use)
 
-    jobs mail            read new mail and keep the emails about my jobs
+    jobs mail            read new mail: jobs from LinkedIn and Indeed alerts,
+                         and the emails about my applications
     jobs mail --quiet    the same, but only tell me with a notification
                          (what the run every 30 minutes uses)
 
@@ -69,33 +72,16 @@ bool morning = flags.Contains("--morning");
 int exitCode = 0;
 if (!offline)
 {
-    if (!await Fetch(quiet: morning))
+    if (morning) return await Morning();
+    if (!await Fetch())
     {
         exitCode = 1;
-        if (morning)
-        {
-            Ui.Notify("Job search", "Couldn't reach Arbetsförmedlingen this morning. I'll try again tomorrow.");
-            return exitCode;
-        }
         Ui.Note("Showing what's saved from earlier instead.");
     }
 }
 
 // The new list is everything that fits and that I haven't looked at yet.
 var unseen = store.Open(now, settings.MinPoints, seenAfter: store.LastShown);
-
-if (morning)
-{
-    // Tell me, but don't count it as looked at: that happens when I run "jobs".
-    if (unseen.Count > 0)
-    {
-        var best = unseen[0];
-        Ui.Notify($"{unseen.Count} new {(unseen.Count == 1 ? "job fits" : "jobs fit")} you",
-            $"Best: {best.Headline} ({best.Points} points). Open localhost:5317 to see them.");
-    }
-    Ui.Note($"{now:yyyy-MM-dd HH:mm} {unseen.Count} new ads that fit.");
-    return exitCode;
-}
 
 var list = showAll || offline ? store.Open(now, settings.MinPoints) : unseen;
 if (list.Count == 0)
@@ -108,30 +94,72 @@ if (list.Count > 0)
 if (!offline) store.LastShown = now;
 return exitCode;
 
-async Task<bool> Fetch(bool quiet)
+async Task<bool> Fetch(bool everything = false)
 {
-    if (!quiet) Ui.Note(store.LastFetch is null ? "First run, fetching every open ad. This takes a minute." : "Fetching new ads...");
+    Ui.Note(everything || store.LastFetch is null ? "Fetching every open ad. This takes two minutes." : "Fetching new ads...");
     using var http = JobFinder.MakeHttp();
-    var r = await JobFinder.FindAsync(settings, store, http, now);
+    var r = await JobFinder.FindAsync(settings, store, http, now, everything);
     if (!r.Ok) { Ui.Problem(r.Problem!); return false; }
-    if (!quiet)
-        Ui.Note($"{r.NewAds} new {(r.NewAds == 1 ? "ad" : "ads")}, {r.NewFits} with {settings.MinPoints} points or more.");
+    foreach (var s in r.Sources)
+    {
+        Ui.Note($"{s.Name}: {s.New} new, {s.Fits} with {settings.MinPoints} points or more.");
+        if (s.Problem is not null) Ui.Problem(s.Problem);
+    }
     if (r.Skipped > 0)
         Ui.Problem($"{r.Skipped} ads looked different than usual and were skipped.");
-    if (r.RemoteProblem is not null) Ui.Problem(r.RemoteProblem);
-    else if (!quiet && settings.RemoteAbroad)
-        Ui.Note($"Remote from abroad: {r.NewRemote} new, {r.RemoteNotForMe} left out because I can't apply (country, hours, contractor or work rights).");
     return true;
+}
+
+// Tells me with a notification, but doesn't count the jobs as looked at: that happens when I open the list.
+async Task<int> Morning()
+{
+    using var http = JobFinder.MakeHttp();
+    var r = await JobFinder.FindAsync(settings, store, http, now);
+    // The Mac is often awake before its network is, so give it ten minutes.
+    for (int tries = 0; !r.Ok && tries < 10; tries++)
+    {
+        await Task.Delay(TimeSpan.FromMinutes(1));
+        r = await JobFinder.FindAsync(settings, store, http, now);
+    }
+    Ui.Note($"{now:yyyy-MM-dd HH:mm} {r.NewFits} new ads that fit. {string.Join(", ", r.Sources.Select(s => $"{s.Name} {s.Fits} of {s.New}"))}");
+    if (r.Problem is not null) Ui.Problem(r.Problem);
+    if (r.NewFits > 0)
+    {
+        var best = store.Open(now, settings.MinPoints).Where(a => a.FirstSeen >= now.AddSeconds(-1)).MaxBy(a => a.Points);
+        Notice.Show($"{r.NewFits} new {(r.NewFits == 1 ? "job fits" : "jobs fit")} you",
+            $"{(best is null ? "" : $"Best: {best.Headline} ({best.Points} points). ")}Open localhost:5317 to see them.");
+    }
+    // Once a day is enough to say that nothing answers.
+    else if (!r.Ok && !(store.LastFetch > now.AddDays(-1)))
+        Notice.Show("Job search", r.Problem!);
+    if (r.Ok) await WriteToPeople(http);
+    return r.Ok ? 0 : 1;
+}
+
+// Emails to the people behind the new jobs. They wait on the People page, or go by themselves if I've said so there.
+async Task WriteToPeople(HttpClient http)
+{
+    try
+    {
+        if (OutreachFacts.Load(JobHome.Dir) is not { } facts) return;
+        using var outreach = OutreachStore.OpenFile(JobHome.DatabasePath);
+        using var mails = MailStore.OpenFile(JobHome.DatabasePath);
+        var places = JobFinder.Places(settings, store);
+        var written = await OutreachRun.WriteNewAsync(settings, store, mails, outreach, facts, (job, ct) => JobFinder.ReadAsync(http, places, job, ct), now);
+        Ui.Note($"Wrote {written.Count} emails to people.");
+        if (written.Count == 0) return;
+        if (outreach.Auto) OutreachRun.Queue(store, outreach, written.ToHashSet(), DateTime.Now);
+        Notice.Show($"{written.Count} new {(written.Count == 1 ? "email" : "emails")} to people {(outreach.Auto ? "on the way" : "ready")}",
+            outreach.Auto ? "Open localhost:5317/#people to read or stop them." : "Open localhost:5317/#people and press Send.");
+    }
+    catch (Exception e) when (e is AdSourceException or InvalidDataException) { Ui.Problem(e.Message); }
 }
 
 async Task<int> Rescore()
 {
     // The ad text isn't stored, so new points need the ads fetched again.
-    Ui.Note("Fetching every open ad again. This takes a minute.");
-    using var http = JobFinder.MakeHttp();
-    var r = await JobFinder.FindAsync(settings, store, http, now, everything: true);
-    if (!r.Ok) { Ui.Problem(r.Problem!); return 1; }
-    Console.WriteLine($"Done. {r.NewAds} ads were new.");
+    if (!await Fetch(everything: true)) return 1;
+    Console.WriteLine($"Done. {store.Open(now, settings.MinPoints).Count} open jobs fit.");
     return 0;
 }
 
@@ -139,7 +167,8 @@ async Task<int> CheckMail(bool quiet)
 {
     using var mails = MailStore.OpenFile(JobHome.DatabasePath);
     if (!quiet) Ui.Note(mails.LastCheck is null ? $"First check, reading the last {settings.MailDaysBack} days of mail. This can take a few minutes." : "Reading new mail...");
-    var r = await MailWatcher.CheckMyMailAsync(settings, Profile.Load(JobHome.Dir), store, mails, now);
+    using var outreach = OutreachStore.OpenFile(JobHome.DatabasePath);
+    var r = await MailWatcher.CheckMyMailAsync(settings, Profile.Load(JobHome.Dir), store, mails, outreach, now);
     if (!r.Ok)
     {
         Ui.Problem(r.Problem!);
@@ -147,7 +176,7 @@ async Task<int> CheckMail(bool quiet)
         if (quiet && !File.Exists(Path.Combine(JobHome.Dir, "mail-problem")))
         {
             File.WriteAllText(Path.Combine(JobHome.Dir, "mail-problem"), r.Problem);
-            Ui.Notify("Job search can't read your mail", r.Problem!);
+            Notice.Show("Job search can't read your mail", r.Problem!);
         }
         return 1;
     }
@@ -156,15 +185,17 @@ async Task<int> CheckMail(bool quiet)
     if (quiet)
     {
         foreach (var m in r.New.Where(m => m.Important))
-            Ui.Notify($"{Ui.KindName(m.Kind)}: {m.FromName ?? m.FromAddress}", $"{m.Summary} Open localhost:5317.");
+            Notice.Show($"{Ui.KindName(m.Kind)}: {m.FromName ?? m.FromAddress}", $"{m.Summary} Open localhost:5317.");
+        if (r.Jobs > 0)
+            Notice.Show($"{r.Jobs} new {(r.Jobs == 1 ? "job fits" : "jobs fit")} you", "From job emails. Open localhost:5317 to see them.");
         var rest = r.New.Count(m => !m.Important);
         if (rest > 0)
-            Ui.Notify("Job search", $"{rest} new {(rest == 1 ? "email" : "emails")} about your applications. Open localhost:5317.");
-        Ui.Note($"{now:yyyy-MM-dd HH:mm} read {r.Looked}, kept {r.New.Count}.");
+            Notice.Show("Job search", $"{rest} new {(rest == 1 ? "email" : "emails")} about your applications. Open localhost:5317.");
+        Ui.Note($"{now:yyyy-MM-dd HH:mm} read {r.Looked}, kept {r.New.Count}, {r.Jobs} new jobs.");
         return 0;
     }
 
-    Ui.Note($"Read {r.Looked} possible job emails, kept {r.New.Count}.");
+    Ui.Note($"Read {r.Looked} possible job emails, kept {r.New.Count}. {r.Jobs} new jobs that fit from job alerts.");
     foreach (var m in r.New)
     {
         Console.WriteLine();
@@ -229,6 +260,7 @@ static class Ui
     public static void Show(SavedAd a, DateTime now)
     {
         var parts = new List<string> { "id " + a.Id };
+        if (JobSite.Name(a.Id, a.Link) is { } site) parts.Add(site);
         if (a.Municipality is not null) parts.Add(a.Municipality);
         if (a.WorkingHours is not null) parts.Add(a.WorkingHours.ToLowerInvariant());
         parts.Add(a.Deadline is { } d ? DaysLeft((d.Date - now.Date).Days) : "no deadline");
@@ -247,6 +279,9 @@ static class Ui
         MailKind.Interview => "Interview",
         MailKind.Test => "Test",
         MailKind.Offer => "Offer",
+        MailKind.Apply => "Please apply",
+        MailKind.Question => "Question",
+        MailKind.Contact => "Someone to contact",
         MailKind.Rejection => "Rejected",
         MailKind.Received => "Got it",
         _ => "Email",
@@ -259,18 +294,4 @@ static class Ui
         1 => "1 day left",
         _ => $"{days} days left",
     };
-
-    /// <summary>A macOS notification. The text goes in as arguments, so quotes in ad titles can't break it.</summary>
-    public static void Notify(string title, string text)
-    {
-        if (!OperatingSystem.IsMacOS()) return;
-        try
-        {
-            var p = System.Diagnostics.Process.Start("osascript", [
-                "-e", "on run argv", "-e", "display notification (item 2 of argv) with title (item 1 of argv)", "-e", "end run",
-                title, text]);
-            p?.WaitForExit(5000);
-        }
-        catch (System.ComponentModel.Win32Exception) { /* no osascript, skip the notification */ }
-    }
 }

@@ -153,7 +153,7 @@ public static class MailMatcher
     static string Fold(string s) => s.ToLowerInvariant();
 
     /// <summary>"Göteborg" becomes "goteborg", the way it looks in a web address.</summary>
-    static string Ascii(string s)
+    internal static string Ascii(string s)
     {
         var d = s.Normalize(NormalizationForm.FormD);
         var sb = new StringBuilder();

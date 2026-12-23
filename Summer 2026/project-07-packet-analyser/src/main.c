@@ -46,20 +46,7 @@ void packet_handler(u_char* user, const struct pcap_pkthdr* header, const u_char
     info.timestamp  = header->ts;
     info.length     = header->len;
 
-    // Parse from Ethernet outward — each layer hands off to the next
-    if (!parse_ethernet(packet, header->caplen, &info)) return;
-    if (info.is_ip)  parse_ip(packet + ETHERNET_HEADER_LEN, header->caplen - ETHERNET_HEADER_LEN, &info);
-    if (info.is_tcp) parse_tcp(packet + ETHERNET_HEADER_LEN + info.ip_header_len,
-                                header->caplen - ETHERNET_HEADER_LEN - info.ip_header_len, &info);
-    if (info.is_udp) {
-        parse_udp(packet + ETHERNET_HEADER_LEN + info.ip_header_len,
-                  header->caplen - ETHERNET_HEADER_LEN - info.ip_header_len, &info);
-        // DNS is UDP on port 53
-        if (info.src_port == 53 || info.dst_port == 53) {
-            parse_dns(packet + ETHERNET_HEADER_LEN + info.ip_header_len + UDP_HEADER_LEN,
-                      header->caplen - ETHERNET_HEADER_LEN - info.ip_header_len - UDP_HEADER_LEN, &info);
-        }
-    }
+    if (!parse_packet(packet, header->caplen, &info)) return;
 
     // Update stats (always) and print (applies filters)
     update_stats(&global_stats, &info);

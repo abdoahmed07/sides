@@ -21,6 +21,7 @@
   <main>
     <nav class="tabs" role="tablist">
       <button role="tab" data-list="inbox" aria-selected="true">To look at <b data-count="inbox"></b></button>
+      <button role="tab" data-list="people" aria-selected="false">People <b data-count="people"></b></button>
       <button role="tab" data-list="applied" aria-selected="false">Applied <b data-count="applied"></b></button>
       <button role="tab" data-list="rejected" aria-selected="false">Rejected <b data-count="rejected"></b></button>
       <button role="tab" data-list="hidden" aria-selected="false">Not interested <b data-count="hidden"></b></button>
@@ -30,7 +31,14 @@
 
     <div class="bar" id="jobBar">
       <label class="check-all"><input type="checkbox" id="selectAll"> Select all</label>
-      <input type="search" id="filter" placeholder="Filter by title, company or place" aria-label="Filter">
+      <select id="place" aria-label="Place">
+        <option value="">All places</option>
+        <option value="stockholm">Stockholm area</option>
+        <option value="goteborg">Göteborg area</option>
+        <option value="remote">Remote</option>
+        <option value="other">Other places</option>
+      </select>
+      <input type="search" id="filter" placeholder="Filter by title, company, city or site" aria-label="Filter">
     </div>
 
     <div class="selection" id="selection" hidden>
@@ -48,13 +56,28 @@
 
     <section id="mailSetup" class="setup" hidden>
       <h2>Connect your email</h2>
-      <p>The tool reads <b id="mSetupAccount"></b> to find answers to your applications. It only reads. It never sends, moves or deletes anything.</p>
+      <p>The tool reads <b id="mSetupAccount"></b> to find answers to your applications. It never moves or deletes anything, and it only sends the emails under People, when you say so.</p>
       <ol class="steps">
         <li>Go to <a href="https://account.apple.com" target="_blank" rel="noopener">account.apple.com</a>, sign in, then Sign-In and Security, then App-Specific Passwords. Make one called "Job search".</li>
         <li>Open Terminal and run the line below. Paste the password when it asks (nothing shows while you type), twice.</li>
       </ol>
       <div class="row"><code id="mSetupCmd" class="cmd"></code><button class="btn" id="mSetupCopy" type="button">Copy</button></div>
       <p class="q-hint">The password stays in your Mac's Keychain. It's never saved in a file or sent anywhere but iCloud. Then press Check email.</p>
+    </section>
+
+    <section id="people" hidden>
+      <div class="setup">
+        <h2 id="pTitle"></h2>
+        <p id="pWhen"></p>
+        <div class="row">
+          <button class="btn primary big" id="pSend"></button>
+          <button class="btn" id="pTest">Send a test to me</button>
+          <button class="btn" id="pStop">Stop</button>
+        </div>
+        <p class="q-hint" id="pStatus" role="status"></p>
+        <label class="check-all"><input type="checkbox" id="pAuto"> Send new ones by themselves</label>
+      </div>
+      <div id="pGroups"></div>
     </section>
 
     <section id="questions" class="asks" hidden>
@@ -122,6 +145,11 @@
     </details>
 
     <section class="block">
+      <div id="adBox" hidden>
+        <h3>The ad</h3>
+        <p class="q-hint">This job came with only its title. Open it, copy the ad's text and paste it here, so the letter and answers fit the job.</p>
+        <textarea id="adText" rows="4" placeholder="Paste the ad text here." aria-label="The ad"></textarea>
+      </div>
       <h3>Cover letter</h3>
       <div class="row">
         <button class="btn primary" id="lWrite">Write cover letter</button>
@@ -254,5 +282,6 @@
 
   <script src="app.js"></script>
   <script src="mail.js"></script>
+  <script src="people.js"></script>
 </body>
 </html>

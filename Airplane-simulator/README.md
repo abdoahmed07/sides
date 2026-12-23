@@ -10,6 +10,7 @@ A terminal-based airport simulator written in C++ with manually implemented data
 make run        # build and launch
 make            # build only
 make clean      # remove compiled files
+make test       # run the tests
 ./airport_sim   # run after building
 ```
 
@@ -30,6 +31,7 @@ On launch you are prompted for:
 | Departures per 10 min | 3 | Average departure rate |
 | Step mode | No | Press Enter each minute manually |
 | Fast mode | No | No delay between ticks |
+| Seed | Random | The same seed gives the same run again. Each run shows its seed at the end |
 
 ---
 
@@ -131,6 +133,20 @@ a has higher priority than b if:
 
 This makes it both priority-ordered and stable (FIFO within the same tier).
 
+Fuel burns every minute, and that can move a waiting plane into a more urgent group. So each minute the airport takes every waiting plane out, burns its fuel and inserts it again. That keeps the most urgent plane at the front.
+
+---
+
+## Tests
+
+```bash
+make test
+```
+
+The tests cover both queues, the fuel rules, arrivals going before departures, runway times and waits, planes that run out of fuel, and the same seed giving the same run. The planes in the tests are built by hand with a fixed fuel level, so nothing depends on chance. They run with the address and undefined behaviour sanitizers turned on.
+
+They found one bug, now fixed. The arrival queue was only sorted when a plane joined it, so a plane that dropped below 20% fuel while waiting stayed behind planes with plenty of fuel. The old recording of "One Runway Too Few" on the portfolio page showed this in 64 of its 76 minutes.
+
 ---
 
 ## File Structure
@@ -138,6 +154,8 @@ This makes it both priority-ordered and stable (FIFO within the same tier).
 ```
 Airplane-simulator/
 ├── Makefile
+├── tests/
+│   └── test_airport.cpp
 └── src/
     ├── Plane.h
     ├── Queue.h

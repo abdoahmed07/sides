@@ -1,18 +1,59 @@
 {
   // Points for each ad. Change any number, or set it to 0 to turn it off.
   // Ads below minPoints are hidden.
-  "minPoints": 6,
+  "minPoints": 12,
 
   // Data/IT. Other fields have their own ids in Arbetsförmedlingen's taxonomy.
   "occupationFields": ["apaJ_2ja_LuF"],
 
+  // Fields with every kind of job, where only the tech jobs are kept. This one is technical work,
+  // with embedded jobs and jobs at universities. Run "jobs rescore" after a change here.
+  "mixedFields": ["6Hq3_tKo_V57"],
+
+  // Companies' own job sites, by the system each one runs on and its name there: jobs.ashbyhq.com/legora is
+  // "ashby:legora". The others are greenhouse, lever, lever-eu and teamtailor (that one with its whole address).
+  // Teamtailor sites that ads on Platsbanken link to are found by themselves.
+  "companySites": [
+    "ashby:applied", "ashby:ashby", "ashby:cohere", "ashby:elevenlabs", "ashby:epidemic-sound", "ashby:helsing",
+    "ashby:kognity", "ashby:legora", "ashby:leovegasgroup", "ashby:linear", "ashby:lovable", "ashby:modal",
+    "ashby:n8n", "ashby:neko-health", "ashby:neuralconcept", "ashby:openai", "ashby:payward", "ashby:planhat",
+    "ashby:poolside", "ashby:railway", "ashby:redpine", "ashby:rerun", "ashby:resend", "ashby:supabase",
+    "ashby:tandem-health", "ashby:trustly", "ashby:validio", "ashby:volta", "ashby:xbowcareers",
+    "greenhouse:betsson", "greenhouse:canonical", "greenhouse:grafanalabs", "greenhouse:ionq",
+    "greenhouse:keyfactorinc", "greenhouse:mentimeter", "greenhouse:mongodb", "greenhouse:monocl",
+    "greenhouse:mozilla", "greenhouse:recordedfuture", "greenhouse:truecaller", "greenhouse:ubiquiti",
+    "greenhouse:wolt", "greenhouse:yubico",
+    "lever:netlight",
+    "lever-eu:seb",
+    "teamtailor:careers.sendify.se", "teamtailor:career.zenseact.com", "teamtailor:airmee.teamtailor.com",
+    "teamtailor:anyfin.teamtailor.com", "teamtailor:apotea.teamtailor.com", "teamtailor:assured.teamtailor.com",
+    "teamtailor:bankid.teamtailor.com", "teamtailor:bokio.teamtailor.com", "teamtailor:brite.teamtailor.com",
+    "teamtailor:cabgroup.teamtailor.com", "teamtailor:detectify.teamtailor.com",
+    "teamtailor:ernstromgruppen.teamtailor.com", "teamtailor:fatshark.teamtailor.com",
+    "teamtailor:foodora.teamtailor.com", "teamtailor:funnel.teamtailor.com", "teamtailor:getaccept.teamtailor.com",
+    "teamtailor:getswish.teamtailor.com", "teamtailor:hedvig.teamtailor.com", "teamtailor:hemnet.teamtailor.com",
+    "teamtailor:hiq.teamtailor.com", "teamtailor:ictech.teamtailor.com", "teamtailor:instabee.teamtailor.com",
+    "teamtailor:karma.teamtailor.com", "teamtailor:lunar.teamtailor.com", "teamtailor:matsmart.teamtailor.com",
+    "teamtailor:mindler.teamtailor.com", "teamtailor:mpya.teamtailor.com", "teamtailor:mynewsdesk.teamtailor.com",
+    "teamtailor:netnordicsweden.teamtailor.com", "teamtailor:nordictalent.teamtailor.com",
+    "teamtailor:northmill.teamtailor.com", "teamtailor:omegapoint.teamtailor.com",
+    "teamtailor:oneflow.teamtailor.com", "teamtailor:piscerab.teamtailor.com", "teamtailor:platform24.teamtailor.com",
+    "teamtailor:polestar.teamtailor.com", "teamtailor:prevas.teamtailor.com", "teamtailor:qliro.teamtailor.com",
+    "teamtailor:quinyx.teamtailor.com", "teamtailor:quokka.teamtailor.com", "teamtailor:rebelbird.teamtailor.com",
+    "teamtailor:schibsted.teamtailor.com", "teamtailor:skandia.teamtailor.com", "teamtailor:stegra.teamtailor.com",
+    "teamtailor:storytel.teamtailor.com", "teamtailor:stratsys.teamtailor.com", "teamtailor:techseed.teamtailor.com",
+    "teamtailor:tibber.teamtailor.com", "teamtailor:tobii.teamtailor.com", "teamtailor:winningtemp.teamtailor.com",
+    "teamtailor:xamera.teamtailor.com"
+  ],
+
   "places": {
-    "Stockholms län": 3,
-    "Västra Götalands län": 3,
-    "Norrbottens län": 2
+    "Stockholms län": 7,
+    "Västra Götalands län": 7,
+    "Norrbottens län": 5
   },
-  "otherPlaces": 0,
-  "remote": 2,
+  "otherPlaces": 4,
+  // Instead of the place, so a remote job is worth as much as one in Stockholm.
+  "remote": 7,
 
   "fullTime": 0,
   "partTime": 1,
@@ -35,6 +76,9 @@
   },
   "maxSkillPoints": 8,
 
+  // For a tech job that only came with a title, like from a LinkedIn email.
+  "shortAd": 5,
+
   // Other words. Plus is good, minus is bad. Each counts once,
   // or titleTimes as much when it's in the ad's title.
   "words": {
@@ -51,6 +95,9 @@
     "i början av din karriär": 3,
     "extrajobb": 2,
     "sommarjobb": 2,
+    "internship": 3,
+    "praktikant": 3,
+    "praktikanter": 3,
     "deltid": 1,
 
     "senior": -4,
@@ -60,21 +107,29 @@
     "extensive experience": -3,
     "gedigen erfarenhet": -3,
     "lång erfarenhet": -3,
-    "djup erfarenhet": -2,
-    "specialist": -2,
-    "lead": -2,
-    "arkitekt": -2,
-    "architect": -2,
-    "projektledare": -2,
-    "manager": -2
+    "djup erfarenhet": -2
   },
 
   "titleTimes": 2,
 
   // Words that only count in the title. "Erfaren utvecklare" in the title
   // means the job, while "erfarna kollegor" in the text is often a junior
-  // role with experienced people around you.
+  // role with experienced people around you. The same goes for "manager",
+  // and "intern" in a Swedish text means internal.
   "titleWords": {
+    "intern": 6,
+    "specialist": -4,
+    "lead": -4,
+    "leader": -4,
+    "manager": -4,
+    "projektledare": -4,
+    "arkitekt": -4,
+    "architect": -4,
+    "lösningsarkitekt": -4,
+    "systemarkitekt": -4,
+    "integrationsarkitekt": -4,
+    "director": -8,
+    "seniora": -8,
     "erfaren": -6,
     "erfarna": -6,
     "experienced": -6,
@@ -112,5 +167,12 @@
   "mailPort": 993,
   "mailUser": "",
   "mailFolders": ["INBOX", "Junk"],
-  "mailDaysBack": 60
+  "mailDaysBack": 60,
+
+  // Where the emails on the People page are sent from, with the same password.
+  // With a folder in sendToFolder they're saved there as files and nothing is sent.
+  "smtpHost": "smtp.mail.me.com",
+  "smtpPort": 587,
+  "sentFolder": "Sent Messages",
+  "sendToFolder": ""
 }

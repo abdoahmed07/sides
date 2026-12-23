@@ -1,5 +1,6 @@
 // Reusable comment form — used for both inline comments and sidebar replies
 // Simple textarea with submit/cancel buttons
+// The text is 16px on phones, because an iPhone zooms in when you tap a field with smaller text
 
 import { useState, useEffect, useRef } from "react";
 
@@ -11,6 +12,7 @@ export default function CommentForm({ onSubmit, onCancel, placeholder, autoFocus
   useEffect(() => {
     if (autoFocus && textareaRef.current) {
       textareaRef.current.focus();
+      textareaRef.current.form.scrollIntoView({ block: "nearest" }); // so the button shows too
     }
   }, [autoFocus]);
 
@@ -31,7 +33,7 @@ export default function CommentForm({ onSubmit, onCancel, placeholder, autoFocus
         onChange={(e) => setBody(e.target.value)}
         placeholder={placeholder || "Leave a comment..."}
         rows={3}
-        className="w-full bg-gray-900 border border-gray-700 focus:border-blue-500 rounded-md px-3 py-2 text-white text-sm resize-none focus:outline-none"
+        className="w-full bg-gray-900 border border-gray-700 focus:border-blue-500 rounded-md px-3 py-2 text-white text-base md:text-sm resize-none focus:outline-none"
         onKeyDown={(e) => {
           // Cmd/Ctrl + Enter submits — feels natural
           if ((e.metaKey || e.ctrlKey) && e.key === "Enter") handleSubmit(e);

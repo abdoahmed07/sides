@@ -1,8 +1,11 @@
+using JobSearch.Core.Letters;
+using JobSearch.Core.People;
 using JobSearch.Core.Storage;
 
 namespace JobSearch.Core.Mail;
 
-public sealed record MailCheck(bool Ok, int Looked, List<StoredMail> New, string? Problem);
+/// <param name="Jobs">New jobs that fit, from alert emails like LinkedIn's.</param>
+public sealed record MailCheck(bool Ok, int Looked, List<StoredMail> New, string? Problem, int Jobs = 0);
 
 /// <summary>Reads new mail, keeps the emails about jobs, links each one to its job and sorts it.</summary>
 public static class MailWatcher
@@ -21,7 +24,7 @@ public static class MailWatcher
     }
 
     /// <summary>Reads my real mail, sorted by the local AI.</summary>
-    public static async Task<MailCheck> CheckMyMailAsync(Settings settings, Profile me, AdStore ads, MailStore mails, DateTime now, CancellationToken ct = default)
+    public static async Task<MailCheck> CheckMyMailAsync(Settings settings, Profile me, AdStore ads, MailStore mails, OutreachStore outreach, DateTime now, CancellationToken ct = default)
     {
         ImapMailSource source;
         try { source = Connect(settings, me); }
@@ -30,19 +33,23 @@ public static class MailWatcher
         {
             using var ai = new HttpClient { Timeout = TimeSpan.FromMinutes(3) };
             var sorter = new OllamaMailSorter(ai, settings.OllamaUrl, settings.LetterModel);
-            return await CheckAsync(settings, Account(settings, me), ads, mails, source, sorter, now, ct);
+            return await CheckAsync(settings, Account(settings, me), ads, mails, source, sorter, now, ct,
+                prompt => Ollama.GenerateAsync(ai, settings.OllamaUrl, settings.LetterModel, prompt, json: true, temperature: 0, ct: ct), outreach);
         }
     }
 
+    /// <param name="ask">Asks the local AI and gives its answer, for job alerts with a layout I don't know.</param>
+    /// <param name="outreach">The emails I've sent from the People page, to know their answers.</param>
     public static async Task<MailCheck> CheckAsync(
         Settings settings, string me, AdStore ads, MailStore mails, IMailSource source, IMailSorter sorter,
-        DateTime now, CancellationToken ct = default)
+        DateTime now, CancellationToken ct = default, Func<string, Task<string>>? ask = null, OutreachStore? outreach = null)
     {
+        ask ??= _ => throw new LetterException("There's no AI to ask.");
         // Two days back from the last check, so mail that arrived while it ran isn't missed.
         var since = mails.LastCheck?.AddDays(-2) ?? now.AddDays(-settings.MailDaysBack);
         var jobs = ads.Marked(Mark.Applied).Concat(ads.Marked(Mark.Rejected)).Concat(ads.Marked(Mark.Saved)).ToList();
         var added = new List<StoredMail>();
-        int looked = 0;
+        int looked = 0, fits = 0;
         try
         {
             // Replies that came before jobs were made from emails get their job once.
@@ -65,16 +72,36 @@ public static class MailWatcher
             foreach (var h in (await source.ListAsync(since, ct)).OrderBy(h => h.Received))
             {
                 if (mails.Known(h.MessageId) || h.FromAddress.Equals(me, StringComparison.OrdinalIgnoreCase)) continue;
-                var match = MailMatcher.Match(h, null, jobs);
+                if (JobAlerts.Site(h) is { } site)
+                {
+                    var alert = await JobAlerts.ReadAsync(site, h.Subject, await source.WithLinksAsync(h, ct), JobFinder.Places(settings, ads), ask);
+                    if (alert is null) continue; // the AI is off, so try this one again at the next check
+                    fits += JobFinder.Save(settings, ads, alert, now).Count(a => a.Points >= settings.MinPoints);
+                    mails.Skip(h.MessageId);
+                    continue;
+                }
+                if (outreach is not null && FromMailServer(h) && outreach.CameBack(await source.BodyAsync(h, ct)) is { } back)
+                {
+                    if (back.IsApplication) ads.SetMark(back.AdId, Mark.Saved, now); // they never got my application
+                    mails.Skip(h.MessageId);
+                    continue;
+                }
+                var mine = outreach?.AnsweredBy(h);
+                if (mine is not null && h.IsAuto) { mails.Skip(h.MessageId); continue; } // out of office
+                // If I only asked a company about other jobs, its answer isn't about this one, so it mustn't move it.
+                var answers = mine is null || ads.Find(mine.AdId) is not { } about ? null
+                    : new MailMatch(about, "it answers the email you sent", Sure: mine.Kind != OutreachKind.Other);
+                var match = answers ?? MailMatcher.Match(h, null, jobs);
                 if (!MailMatcher.Worth(h, match)) continue;
 
                 looked++;
                 var body = await source.BodyAsync(h, ct);
                 // With the body it can see which role the email is about, so match again.
-                match = MailMatcher.Match(h, body, jobs);
+                match = answers ?? MailMatcher.Match(h, body, jobs);
                 var job = match is null ? null : match.Ad.Employer is null ? match.Ad.Headline : $"{match.Ad.Headline} at {match.Ad.Employer}";
-                var sort = await sorter.SortAsync(h, body, job, ct);
+                var sort = mine is null ? await sorter.SortAsync(h, body, job, ct) : await sorter.SortAnswerAsync(h, body, mine, ct);
 
+                if (sort.Kind == MailKind.NotJob && answers is not null) sort = sort with { Kind = MailKind.Other };
                 if (sort.Kind == MailKind.NotJob) { mails.Skip(h.MessageId); continue; }
 
                 // A reply about a job that isn't in the list, like one I applied to on another site: add it.
@@ -84,19 +111,23 @@ public static class MailWatcher
                 var id = mails.Add(h, body, match, sort, now);
                 added.Add(mails.Find(id)!);
 
-                // They answered, so I applied, even if I forgot to say so.
-                if (match is { Sure: true, Ad.Mark: Mark.Saved or Mark.None } && sort.Kind != MailKind.Other)
+                // They answered, so I applied, even if I forgot to say so. Not when I had only asked and they say "please apply", "talk to Anna" or "thanks".
+                if (match is { Sure: true, Ad.Mark: Mark.Saved or Mark.None }
+                    && sort.Kind is not (MailKind.Other or MailKind.Apply or MailKind.Question or MailKind.Contact) && !(mine is not null && sort.Kind == MailKind.Received))
                     ads.SetMark(match.Ad.Id, Mark.Applied, now);
                 JobStatus.Sync(ads, mails, match?.Ad.Id, now);
             }
             mails.LastCheck = now;
-            return new MailCheck(true, looked, added, null);
+            return new MailCheck(true, looked, added, null, fits);
         }
         catch (MailException e)
         {
-            return new MailCheck(false, looked, added, e.Message);
+            return new MailCheck(false, looked, added, e.Message, fits);
         }
     }
+
+    static bool FromMailServer(MailHeader h) =>
+        new[] { "mailer-daemon@", "postmaster@", "microsoftexchange" }.Any(s => h.FromAddress.StartsWith(s, StringComparison.OrdinalIgnoreCase));
 
     const string WhyOutside = "it's a reply about a job that wasn't in the list, so it was added from the email";
 

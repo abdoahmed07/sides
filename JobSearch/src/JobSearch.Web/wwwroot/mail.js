@@ -1,6 +1,6 @@
 // The Email tab: answers to my applications. Email text is only ever set with textContent.
 
-const mailState = { data: null, showDone: false, open: new Set() };
+const mailState = { data: null, showDone: false, open: new Set(), goTo: null };
 
 async function loadMail() {
   try {
@@ -21,7 +21,7 @@ function renderMail() {
 
   const all = d.mails;
   const open = all.filter((m) => !m.done);
-  // Interviews, tests and offers first, then the rest, newest first in each.
+  // The ones I should act on first, then the rest, newest first in each.
   open.sort((a, b) => (b.important - a.important) || (new Date(b.received) - new Date(a.received)));
   const shown = mailState.showDone ? [...open, ...all.filter((m) => m.done)] : open;
 
@@ -32,11 +32,26 @@ function renderMail() {
   else message(`${open.length} ${open.length === 1 ? "email" : "emails"} to deal with.`);
 
   $("#mails").replaceChildren(...shown.map(mailCard));
+
+  const card = mailState.goTo && $(`#mail-${mailState.goTo}`);
+  mailState.goTo = null;
+  if (!card) return;
+  card.querySelector("details").open = true;
+  card.scrollIntoView({ block: "start" });
+  card.querySelector("summary").focus({ preventScroll: true });
+}
+
+// Opens the tab at one email, with its text showing.
+function showMail(id, done) {
+  mailState.goTo = id;
+  if (done) $("#showDone").checked = mailState.showDone = true;
+  openTab("mail");
 }
 
 function mailCard(m) {
   const card = $("#mailCard").content.firstElementChild.cloneNode(true);
   card.classList.toggle("done", m.done);
+  card.id = `mail-${m.id}`;
 
   const kind = card.querySelector(".kind");
   kind.textContent = KIND_NAME[m.kind];
@@ -133,6 +148,12 @@ function mailCard(m) {
   });
   del.classList.add("danger");
 
+  if (m.kind === "Apply" && m.link) {
+    const ad = document.createElement("a");
+    Object.assign(ad, { href: m.link, target: "_blank", rel: "noopener", className: "btn primary", textContent: "Open the ad" });
+    write.classList.remove("primary");
+    actions.append(ad);
+  }
   actions.append(write, mailBtn, copy, done, kindPick, del);
   return card;
 }
@@ -164,8 +185,9 @@ $("#mailCheck").addEventListener("click", async () => {
   try {
     const r = await api("api/mail/check", {});
     await load();
-    message(r.kept === 0 ? "Nothing new about your applications."
-      : `${r.kept} new ${r.kept === 1 ? "email" : "emails"} about your applications${r.important ? `, ${r.important} that need an answer` : ""}.`);
+    const jobs = r.jobs ? ` ${r.jobs} new ${r.jobs === 1 ? "job" : "jobs"} from job alerts, under To look at.` : "";
+    message((r.kept === 0 ? "Nothing new about your applications."
+      : `${r.kept} new ${r.kept === 1 ? "email" : "emails"} about your applications${r.important ? `, ${r.important} that need an answer` : ""}.`) + jobs);
   } catch (e) {
     message(e.message, true);
   } finally {

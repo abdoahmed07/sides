@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using JobSearch.Core.Fetching;
 
 namespace JobSearch.Core.Scoring;
 
@@ -8,7 +9,11 @@ public sealed record Reason(int Points, string Why)
     public override string ToString() => $"{(Points > 0 ? "+" : "")}{Points} {Why}";
 }
 
-public sealed record ScoredAd(Ad Ad, int Points, IReadOnlyList<Reason> Reasons);
+public sealed record ScoredAd(Ad Ad, int Points, IReadOnlyList<Reason> Reasons)
+{
+    /// <summary>How many of the points are for skills the ad asks for.</summary>
+    public int Skills { get; init; }
+}
 
 /// <summary>
 /// Gives each ad points from my settings and keeps the reasons, so I can see
@@ -16,6 +21,9 @@ public sealed record ScoredAd(Ad Ad, int Points, IReadOnlyList<Reason> Reasons);
 /// </summary>
 public sealed class Scorer
 {
+    /// <summary>Texts shorter than this are only the start of an ad.</summary>
+    const int ShortText = 600;
+
     readonly Settings _s;
     readonly List<(string Word, int Points, Regex Match)> _skills;
     readonly List<(string Word, int Points, Regex Match)> _words;
@@ -49,9 +57,14 @@ public sealed class Scorer
         // Skills I have, capped so a long list of buzzwords can't win alone
         var skillHits = _skills.Where(s => s.Match.IsMatch(text)).ToList();
         int skillSum = skillHits.Sum(s => s.Points);
-        if (skillHits.Count > 0)
+        int capped = Math.Min(skillSum, _s.MaxSkillPoints);
+        if (ad.Text.Length < ShortText && capped < _s.ShortAd && TechJobs.Is(ad.Headline))
         {
-            int capped = Math.Min(skillSum, _s.MaxSkillPoints);
+            // LinkedIn emails and some job boards only give a title, so the skills can't be counted.
+            reasons.Add(new(_s.ShortAd, "tech job, open it to see the skills"));
+        }
+        else if (skillHits.Count > 0)
+        {
             string names = string.Join(", ", skillHits.Select(s => s.Word));
             reasons.Add(new(capped, capped < skillSum ? $"{names} (capped)" : names));
         }
@@ -76,7 +89,7 @@ public sealed class Scorer
             reasons.Add(new(_s.NoExperienceNeeded, "no experience needed"));
 
         reasons.RemoveAll(r => r.Points == 0);
-        return new ScoredAd(ad, reasons.Sum(r => r.Points), reasons);
+        return new ScoredAd(ad, reasons.Sum(r => r.Points), reasons) { Skills = capped };
     }
 
     /// <summary>

@@ -63,13 +63,14 @@ public sealed class HimalayasSource(HttpClient http, string baseUrl = "https://h
         var seen = new HashSet<string>();
         var ads = new List<Ad>();
         var why = new Dictionary<string, int>();
-        foreach (var query in s.RemoteSearches)
+        // Entry-level ones get their own search. They drown among the senior ones, 21 of 538 for "developer".
+        foreach (var (query, level) in s.RemoteSearches.SelectMany(q => new[] { (q, "&seniority=Entry-level"), (q, "") }))
         {
             for (int page = 1; page <= s.RemoteMaxPages; page++)
             {
-                var url = $"{baseUrl}?q={Uri.EscapeDataString(query)}&country={Uri.EscapeDataString(s.RemoteCountry)}&sort=recent&page={page}";
+                var url = $"{baseUrl}?q={Uri.EscapeDataString(query)}{level}&country={Uri.EscapeDataString(s.RemoteCountry)}&sort=recent&page={page}";
                 Page p;
-                try { p = Parse(await GetAsync(url, ct)); }
+                try { p = Parse(await SitePage.GetAsync(http, url, "Himalayas", pause, ct: ct)); }
                 catch (AdSourceException) when (ads.Count + why.Count > 0)
                 {
                     // Keep what came before. The next fetch starts from the last one that worked.
@@ -87,42 +88,6 @@ public sealed class HimalayasSource(HttpClient http, string baseUrl = "https://h
             }
         }
         return new Result(ads, why.Values.Sum(), why);
-    }
-
-    async Task<string> GetAsync(string url, CancellationToken ct)
-    {
-        for (int attempt = 1; ; attempt++)
-        {
-            HttpResponseMessage res;
-            try { res = await http.GetAsync(url, ct); }
-            catch (HttpRequestException e) when (attempt >= 3)
-            {
-                throw new AdSourceException("Couldn't reach Himalayas. Remote jobs are skipped this time.", e);
-            }
-            catch (HttpRequestException)
-            {
-                await Task.Delay((pause ?? TimeSpan.FromSeconds(1)) * 2, ct);
-                continue;
-            }
-            using (res)
-            {
-                // Too many requests: wait as long as it asks, at most a minute.
-                if (res.StatusCode == HttpStatusCode.TooManyRequests && attempt < 4)
-                {
-                    var wait = res.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(20);
-                    await Task.Delay(pause is { } p ? p : (wait > TimeSpan.FromMinutes(1) ? TimeSpan.FromMinutes(1) : wait) + TimeSpan.FromSeconds(1), ct);
-                    continue;
-                }
-                if ((int)res.StatusCode >= 500 && attempt < 3)
-                {
-                    await Task.Delay((pause ?? TimeSpan.FromSeconds(1)) * 3 * attempt, ct);
-                    continue;
-                }
-                if (!res.IsSuccessStatusCode)
-                    throw new AdSourceException($"Himalayas answered {(int)res.StatusCode}. Remote jobs are skipped this time.");
-                return await res.Content.ReadAsStringAsync(ct);
-            }
-        }
     }
 
     public static Page Parse(string json)
@@ -202,7 +167,7 @@ public sealed class HimalayasSource(HttpClient http, string baseUrl = "https://h
         return s is null ? null : DateTimeOffset.FromUnixTimeSeconds(s.Value).LocalDateTime;
     }
 
-    static string PlainText(string html)
+    internal static string PlainText(string html)
     {
         var t = Regex.Replace(html, @"<br\s*/?>|</p>|</li>|</h\d>", "\n", RegexOptions.IgnoreCase);
         t = Regex.Replace(t, "<[^>]+>", " ");

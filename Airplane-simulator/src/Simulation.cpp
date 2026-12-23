@@ -360,13 +360,15 @@ void Simulation::_renderFinal() const {
     stat("Total planes served:",     total,                Color::green);
     stat("Planes still in queue:",   remaining,            Color::yellow);
     emptyRow();
+    row("    Seed: " + std::to_string(_cfg.seed) + " (enter it again to repeat this run)");
+    emptyRow();
     hline('+', '=', '+');
     std::cout << '\n';
 }
 
 // ─── Main loop ────────────────────────────────────────────────────────────────
 void Simulation::run() {
-    std::srand(static_cast<unsigned>(std::time(nullptr)));
+    std::srand(_cfg.seed);
 
     std::cout << "\033[2J\033[H";
     std::cout << Color::bold << Color::cyan
@@ -375,7 +377,8 @@ void Simulation::run() {
     std::cout << "  Duration: " << _cfg.duration << " min"
               << "  |  Runways: " << _cfg.numRunways
               << "  |  Arrivals/10min: ~" << _cfg.arrivalRate
-              << "  |  Departures/10min: ~" << _cfg.departureRate << "\n\n";
+              << "  |  Departures/10min: ~" << _cfg.departureRate
+              << "  |  Seed: " << _cfg.seed << "\n\n";
 
     if (!_cfg.fastMode) {
         std::cout << "  Press Enter to begin...";

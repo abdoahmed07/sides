@@ -8,6 +8,15 @@ public sealed class Settings
     /// <summary>Occupation fields to fetch. apaJ_2ja_LuF is Data/IT.</summary>
     public List<string> OccupationFields { get; set; } = ["apaJ_2ja_LuF"];
 
+    /// <summary>Occupation fields with every kind of job, where only the tech jobs are kept. 6Hq3_tKo_V57 is technical work.</summary>
+    public List<string> MixedFields { get; set; } = [];
+
+    /// <summary>
+    /// Company job sites to read, like "ashby:legora" or "teamtailor:career.example.se". The Teamtailor
+    /// ones that show up in saved ads are found by themselves and don't need to be here.
+    /// </summary>
+    public List<string> CompanySites { get; set; } = [];
+
     /// <summary>Ads with fewer points than this are hidden.</summary>
     public int MinPoints { get; set; } = 3;
 
@@ -22,6 +31,9 @@ public sealed class Settings
     /// <summary>Skills I have. Added up, but never more than MaxSkillPoints.</summary>
     public Dictionary<string, int> Skills { get; set; } = new();
     public int MaxSkillPoints { get; set; } = 8;
+
+    /// <summary>Skill points for a tech job where I only get the title, like from a LinkedIn email.</summary>
+    public int ShortAd { get; set; }
 
     /// <summary>Other words, good (plus) or bad (minus). Each counts once.</summary>
     public Dictionary<string, int> Words { get; set; } = new();
@@ -56,6 +68,14 @@ public sealed class Settings
     public int MailPort { get; set; } = 993;
     public string MailUser { get; set; } = "";
     public List<string> MailFolders { get; set; } = ["INBOX", "Junk"];
+
+    /// <summary>Where the emails on the People page are sent from, with the same user and password.</summary>
+    public string SmtpHost { get; set; } = "smtp.mail.me.com";
+    public int SmtpPort { get; set; } = 587;
+    public string SentFolder { get; set; } = "Sent Messages";
+
+    /// <summary>For trying things out: saves the emails as files in this folder instead of sending them.</summary>
+    public string SendToFolder { get; set; } = "";
 
     /// <summary>How far back the first check reads.</summary>
     public int MailDaysBack { get; set; } = 60;

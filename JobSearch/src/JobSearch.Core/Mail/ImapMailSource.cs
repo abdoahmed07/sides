@@ -47,7 +47,7 @@ public sealed class ImapMailSource(string host, int port, string user, string pa
             if (uids.Count == 0) continue;
             var request = new FetchRequest(MessageSummaryItems.Envelope | MessageSummaryItems.UniqueId | MessageSummaryItems.InternalDate)
             {
-                Headers = new HeaderSet(["List-Unsubscribe", "Precedence"]),
+                Headers = new HeaderSet(["List-Unsubscribe", "Precedence", "Auto-Submitted"]),
             };
             foreach (var m in await folder.FetchAsync(uids, request, ct))
             {
@@ -62,7 +62,8 @@ public sealed class ImapMailSource(string host, int port, string user, string pa
                     m.Envelope.ReplyTo.Mailboxes.FirstOrDefault()?.Address,
                     m.Envelope.Subject ?? "",
                     (m.InternalDate ?? m.Envelope.Date ?? DateTimeOffset.Now).LocalDateTime,
-                    m.Headers?["List-Unsubscribe"] is not null || precedence is "bulk" or "list"));
+                    m.Headers?["List-Unsubscribe"] is not null || precedence is "bulk" or "list",
+                    m.Envelope.InReplyTo, m.Headers?["Auto-Submitted"]?.StartsWith("auto", StringComparison.OrdinalIgnoreCase) ?? false));
             }
         }
         return list;
@@ -70,11 +71,22 @@ public sealed class ImapMailSource(string host, int port, string user, string pa
 
     public async Task<string> BodyAsync(MailHeader mail, CancellationToken ct = default)
     {
+        var message = await MessageAsync(mail, ct);
+        return MailText.Plain(message.TextBody, message.HtmlBody);
+    }
+
+    public async Task<string> WithLinksAsync(MailHeader mail, CancellationToken ct = default)
+    {
+        var message = await MessageAsync(mail, ct);
+        return MailText.WithLinks(message.TextBody, message.HtmlBody);
+    }
+
+    async Task<MimeMessage> MessageAsync(MailHeader mail, CancellationToken ct)
+    {
         var imap = await Connected(ct);
         var folder = await imap.GetFolderAsync(mail.Folder, ct);
         if (!folder.IsOpen) await folder.OpenAsync(FolderAccess.ReadOnly, ct);
-        var message = await folder.GetMessageAsync(new UniqueId(mail.Uid), ct);
-        return MailText.Plain(message.TextBody, message.HtmlBody);
+        return await folder.GetMessageAsync(new UniqueId(mail.Uid), ct);
     }
 
     public async ValueTask DisposeAsync()
@@ -96,6 +108,14 @@ public static class MailText
         t = Regex.Replace(t.Replace("\r", ""), @"[ \t ]+", " ");
         t = Regex.Replace(t, @"\n\s*\n\s*(\n\s*)+", "\n\n").Trim();
         return t.Length > 8000 ? t[..8000] : t;
+    }
+
+    /// <summary>The whole text with every link. In HTML the address goes after the text it's on.</summary>
+    public static string WithLinks(string? text, string? html)
+    {
+        if (!string.IsNullOrWhiteSpace(text)) return text.Replace("\r", "");
+        var shown = Regex.Replace(html ?? "", @"<a\b[^>]*?href\s*=\s*[""'](https?://[^""']+)[""'][^>]*>([\s\S]*?)</a>", "$2 $1\n", RegexOptions.IgnoreCase);
+        return Regex.Replace(StripHtml(shown), @"[ \t\u00a0]+", " ").Replace("\r", "").Trim();
     }
 
     static string StripHtml(string html)

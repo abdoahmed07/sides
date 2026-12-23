@@ -19,7 +19,7 @@ typedef struct {
 
     IPEntry  src_ips[MAX_TRACKED_IPS];  // tracked source IPs
     int      src_ip_count;
-    uint16_t top_ports[65536];          // packet count per destination port
+    uint64_t top_ports[65536];          // packet count per destination port
 } Stats;
 
 void update_stats(Stats* stats, const PacketInfo* info);

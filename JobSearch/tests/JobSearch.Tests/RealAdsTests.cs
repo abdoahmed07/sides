@@ -20,26 +20,26 @@ public class RealAdsTests
             .ToDictionary(s => s.Ad.Id);
 
     [Theory]
-    // Good for me: junior, student or no experience asked
-    [InlineData("31785264", 18, "Student job, TypeScript and React")]
-    [InlineData("31768067", 15, "Junior fullstack, C# and TypeScript")]
-    [InlineData("31768820", 15, "Junior frontend")]
-    [InlineData("31711103", 6, "Developer, C# and .NET, no years asked")]
-    [InlineData("31785526", 6, "Part-time research engineer, no experience needed")]
+    // Good for me: junior or student
+    [InlineData("31785264", 22, "Student job, TypeScript and React")]
+    [InlineData("31768820", 19, "Junior frontend")]
+    [InlineData("31768067", 19, "Junior fullstack, C# and TypeScript")]
     // Close, but hidden
-    [InlineData("31697916", 3, "Right skills, but asks for 3 years")]
-    [InlineData("31759122", 3, "Part-time IT technician in Norrbotten")]
-    [InlineData("31794128", 3, "IT technician in Boden")]
-    [InlineData("31600952", 3, "New graduates only, outside my places")]
-    [InlineData("31763344", 0, "Cyber security systems engineer")]
+    [InlineData("31785526", 10, "Part-time research engineer, no experience needed")]
+    [InlineData("31711103", 10, "Developer, C# and .NET, no years asked")]
+    [InlineData("31697916", 7, "Right skills, but asks for 3 years")]
+    [InlineData("31600952", 7, "New graduates only, outside my places")]
+    [InlineData("31794128", 6, "IT technician in Boden")]
+    [InlineData("31759122", 6, "Part-time IT technician in Norrbotten")]
+    [InlineData("31795350", 4, "Asks for solid experience")]
+    [InlineData("31763344", 4, "Cyber security systems engineer")]
     // Not for me
-    [InlineData("31795350", -1, "Asks for solid experience")]
-    [InlineData("31605088", -3, "Senior in the title")]
-    [InlineData("31787175", -4, "Asks for 5 years")]
-    [InlineData("31801362", -5, "Asks for 3 years")]
-    [InlineData("31805490", -7, "Asks for 4 years")]
-    [InlineData("31792850", -16, "Project manager, 5 years")]
-    [InlineData("31768318", -22, "Senior specialist, 5 years")]
+    [InlineData("31605088", 2, "Senior in the title")]
+    [InlineData("31787175", 0, "Asks for 5 years")]
+    [InlineData("31801362", -1, "Asks for 3 years")]
+    [InlineData("31805490", -3, "Asks for 4 years")]
+    [InlineData("31792850", -12, "Project manager, 5 years")]
+    [InlineData("31768318", -16, "Senior specialist, 5 years")]
     public void Real_ads_get_the_expected_points(string id, int points, string what)
     {
         var s = Scored[id];

@@ -33,6 +33,22 @@ sudo ./netwatch --write capture.pcap  # save to file (open in Wireshark)
 sudo ./netwatch --tcp --port 80       # combine filters
 ```
 
+## Tests
+
+```bash
+make test    # no sudo and no capture needed
+```
+
+The tests feed the parser packets written out byte by byte: a TCP SYN, a DNS query and two DNS answers. Each one is also parsed cut off at every length, with broken header lengths, and 20,000 times with random bytes changed. They run with the address and undefined behaviour sanitizers, so reading even one byte past the end of a packet fails the run.
+
+They found five bugs, now fixed:
+
+- Real DNS servers write the name in an answer as a 2-byte pointer back to the question. The parser didn't follow it, so the answer IP never showed.
+- A DNS name cut off in the middle made the parser read past the end of the packet.
+- An IP header that claimed to be longer than the packet made the next layer read past the end.
+- Port counts were 16-bit, so they went back to 0 after 65,535 packets.
+- Once 1,024 source IPs were tracked, IPs already in the table stopped being counted.
+
 ## Packet structure (ASCII diagram)
 
 ```

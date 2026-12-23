@@ -88,7 +88,9 @@ public class RemoteTests
 
         var r = await new HimalayasSource(new HttpClient(api), pause: TimeSpan.Zero).FetchAsync(Me, since);
 
-        Assert.Equal(2, api.Calls.Count); // page 2 was all older, so no page 3
+        Assert.Equal(4, api.Calls.Count); // entry level first and then all, and page 2 was all older, so no page 3
+        Assert.Contains("seniority=Entry-level", api.Calls[0].Query);
+        Assert.DoesNotContain("seniority", api.Calls[2].Query);
         Assert.Contains("country=Sweden", api.Calls[0].Query);
         Assert.Equal(40, r.Ads.Count);
     }
@@ -99,7 +101,7 @@ public class RemoteTests
         var api = new FakeApi(_ => Fixture.Read("himalayas-page.json"));
         var r = await new HimalayasSource(new HttpClient(api), pause: TimeSpan.Zero).FetchAsync(Me, DateTime.MaxValue);
 
-        Assert.Single(api.Calls);
+        Assert.Equal(2, api.Calls.Count);
         Assert.True(r.SkippedWhy.GetValueOrDefault("contractor, not employed") >= 12);
         Assert.Equal(20, r.Ads.Count + r.Skipped);
     }

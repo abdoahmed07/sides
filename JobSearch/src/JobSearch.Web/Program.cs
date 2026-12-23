@@ -3,7 +3,9 @@ using JobSearch.Core.Applying;
 using JobSearch.Core.Fetching;
 using JobSearch.Core.Letters;
 using JobSearch.Core.Mail;
+using JobSearch.Core.People;
 using JobSearch.Core.Storage;
+using JobSearch.Web;
 
 // The website: http://localhost:5317. It only listens on this Mac.
 
@@ -12,6 +14,8 @@ JobHome.Prepare();
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
+builder.Services.AddSingleton<SendLoop>();
+builder.Services.AddHostedService(s => s.GetRequiredService<SendLoop>());
 var app = builder.Build();
 
 // Another site open in the browser could try to send requests here. Changes
@@ -77,6 +81,7 @@ void TellInbox(string messageId, bool done)
 
 AdStore Open() => AdStore.OpenFile(JobHome.DatabasePath);
 MailStore OpenMail() => MailStore.OpenFile(JobHome.DatabasePath);
+OutreachStore OpenOutreach() => OutreachStore.OpenFile(JobHome.DatabasePath);
 Settings LoadSettings() => Settings.Load(JobHome.SettingsPath);
 
 app.MapGet("/api/state", () =>
@@ -97,11 +102,13 @@ app.MapGet("/api/state", () =>
             rejected = store.Marked(Mark.Rejected).Count,
             hidden = store.Marked(Mark.NotInterested).Count,
             mail = MailCount(),
+            people = PeopleCount(),
         },
     };
 });
 
 int MailCount() { using var m = OpenMail(); return m.CountOpen(); }
+int PeopleCount() { using var o = OpenOutreach(); return o.All().Count(x => x.Status == OutreachStatus.Ready); }
 
 app.MapGet("/api/ads", (string list) =>
 {
@@ -127,6 +134,7 @@ app.MapGet("/api/ads", (string list) =>
         a.Deadline,
         daysLeft = a.Deadline is { } d ? (d.Date - now.Date).Days : (int?)null,
         a.Link, applyLink = a.ApplyLink ?? a.Link, a.Reasons, a.FirstSeen, a.Mark, a.MarkedAt,
+        source = JobSite.Name(a.Id, a.Link), wholeAd = JobSite.HasWholeAd(a.Id),
         isNew = lastLooked is null || a.FirstSeen > lastLooked,
         mail = newest.TryGetValue(a.Id, out var m) ? new { m.Id, m.Kind, m.Summary, m.Received } : null,
     }));
@@ -235,10 +243,10 @@ app.MapPost("/api/why/{id}/write", async (string id, WriteRequest req, Cancellat
     if (string.IsNullOrWhiteSpace(me.Facts))
         return Results.BadRequest(new { problem = "Fill in \"About me for cover letters\" under Your details first." });
 
-    var (ad, problem) = await FullAd(id, ct);
+    var (ad, problem) = await FullAd(id, ct, req.Ad);
     if (ad is null) return problem!;
 
-    var language = req.Language ?? LetterPrompt.Detect(ad.Text);
+    var language = req.Language ?? LetterPrompt.ForAd(ad.Text);
     using var ai = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
     var writer = new OllamaLetterWriter(ai, settings.OllamaUrl, settings.LetterModel);
     try
@@ -319,10 +327,10 @@ app.MapPost("/api/letter/{id}/write", async (string id, WriteRequest req, Cancel
     if (string.IsNullOrWhiteSpace(me.Facts))
         return Results.BadRequest(new { problem = "Fill in \"About me for cover letters\" under Your details first." });
 
-    var (ad, problem) = await FullAd(id, ct);
+    var (ad, problem) = await FullAd(id, ct, req.Ad);
     if (ad is null) return problem!;
 
-    var language = req.Language ?? LetterPrompt.Detect(ad.Text);
+    var language = req.Language ?? LetterPrompt.ForAd(ad.Text);
     using var ai = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
     var writer = new OllamaLetterWriter(ai, settings.OllamaUrl, settings.LetterModel);
     try
@@ -367,10 +375,10 @@ app.MapGet("/api/mail", () =>
         mails = mails.All().Select(m => new
         {
             m.Id, m.FromName, m.FromAddress, replyTo = m.ReplyAddress, m.Subject, m.Received, m.Body,
-            m.AdId, job = m.AdId is { } id && jobs.TryGetValue(id, out var a) ? (a.Employer is null ? a.Headline : $"{a.Headline} at {a.Employer}") : null,
-            m.Why, m.Sure, m.Kind, m.Summary, m.Draft, m.Done, m.Important,
+            m.AdId, job = m.AdId is { } id && store.Find(id) is { } a ? (a.Employer is null ? a.Headline : $"{a.Headline} at {a.Employer}") : null,
+            link = m.AdId is { } i ? store.Find(i)?.Link : null, m.Why, m.Sure, m.Kind, m.Summary, m.Draft, m.Done, m.Important,
             noReply = ReplyPrompt.NoReply(m.ReplyAddress),
-        }),
+        }).ToList(), // now, while the database is open
     };
 });
 
@@ -383,11 +391,12 @@ app.MapPost("/api/mail/check", async (CancellationToken ct) =>
         var settings = LoadSettings();
         using var store = Open();
         using var mails = OpenMail();
-        var r = await MailWatcher.CheckMyMailAsync(settings, Profile.Load(JobHome.Dir), store, mails, DateTime.Now, ct);
+        using var outreach = OpenOutreach();
+        var r = await MailWatcher.CheckMyMailAsync(settings, Profile.Load(JobHome.Dir), store, mails, outreach, DateTime.Now, ct);
         var problemFile = Path.Combine(JobHome.Dir, "mail-problem");
         if (r.Ok) File.Delete(problemFile);
         return r.Ok
-            ? Results.Ok(new { looked = r.Looked, kept = r.New.Count, important = r.New.Count(m => m.Important) })
+            ? Results.Ok(new { looked = r.Looked, kept = r.New.Count, important = r.New.Count(m => m.Important), jobs = r.Jobs })
             : Results.Json(new { problem = r.Problem }, statusCode: 502);
     }
     finally
@@ -471,13 +480,15 @@ app.MapPost("/api/mail/{id:long}/reply", async (long id, CancellationToken ct) =
 // Ads that want the application by email: the address, and the email to send.
 app.MapGet("/api/apply/{id}", async (string id, CancellationToken ct) =>
 {
+    // A company's own site always has a form. An address in its ad is for questions.
+    if (JobSite.IsCompany(id)) return Results.Ok(new { email = (string?)null });
     var (ad, problem) = await FullAd(id, ct);
     if (ad is null) return problem!;
     var to = EmailApplication.FindEmail(ad);
     if (to is null) return Results.Ok(new { email = (string?)null });
     using var store = Open();
     var letter = store.Letter(id);
-    var language = LetterPrompt.Detect(string.IsNullOrWhiteSpace(letter) ? ad.Text : letter);
+    var language = string.IsNullOrWhiteSpace(letter) ? LetterPrompt.ForAd(ad.Text) : LetterPrompt.Detect(letter);
     var d = EmailApplication.Draft(ad, Profile.Load(JobHome.Dir), language, to);
     return Results.Ok(new { email = to, reference = ad.ApplyReference, d.Subject, d.Body, d.Language });
 });
@@ -517,28 +528,29 @@ app.MapPost("/api/apply/{id}/email", async (string id, EmailRequest req) =>
     return Results.Ok(new { attached = files.Select(Path.GetFileName) });
 });
 
-// The whole ad, text included: Platsbanken ads are fetched again, remote ones
-// come from the text kept when they were fetched.
-async Task<(Ad? Ad, IResult? Problem)> FullAd(string id, CancellationToken ct)
+// The whole ad, text included. Ads on Platsbanken and the companies' own sites are fetched again. For the
+// rest it's the text I pasted, or what was kept when the ad was found.
+async Task<(Ad? Ad, IResult? Problem)> FullAd(string id, CancellationToken ct, string? pasted = null)
 {
     SavedAd? saved;
-    string? remoteText;
+    string? text;
+    SwedishPlaces places;
     using (var check = Open())
     {
         saved = check.Find(id);
-        remoteText = check.Text(id);
+        text = string.IsNullOrWhiteSpace(pasted) ? check.Text(id) : pasted.Trim();
+        places = JobFinder.Places(LoadSettings(), check);
     }
     if (saved is null) return (null, Results.NotFound(new { problem = "No saved ad has that id." }));
 
-    if (id.StartsWith("hm-"))
-    {
-        if (remoteText is null) return (null, Results.NotFound(new { problem = "The text of this remote job wasn't kept. Copy what you need from the ad yourself." }));
-        return (new Ad { Id = id, Headline = saved.Headline, Employer = saved.Employer, Link = saved.Link, Text = remoteText }, null);
-    }
+    if (!string.IsNullOrWhiteSpace(text))
+        return (new Ad { Id = id, Headline = saved.Headline, Employer = saved.Employer, Link = saved.Link, Text = text }, null);
+    if (!JobSite.IsPlatsbanken(id) && !JobSite.IsCompany(id))
+        return (null, Results.NotFound(new { problem = "I only have the title of this job. Open the ad, copy its text and paste it in the box above." }));
     using var http = JobFinder.MakeHttp();
     try
     {
-        var ad = await new JobTechSource(http).GetAdAsync(id, ct);
+        var ad = await JobFinder.ReadAsync(http, places, saved, ct);
         return ad is null ? (null, Results.NotFound(new { problem = "The ad has been taken down." })) : (ad, null);
     }
     catch (AdSourceException e)
@@ -547,12 +559,15 @@ async Task<(Ad? Ad, IResult? Problem)> FullAd(string id, CancellationToken ct)
     }
 }
 
+app.MapPeople();
+
 app.Run();
 
 record MarkRequest(List<string> Ids, Mark Mark);
 record CvRequest(Language Language);
 record LetterText(string? Text, bool NoFinder = false);
-record WriteRequest(Language? Language);
+/// <param name="Ad">The ad's text, pasted by me, for a job that only came with a title.</param>
+record WriteRequest(Language? Language, string? Ad = null);
 record AnswersRequest(string? Ad, string? Questions, Language? Language, string? AdId = null);
 record EmailRequest(string? To, string? Subject, string? Body, string? Letter, Language Language, bool NoOpen = false);
 record DoneByMessage(string? MessageId, bool Done);

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using JobSearch.Core.Scoring;
 using Microsoft.Data.Sqlite;
 
@@ -134,14 +135,77 @@ public sealed class AdStore : IDisposable
     /// <summary>
     /// Open ads with enough points that I haven't applied to or turned down,
     /// best first. With <paramref name="seenAfter"/>, only ads first seen after it.
+    /// Ads with no deadline leave the list after 45 days, since nothing says if they're still open.
     /// </summary>
     public List<SavedAd> Open(DateTime today, int minPoints, DateTime? seenAfter = null) => Query($"""
         SELECT {Columns} FROM ads
-        WHERE points >= $min AND (deadline IS NULL OR deadline >= $today)
+        WHERE points >= $min AND (deadline >= $today OR (deadline IS NULL AND first_seen >= $old))
           AND (mark IS NULL OR mark = 'Saved')
           AND ($after IS NULL OR first_seen > $after)
         ORDER BY points DESC, deadline IS NULL, deadline
-        """, ("$min", minPoints), ("$today", today.Date.ToString("s")), ("$after", (object?)seenAfter?.ToString("s") ?? DBNull.Value));
+        """, ("$min", minPoints), ("$today", today.Date.ToString("s")), ("$old", today.Date.AddDays(-45).ToString("s")),
+        ("$after", (object?)seenAfter?.ToString("s") ?? DBNull.Value));
+
+    /// <summary>Every ad from the last four months, open or not, to check new ones against.</summary>
+    public List<SavedAd> Recent(DateTime today) =>
+        Query($"SELECT {Columns} FROM ads WHERE first_seen >= $from", ("$from", today.Date.AddMonths(-4).ToString("s")));
+
+    /// <summary>The region each municipality is in, from Platsbanken's ads.</summary>
+    public Dictionary<string, string> Regions()
+    {
+        using var cmd = _db.CreateCommand();
+        cmd.CommandText = "SELECT DISTINCT municipality, region FROM ads WHERE id GLOB '[0-9]*' AND municipality IS NOT NULL AND region IS NOT NULL";
+        using var r = cmd.ExecuteReader();
+        var regions = new Dictionary<string, string>();
+        while (r.Read()) regions[r.GetString(0)] = r.GetString(1);
+        return regions;
+    }
+
+    // A Teamtailor job page: the company's own address, maybe a language, and the job's number.
+    static readonly Regex TeamtailorJob = new(@"^https?://([^/]+)/(?:[a-z]{2}(?:-[a-z]{2})?/)?jobs/\d{5,}", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>Company career sites on Teamtailor, found from where saved ads say to apply.</summary>
+    public List<string> CareerSites()
+    {
+        using var cmd = _db.CreateCommand();
+        cmd.CommandText = "SELECT DISTINCT apply_link FROM ads WHERE apply_link LIKE '%/jobs/%'";
+        using var r = cmd.ExecuteReader();
+        var sites = new HashSet<string>();
+        while (r.Read())
+            if (TeamtailorJob.Match(r.GetString(0)) is { Success: true } m) sites.Add("teamtailor:" + m.Groups[1].Value.ToLowerInvariant());
+        return sites.ToList();
+    }
+
+    /// <summary>
+    /// For a site that lists every job it has open: closes the saved ads that are gone from it, and opens
+    /// them again if they come back. Its ads have no deadline, so this is how I know.
+    /// </summary>
+    /// <param name="prefix">What the ids of its ads start with.</param>
+    public void SetOpen(string prefix, IReadOnlySet<string> open, DateTime today)
+    {
+        using var tx = _db.BeginTransaction();
+        foreach (var a in Query($"SELECT {Columns} FROM ads WHERE substr(id, 1, length($p)) = $p", ("$p", prefix)))
+        {
+            if (open.Contains(a.Id) == a.Deadline is null) continue;
+            using var cmd = _db.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = "UPDATE ads SET deadline = $d WHERE id = $id";
+            cmd.Parameters.AddWithValue("$d", a.Deadline is null ? today.Date.AddDays(-1).ToString("s") : DBNull.Value);
+            cmd.Parameters.AddWithValue("$id", a.Id);
+            cmd.ExecuteNonQuery();
+        }
+        tx.Commit();
+    }
+
+    /// <summary>An ad can get more time, or less, after I saved it.</summary>
+    public void SetDeadline(string id, DateTime? deadline)
+    {
+        using var cmd = _db.CreateCommand();
+        cmd.CommandText = "UPDATE ads SET deadline = $d WHERE id = $id";
+        cmd.Parameters.AddWithValue("$d", (object?)deadline?.ToString("s") ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$id", id);
+        cmd.ExecuteNonQuery();
+    }
 
     /// <summary>Ads with this mark, newest mark first.</summary>
     public List<SavedAd> Marked(Mark mark) => Query($"""
@@ -229,8 +293,8 @@ public sealed class AdStore : IDisposable
     }
 
     /// <summary>
-    /// Keeps the text of remote ads. Himalayas can't give one ad again later,
-    /// so the cover letter needs it from here. Platsbanken ads are fetched again instead.
+    /// Keeps the text of ads from sites that can't give one ad again later, so the cover
+    /// letter needs it from here. Platsbanken's and the companies' own ads are fetched again instead.
     /// </summary>
     public void SaveTexts(IEnumerable<Ad> ads)
     {

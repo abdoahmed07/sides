@@ -221,6 +221,7 @@ public class MailWatcherTests : IDisposable
             BodiesRead.Add(m.MessageId);
             return Task.FromResult(bodies.GetValueOrDefault(m.MessageId, ""));
         }
+        public Task<string> WithLinksAsync(MailHeader m, CancellationToken ct = default) => BodyAsync(m, ct);
     }
 
     /// <summary>Sorts by rules, but says "not a job" for anything with "newsletter" in it.</summary>
@@ -372,6 +373,36 @@ public class MailWatcherTests : IDisposable
         Assert.Equal(Mark.Rejected, _ads.Find("e")!.Mark);
         JobStatus.Sync(_ads, _mails, "e", Now, undo: true);
         Assert.Equal(Mark.Applied, _ads.Find("e")!.Mark);
+    }
+
+    [Fact]
+    public async Task Jobs_in_an_alert_go_in_the_list_and_the_email_doesn_t()
+    {
+        var settings = new Settings { MinPoints = 5, ShortAd = 5 };
+        var alert = H("a", "jobs-listings@linkedin.com", "Nya jobb", bulk: true);
+        const string body = "Backend Developer\nNew AB\nSverige\nSe jobb: https://www.linkedin.com/comm/jobs/view/4400000001/?x\n\nEkonom\nNew AB\nSverige\nSe jobb: https://www.linkedin.com/comm/jobs/view/4400000002/?x";
+        var source = new FakeSource([alert], new() { ["a"] = body });
+
+        var r = await MailWatcher.CheckAsync(settings, "me@icloud.com", _ads, _mails, source, new FakeSorter(), Now);
+        var again = await MailWatcher.CheckAsync(settings, "me@icloud.com", _ads, _mails, source, new FakeSorter(), Now);
+
+        Assert.Equal((1, 0), (r.Jobs, again.Jobs)); // the economist isn't a tech job
+        Assert.Empty(r.New);
+        Assert.Equal("Backend Developer", _ads.Find("linkedin-4400000001")!.Headline);
+        Assert.Equal(["a"], source.BodiesRead);
+    }
+
+    [Fact]
+    public async Task An_alert_that_needs_the_AI_waits_until_it_s_on()
+    {
+        var settings = new Settings { MinPoints = 5, ShortAd = 5 };
+        var source = new FakeSource([H("a", "alert@indeed.com", "2 new jobs")], new() { ["a"] = "Backend Developer - New AB - Sverige https://se.indeed.com/1" });
+        const string answer = """{"jobs": [{"title": "Backend Developer", "company": "New AB", "place": "Sverige", "link": 1}]}""";
+
+        var off = await MailWatcher.CheckAsync(settings, "me@icloud.com", _ads, _mails, source, new FakeSorter(), Now);
+        var on = await MailWatcher.CheckAsync(settings, "me@icloud.com", _ads, _mails, source, new FakeSorter(), Now, ask: _ => Task.FromResult(answer));
+
+        Assert.Equal((true, 0, 1), (off.Ok, off.Jobs, on.Jobs));
     }
 
     [Fact]

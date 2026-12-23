@@ -7,6 +7,7 @@ import hljs from "highlight.js";
 import { io } from "socket.io-client";
 import { api } from "../api";
 import { useAuth } from "../App";
+import { example } from "../example";
 import CommentSidebar from "../components/CommentSidebar";
 import CommentForm from "../components/CommentForm";
 
@@ -16,6 +17,10 @@ const API_URL = import.meta.env.VITE_API_URL || "";
 export default function ReviewPage() {
   const { shareId } = useParams();
   const { token, user } = useAuth();
+
+  // The example works without an account and without the server
+  const isExample = shareId === "example";
+  const canComment = isExample || !!token;
 
   const [snippet, setSnippet] = useState(null);
   const [comments, setComments] = useState([]);
@@ -32,7 +37,7 @@ export default function ReviewPage() {
   useEffect(() => {
     async function load() {
       try {
-        const data = await api.getSnippet(shareId, token);
+        const data = isExample ? example : await api.getSnippet(shareId, token);
         setSnippet(data.snippet);
         setComments(data.comments);
       } catch (err) {
@@ -46,7 +51,7 @@ export default function ReviewPage() {
 
   // Set up Socket.io after snippet loads
   useEffect(() => {
-    if (!snippet) return;
+    if (!snippet || isExample) return;
 
     const socket = io(API_URL);
     socketRef.current = socket;
@@ -88,16 +93,31 @@ export default function ReviewPage() {
     };
   }, [snippet?.id, shareId, user, token]);
 
-  // Post a new comment on the selected line
+  // Post a comment on a line, or a reply to one
   const handlePostComment = useCallback(
-    async (body, parentId = null) => {
+    async (lineNumber, body, parentId = null) => {
+      if (isExample) {
+        // Nothing is sent, the comment is gone when the page is closed
+        const comment = {
+          id: Date.now(),
+          line_number: lineNumber,
+          body,
+          parent_id: parentId,
+          user_id: user?.id,
+          author_name: user?.name || "You",
+          created_at: new Date().toISOString(),
+        };
+        setComments((prev) => [...prev, comment]);
+        if (!parentId) setSelectedLine(null);
+        return;
+      }
       if (!token) return;
 
       try {
         const newComment = await api.postComment(
           {
             snippet_share_id: shareId,
-            line_number: selectedLine,
+            line_number: lineNumber,
             body,
             parent_id: parentId,
           },
@@ -116,7 +136,7 @@ export default function ReviewPage() {
         console.error("Failed to post comment:", err);
       }
     },
-    [shareId, selectedLine, token]
+    [shareId, token, user]
   );
 
   // Scroll to a line when a comment in the sidebar is clicked
@@ -168,26 +188,36 @@ export default function ReviewPage() {
   const highlightedLines = highlighted.value.split("\n");
 
   return (
-    <div className="flex h-[calc(100vh-57px)]">
+    // On a phone the comments go below the code, next to it there's no room
+    <div className="flex flex-col md:flex-row h-[calc(100dvh-57px)]">
       {/* Code panel */}
-      <div className="flex-1 overflow-auto bg-gray-950">
+      <div className="flex-1 min-h-0 overflow-auto bg-gray-950">
         {/* Header bar */}
-        <div className="sticky top-0 z-10 bg-gray-900 border-b border-gray-800 px-6 py-3 flex items-center justify-between">
+        <div className="sticky top-0 z-10 bg-gray-900 border-b border-gray-800 px-6 py-3 flex items-center justify-between gap-4">
           <div>
             <h1 className="text-white font-semibold">
               {snippet.title || "Untitled review"}
             </h1>
-            <p className="text-gray-500 text-xs mt-0.5">
-              {snippet.language} · {snippet.author_name} ·{" "}
-              {new Date(snippet.created_at).toLocaleDateString()}
-            </p>
+            {isExample ? (
+              <p className="text-gray-400 text-xs mt-0.5">
+                This app's own code, before two bugs were fixed. Click a line to comment. Nothing is
+                saved.
+              </p>
+            ) : (
+              <p className="text-gray-500 text-xs mt-0.5">
+                {snippet.language} · {snippet.author_name} ·{" "}
+                {new Date(snippet.created_at).toLocaleDateString()}
+              </p>
+            )}
           </div>
-          <div className="flex items-center gap-4 text-sm">
+          <div className="flex items-center gap-4 text-sm shrink-0">
             {/* Viewer count */}
-            <div className="flex items-center gap-1.5 text-gray-500">
-              <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-              {viewerCount} viewing
-            </div>
+            {!isExample && (
+              <div className="flex items-center gap-1.5 text-gray-500">
+                <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
+                {viewerCount} viewing
+              </div>
+            )}
             <button
               onClick={copyLink}
               className="bg-gray-800 hover:bg-gray-700 text-gray-300 px-3 py-1.5 rounded-md text-sm"
@@ -235,17 +265,17 @@ export default function ReviewPage() {
                   </div>
 
                   {/* Inline comment form appears below the selected line */}
-                  {isSelected && token && (
+                  {isSelected && canComment && (
                     <div className="ml-16 my-2 mr-4">
                       <CommentForm
-                        onSubmit={(body) => handlePostComment(body, null)}
+                        onSubmit={(body) => handlePostComment(lineNum, body)}
                         onCancel={() => setSelectedLine(null)}
                         placeholder={`Comment on line ${lineNum}...`}
                         autoFocus
                       />
                     </div>
                   )}
-                  {isSelected && !token && (
+                  {isSelected && !canComment && (
                     <div className="ml-16 my-2 mr-4 text-sm text-gray-500">
                       <a
                         href={`/login?redirect=/review/${shareId}`}
@@ -264,12 +294,9 @@ export default function ReviewPage() {
       <CommentSidebar
         comments={comments}
         onCommentClick={scrollToLine}
-        onReply={(parentId, lineNumber, body) => {
-          setSelectedLine(lineNumber);
-          handlePostComment(body, parentId);
-        }}
+        onReply={(parentId, lineNumber, body) => handlePostComment(lineNumber, body, parentId)}
         currentUserId={user?.id}
-        token={token}
+        canComment={canComment}
       />
     </div>
   );

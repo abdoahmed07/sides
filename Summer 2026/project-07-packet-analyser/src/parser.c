@@ -31,7 +31,10 @@ int parse_ip(const u_char* packet, uint32_t caplen, PacketInfo* info) {
     const IPv4Header* ip = (const IPv4Header*)packet;
 
     // IHL (Internet Header Length) is in 32-bit words — multiply by 4 to get bytes
-    info->ip_header_len = (ip->version_ihl & 0x0F) * 4;
+    int header_len = (ip->version_ihl & 0x0F) * 4;
+    // A broken packet can claim less than the minimum, or more than was captured
+    if (header_len < 20 || (uint32_t)header_len > caplen) return 0;
+    info->ip_header_len = header_len;
     info->ttl = ip->ttl;
     info->protocol = ip->protocol;
 
@@ -94,14 +97,17 @@ int parse_dns(const u_char* packet, uint32_t caplen, PacketInfo* info) {
 
     // Decode each label until we hit the zero-length terminator
     while (pos < end && *pos != 0) {
+        int label_len = *pos;
+        // Stop at anything that isn't a whole label: labels can't be > 63 bytes,
+        // and a capture can end in the middle of one
+        if (label_len > 63 || label_len >= end - pos) break;
+        pos++;
+
         if (!first_label && out_remaining > 0) {
             *out++ = '.';
             out_remaining--;
         }
         first_label = 0;
-
-        int label_len = *pos++;
-        if (label_len > 63) break; // sanity check — labels can't be > 63 bytes
 
         int copy_len = label_len < out_remaining ? label_len : out_remaining;
         memcpy(out, pos, copy_len);
@@ -113,22 +119,29 @@ int parse_dns(const u_char* packet, uint32_t caplen, PacketInfo* info) {
 
     info->is_dns = 1;
 
-    // If this is a response, try to extract the first A record answer
-    // (skipping over the question section)
-    if (info->dns_is_response && ntohs(dns->ancount) > 0) {
+    // If this is a response, try to extract the first A record answer.
+    // Only when the question name ended normally, so we know where the answer starts.
+    if (info->dns_is_response && ntohs(dns->ancount) > 0 && pos < end && *pos == 0) {
         pos++; // skip the final zero of the question name
-        if (pos + 4 < end) pos += 4; // skip QTYPE and QCLASS
+        if (end - pos < 4) return 1;
+        pos += 4; // skip QTYPE and QCLASS
 
-        // Parse the first answer — there could be compression pointers here,
-        // but for simplicity I handle only the non-compressed case
-        while (pos < end && *pos != 0) pos++; // skip answer name
-        pos++; // skip zero terminator
-        if (pos + 10 < end) {
-            uint16_t rtype = ntohs(*(uint16_t*)pos);  pos += 2;
-            pos += 2; // class
-            pos += 4; // TTL
-            uint16_t rdlength = ntohs(*(uint16_t*)pos); pos += 2;
-            if (rtype == 1 && rdlength == 4 && pos + 4 <= end) { // A record = 4 bytes
+        // Skip the answer name: labels that end with a zero byte, or with a 2-byte
+        // pointer (top two bits set) back to a name earlier in the packet.
+        // Real servers almost always send just the pointer.
+        while (pos < end && *pos != 0 && *pos <= 63 && *pos < end - pos)
+            pos += 1 + *pos;
+        if (pos < end && *pos == 0) pos += 1;
+        else if (end - pos >= 2 && (*pos & 0xC0) == 0xC0) pos += 2;
+        else pos = end; // cut off, or not a name this parser can read
+
+        // Type, class, TTL and data length take 10 bytes. They are read byte by byte
+        // because they don't have to be aligned in memory.
+        if (end - pos >= 10) {
+            uint16_t rtype    = (uint16_t)(pos[0] << 8 | pos[1]);
+            uint16_t rdlength = (uint16_t)(pos[8] << 8 | pos[9]);
+            pos += 10;
+            if (rtype == 1 && rdlength == 4 && end - pos >= 4) { // A record = 4 bytes
                 struct in_addr addr;
                 memcpy(&addr.s_addr, pos, 4);
                 inet_ntop(AF_INET, &addr, info->dns_answer, sizeof(info->dns_answer));
@@ -136,5 +149,29 @@ int parse_dns(const u_char* packet, uint32_t caplen, PacketInfo* info) {
         }
     }
 
+    return 1;
+}
+
+// Parse from Ethernet outward: each layer hands off to the next.
+// A layer is only parsed when the one before it was captured whole, so a cut-off
+// or broken packet stops early instead of reading past its end.
+int parse_packet(const u_char* packet, uint32_t caplen, PacketInfo* info) {
+    if (!parse_ethernet(packet, caplen, info)) return 0;
+    if (!info->is_ip) return 1;
+
+    uint32_t offset = ETHERNET_HEADER_LEN;
+    if (!parse_ip(packet + offset, caplen - offset, info)) {
+        info->is_ip = 0; // the IP header is cut off or broken, so show a plain Ethernet frame
+        return 1;
+    }
+    offset += info->ip_header_len; // parse_ip checked that the whole header is there
+
+    if (info->is_tcp) {
+        parse_tcp(packet + offset, caplen - offset, info);
+    } else if (info->is_udp && parse_udp(packet + offset, caplen - offset, info)) {
+        // DNS is UDP on port 53
+        if (info->src_port == 53 || info->dst_port == 53)
+            parse_dns(packet + offset + UDP_HEADER_LEN, caplen - offset - UDP_HEADER_LEN, info);
+    }
     return 1;
 }

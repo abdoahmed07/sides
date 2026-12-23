@@ -2,7 +2,7 @@
 // Clicking a comment scrolls the code to that line
 // Replies are nested under their parent
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import CommentForm from "./CommentForm";
 
 // Format a timestamp to a human-readable relative string
@@ -25,11 +25,12 @@ function Avatar({ name }) {
   );
 }
 
-function Comment({ comment, replies, onCommentClick, onReply, currentUserId, token }) {
+function Comment({ comment, replies, onCommentClick, onReply, currentUserId, canComment }) {
   const [replying, setReplying] = useState(false);
 
   return (
     <div
+      id={`comment-${comment.id}`}
       className="group cursor-pointer"
       onClick={(e) => {
         // Don't trigger scroll when clicking the reply form
@@ -48,7 +49,7 @@ function Comment({ comment, replies, onCommentClick, onReply, currentUserId, tok
           <p className="text-gray-300 text-sm mt-1 break-words">{comment.body}</p>
 
           {/* Reply button */}
-          {token && (
+          {canComment && (
             <button
               onClick={(e) => { e.stopPropagation(); setReplying(!replying); }}
               className="text-gray-600 hover:text-gray-400 text-xs mt-1"
@@ -77,7 +78,7 @@ function Comment({ comment, replies, onCommentClick, onReply, currentUserId, tok
       {replies.length > 0 && (
         <div className="ml-8 mt-2 space-y-3 border-l border-gray-800 pl-3">
           {replies.map((reply) => (
-            <div key={reply.id} className="flex gap-2">
+            <div key={reply.id} id={`comment-${reply.id}`} className="flex gap-2">
               <Avatar name={reply.author_name} />
               <div className="flex-1 min-w-0">
                 <div className="flex items-baseline gap-2">
@@ -94,7 +95,7 @@ function Comment({ comment, replies, onCommentClick, onReply, currentUserId, tok
   );
 }
 
-export default function CommentSidebar({ comments, onCommentClick, onReply, currentUserId, token }) {
+export default function CommentSidebar({ comments, onCommentClick, onReply, currentUserId, canComment }) {
   // Build a tree: top-level comments with their replies attached
   const topLevel = comments.filter((c) => !c.parent_id);
   const replies = comments.filter((c) => c.parent_id);
@@ -105,8 +106,18 @@ export default function CommentSidebar({ comments, onCommentClick, onReply, curr
     return acc;
   }, {});
 
+  // My own new comment goes last, so scroll to it. Not for other people's, I may be reading
+  const count = useRef(comments.length);
+  useEffect(() => {
+    const last = comments[comments.length - 1];
+    if (comments.length > count.current && last.user_id === currentUserId) {
+      document.getElementById(`comment-${last.id}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    count.current = comments.length;
+  }, [comments, currentUserId]);
+
   return (
-    <div className="w-80 shrink-0 border-l border-gray-800 bg-gray-950 overflow-y-auto flex flex-col">
+    <div className="h-2/5 md:h-auto md:w-80 shrink-0 border-t md:border-t-0 md:border-l border-gray-800 bg-gray-950 overflow-y-auto flex flex-col">
       <div className="sticky top-0 bg-gray-900 border-b border-gray-800 px-4 py-3">
         <h2 className="text-sm font-medium text-gray-300">
           Comments ({topLevel.length})
@@ -127,7 +138,7 @@ export default function CommentSidebar({ comments, onCommentClick, onReply, curr
               onCommentClick={onCommentClick}
               onReply={onReply}
               currentUserId={currentUserId}
-              token={token}
+              canComment={canComment}
             />
           ))}
         </div>

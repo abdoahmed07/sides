@@ -13,7 +13,7 @@ public sealed record StoredMail(
     public string ReplyAddress => ReplyTo ?? FromAddress;
 
     /// <summary>Kinds I should act on soon.</summary>
-    public bool Important => Kind is MailKind.Interview or MailKind.Test or MailKind.Offer;
+    public bool Important => Kind is MailKind.Interview or MailKind.Test or MailKind.Offer or MailKind.Apply or MailKind.Question or MailKind.Contact;
 }
 
 /// <summary>
@@ -69,7 +69,7 @@ public sealed class MailStore : IDisposable
     public void Skip(string messageId) =>
         Exec("INSERT OR IGNORE INTO mail_skipped (fingerprint) VALUES ($f)", ("$f", Fingerprint(messageId)));
 
-    static string Fingerprint(string messageId) =>
+    internal static string Fingerprint(string messageId) =>
         Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(messageId)))[..32];
 
     public long Add(MailHeader h, string body, MailMatch? match, MailSort sort, DateTime now)
