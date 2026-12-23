@@ -72,8 +72,9 @@ public static class OutreachRun
         var all = outreach.All();
         var taken = all.Where(o => o.Status == OutreachStatus.Queued && !ids.Contains(o.AdId)).Select(o => (ads.Find(o.AdId)?.Employer, o.SendAt!.Value))
             .Concat(all.Where(o => o.SentAt > now.AddDays(-7)).Select(o => (ads.Find(o.AdId)?.Employer, o.SentAt!.Value)));
-        var jobs = all.Where(o => ids.Contains(o.AdId)).Select(o => (o.Kind, Job: ads.Find(o.AdId))).Where(o => o.Job is not null);
-        return SendPlan.Make(jobs.OrderBy(o => o.Kind).ThenBy(o => o.Job!.Deadline ?? DateTime.MaxValue).Select(o => o.Job!), taken, now);
+        var jobs = all.Where(o => ids.Contains(o.AdId)).Select(o => (o.Kind, Job: ads.Find(o.AdId))).Where(o => o.Job is not null).ToList();
+        var early = jobs.Where(o => o.Kind is OutreachKind.Apply or OutreachKind.Ask).Select(o => o.Job!.Id).ToHashSet();
+        return SendPlan.Make(jobs.OrderBy(o => o.Kind).ThenBy(o => o.Job!.Deadline ?? DateTime.MaxValue).Select(o => o.Job!), taken, now, early);
     }
 
     /// <summary>I pressed Send: gives each email its time. Returns how many.</summary>

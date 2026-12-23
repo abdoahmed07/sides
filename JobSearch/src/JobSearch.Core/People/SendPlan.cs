@@ -39,11 +39,13 @@ public static class SendPlan
     }
 
     /// <summary>
-    /// For a job that closes before people are back: the last time before that when some of them start work after
-    /// days off, so the email isn't far down in a full inbox. Now, if the job closes before any such day.
+    /// For a job that closes before people are back. An early email goes the next time some of them work, so there's
+    /// time to answer. The others wait for the last time before it closes that some start work after days off, or
+    /// they're far down in a full inbox. If nobody works before it closes, or only on its last day, an early one goes now.
     /// </summary>
-    static DateTime BeforeItCloses(DateTime now, DateTime deadline)
+    static DateTime BeforeItCloses(DateTime now, DateTime deadline, bool early)
     {
+        if (early) return (!Weekday(now) || now.TimeOfDay >= Closes) && NextWeekday(now) is var next && next.Date < deadline.Date ? next : now;
         for (var d = deadline.Date; d > now.Date; d = d.AddDays(-1))
             if (Weekday(d) && !Weekday(d.AddDays(-1))) return d + Opens;
         return now;
@@ -61,7 +63,9 @@ public static class SendPlan
 
     /// <summary>A time for each job's email, the ones that close first and then in the order given.</summary>
     /// <param name="taken">Emails that already have a time, or went in the last week.</param>
-    public static Dictionary<string, DateTime> Make(IEnumerable<SavedAd> jobs, IEnumerable<(string? Employer, DateTime At)> taken, DateTime now)
+    /// <param name="early">Jobs whose email needs an answer before they close, or is the application.</param>
+    public static Dictionary<string, DateTime> Make(
+        IEnumerable<SavedAd> jobs, IEnumerable<(string? Employer, DateTime At)> taken, DateTime now, IReadOnlySet<string>? early = null)
     {
         var start = now.AddMinutes(1); // time to press Stop
         var slots = taken.Select(t => (Company: Company(t.Employer), t.At)).ToList();
@@ -71,7 +75,7 @@ public static class SendPlan
         {
             var company = Company(job.Employer);
             var hurry = CantWait(job.Deadline, now);
-            var at = hurry ? BeforeItCloses(start, job.Deadline!.Value) : NextOpen(start);
+            var at = hurry ? BeforeItCloses(start, job.Deadline!.Value, early?.Contains(job.Id) == true) : NextOpen(start);
             while (true)
             {
                 var near = slots.Where(s => (s.At - at).Duration() < Gap).Select(s => s.At).ToList();

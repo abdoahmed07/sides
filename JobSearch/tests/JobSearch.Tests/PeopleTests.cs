@@ -130,6 +130,17 @@ public class SendPlanTests
         Assert.Equal(DateTime.Parse(goes), plan["1"]);
     }
 
+    [Theory]
+    [InlineData("2026-12-23T13:00", "2027-01-06", "2026-12-23T13:01")]
+    [InlineData("2026-12-23T18:00", "2027-01-06", "2026-12-28T08:30")]
+    [InlineData("2026-12-24T08:00", "2027-01-07", "2026-12-28T08:30")]
+    [InlineData("2026-12-24T08:00", "2026-12-28", "2026-12-24T08:01")] // not left to the last day
+    public void An_email_that_needs_an_answer_before_the_job_closes_goes_early(string now, string closes, string goes)
+    {
+        var plan = SendPlan.Make([Job("1", "A", DateTime.Parse(closes))], [], DateTime.Parse(now), new HashSet<string> { "1" });
+        Assert.Equal(DateTime.Parse(goes), plan["1"]);
+    }
+
     [Fact]
     public void No_company_gets_more_than_two_a_week()
     {
@@ -545,6 +556,16 @@ public class OutreachRunTests : IDisposable
         await SendAsync(Now.Date.AddHours(22));
         Assert.Single(_sender.Sent);
         Assert.Equal(Now.Date.AddDays(1).AddHours(8.5), _outreach.Find("1")!.SendAt);
+    }
+
+    [Fact]
+    public async Task In_the_holidays_a_question_about_the_job_goes_before_one_for_help()
+    {
+        var christmas = new DateTime(2026, 12, 24, 8, 0, 0);
+        Job("1", deadline: new(2027, 1, 6)); // fits
+        Job("2", "Bo Ek", points: 0, employer: "Annat AB", deadline: new(2027, 1, 6));
+        var plan = OutreachRun.Plan(_ads, _outreach, (await WriteAsync(christmas)).ToHashSet(), christmas);
+        Assert.Equal((new DateTime(2026, 12, 28, 8, 30, 0), new DateTime(2027, 1, 4, 8, 30, 0)), (plan["1"], plan["2"]));
     }
 
     [Fact]
