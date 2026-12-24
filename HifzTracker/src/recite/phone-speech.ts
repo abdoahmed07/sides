@@ -124,7 +124,7 @@ export class PhoneSpeech extends MicSpeech {
       const t0 = performance.now();
       looks.push(await this.look(audio, stopping));
       this.nextLook = 2 * performance.now() - t0;
-      this.show(join(looks, momentsIn(audio), silent));
+      this.show({ ...join(looks, momentsIn(audio), silent), going: !stopping });
     });
   }
 

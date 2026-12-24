@@ -52,6 +52,12 @@ const LONG_WORD = 4;
  * that: words it wrote so weren't said. (Of 1,100 last words really said, one was that fast.)
  */
 const FASTEST = 2.25;
+/**
+ * While you're still reciting, it may write the next five words into one you draw out. So all the last words together have
+ * to take half as long for each letter as yours do, or this long. (Of 619 words recited slowly none shows too early, and
+ * a word shows 0.1 to 0.2 s later for it.)
+ */
+const FASTEST_YET = 3.5;
 /** The words around a doubtful one that a second hearing of it may have, too. */
 const AROUND = 4;
 /**
@@ -254,8 +260,18 @@ export function lineUp(f: Frames, letters: string[][], from: number, to: number,
   }
   if (!said.length) return null;
   said.reverse();
-  const tooFast = (w: Said, before: Said) => Math.min(w.to, f.stopped ?? T) - before.to < FASTEST * letters[w.index].filter((c) => !c.endsWith(MAYBE)).length;
-  while (said.length > 1 && tooFast(said[said.length - 1], said[said.length - 2])) said.pop();
+  /** How many moments the words from `a` up to `b` took for each letter. */
+  const pace = (a: number, b: number) =>
+    (Math.min(said[b - 1].to, f.stopped ?? T) - (said[a - 1]?.to ?? 0)) /
+    said.slice(a, b).reduce((n, w) => n + letters[w.index].filter((c) => !c.endsWith(MAYBE)).length, 0);
+  if (f.going) {
+    // (What came two seconds ago or more, you surely said.)
+    const yours = said.findLastIndex((w) => w.to < T - 2 * MOMENTS) + 1;
+    const least = yours ? Math.min(FASTEST_YET, pace(0, yours) / 2) : FASTEST_YET;
+    const ahead = said.findIndex((_, j) => pace(j, said.length) < least);
+    if (ahead === 0) return null;
+    if (ahead > 0) said.length = ahead;
+  } else while (said.length > 1 && pace(said.length - 1, said.length) < FASTEST) said.pop();
 
   // Letters heard between two words belong to the one they were said with (without a break between): وَإِيَّاكَ isn't إِيَّاكَ.
   for (const w of said) for (let t = w.from; t <= w.to; t++) w.off += costs[t];

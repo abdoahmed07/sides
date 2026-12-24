@@ -67,17 +67,16 @@ type Phase =
   | "error";
 
 /**
- * Marking mistakes, or waiting on each word until it's heard right. On a phone, waiting is the default:
- * phones mishear, and a word marked wrong that you said right is worse than one you have to say again.
- * On the Mac, the Quran model hears well enough to mark them unless you chose to wait.
+ * Whether you chose to have mistakes marked, or to be waited for on each word until it's heard right (null: not chosen).
+ * "0" is from when phones waited unless you changed that, and doesn't count any more.
  */
 const MARK_KEY = "hifz:markMistakes";
-function initialMark(): boolean {
+function chosenMark(): boolean | null {
   try {
     const chosen = localStorage.getItem(MARK_KEY);
-    return chosen ? chosen === "1" : MINE;
+    return chosen === "1" ? true : chosen === "wait" ? false : null;
   } catch {
-    return MINE;
+    return null;
   }
 }
 
@@ -156,9 +155,11 @@ const SOON_MS = 20_000;
  */
 type Way = "mac" | "ear" | "dictation";
 function bestWay(): Way {
-  if (MINE) return "mac";
-  return earFits() && (readyIn() < SOON_MS || !webSpeechAvailable()) ? "ear" : "dictation";
+  const way = likelyWay();
+  return way === "ear" && readyIn() >= SOON_MS && webSpeechAvailable() ? "dictation" : way;
 }
+/** The same before you start, when the phone's model may still be on its way. */
+const likelyWay = (): Way => (MINE ? "mac" : earFits() ? "ear" : "dictation");
 
 /** A button: what it says, and what it does. */
 type Action = { label: string; go: () => void };
@@ -215,8 +216,8 @@ export function ReciteCheck({
   const [canHear] = useState(() => MINE || earFits() || webSpeechAvailable());
   /** How this recitation is heard: decided when it starts, and kept until it's over. */
   const way = useRef<Way | null>(null);
-  /** (For the screen: by the phone's own model.) */
-  const [byEar, setByEar] = useState(false);
+  /** (For the screen.) */
+  const [heardBy, setHeardBy] = useState(likelyWay);
   /** The phone's own model (36 MB the first time) is fetched as soon as you open this, unless you're saving data. */
   const ear = useEar();
   /** The dashboard edition's model on the Mac (recognizer.ts). "checking": not known yet. Null: ready (or not used). */
@@ -232,11 +233,17 @@ export function ReciteCheck({
       (e: Error) => setModel({ error: e.message }),
     );
   }, []);
-  const [mark, setMarkRaw] = useState(initialMark);
+  const [markChosen, setMarkChosen] = useState(chosenMark);
+  /**
+   * Whether mistakes are marked. If you didn't choose: where a Quran model hears you. The phone's speech recognition
+   * gets one word in five wrong, and a word marked wrong that you said right is worse than one to say again: there it waits.
+   */
+  const marksBy = (w: Way) => markChosen ?? w !== "dictation";
+  const mark = marksBy(heardBy);
   const setMark = (m: boolean) => {
-    setMarkRaw(m);
+    setMarkChosen(m);
     try {
-      localStorage.setItem(MARK_KEY, m ? "1" : "0");
+      localStorage.setItem(MARK_KEY, m ? "1" : "wait");
     } catch {
       /* not kept; fine for now */
     }
@@ -463,6 +470,7 @@ export function ReciteCheck({
   const reset = () => {
     pointer.current = 0;
     way.current = null;
+    setHeardBy(likelyWay());
     hearing.current = null;
     heardAny.current = false;
     heardFor.current = new Map();
@@ -558,7 +566,7 @@ export function ReciteCheck({
     // You go on from the words given, or start with the ayah you tapped: told so, a model notices words left out right
     // there. (The phone's recognition finds where you start by itself, as always.)
     pointer.current = Math.max(pointer.current, lead);
-    hearing.current = new (way.current === "mac" ? FrameHearing : LetterHearing)(expected, known(text!), searchEnd, on, pointer.current, mark);
+    hearing.current = new (way.current === "mac" ? FrameHearing : LetterHearing)(expected, known(text!), searchEnd, on, pointer.current, marksBy(way.current));
     if (pointer.current && pointer.current === (tapped ?? lead)) hearing.current.begun = true;
     return hearing.current;
   };
@@ -682,6 +690,8 @@ export function ReciteCheck({
       pointer.current = from;
       hearing.current = null;
     }
+    way.current ??= bestWay();
+    setHeardBy(way.current);
     recorder.current ??= new Recorder({
       ua: navigator.userAgent,
       lang: getLang(),
@@ -690,13 +700,11 @@ export function ReciteCheck({
       ayahs: [ayahs[0], ayahs[ayahs.length - 1]],
       words: expected.length,
       page: q.pageOf[words[pages[page]?.[0] ?? 0]?.ayah ?? ayahs[0]],
-      mark,
+      mark: marksBy(way.current),
       build: process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? process.env.NODE_ENV,
       date: new Date().toISOString(),
       meter: meterFits() && !meterOff(),
     });
-    way.current ??= bestWay();
-    setByEar(way.current === "ear");
     // (Before the text has loaded there's nothing to follow yet: it starts with the first words.)
     if (text) hearingNow().newSession();
     recorder.current.add("listen", { from: pointer.current, way: way.current });
@@ -1030,7 +1038,7 @@ export function ReciteCheck({
     t("Getting the Quran model ready…")
   ) : model ? (
     t("The Quran model isn't running on this Mac. Run install-hifz.sh again, then reload.")
-  ) : ear.state === "loading" && ear.part > 0 && ear.part < 1 && (byEar || phase === "ready") ? (
+  ) : ear.state === "loading" && ear.part > 0 && ear.part < 1 && heardBy === "ear" ? (
     t("Downloading what listens to you (40 MB, only once): {n}%. You can already start.", { n: Math.round(ear.part * 100) })
   ) : phase === "finishing" ? (
     t("Checking the last part…")

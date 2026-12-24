@@ -4,6 +4,7 @@ import { TOKENS } from "../src/recite/ear";
 import type { Frames } from "../src/recite/frames";
 import type { Settled } from "../src/recite/hearing";
 import { LetterHearing, lineUp, spell } from "../src/recite/letters";
+import type { Live } from "../src/recite/reveal";
 import { ayahWords, quranWords } from "../src/recite/match";
 
 const quran = text as unknown as string[];
@@ -105,6 +106,37 @@ describe("lining recitation up with the page, letter by letter (the model on the
 
   it("isn't taken anywhere by what isn't the page's", () => {
     expect(follow([SAID[0], "بسم الله الرحمن الرحيم", "ك", ...SAID.slice(1)]).not).toEqual([]);
+  });
+});
+
+describe("a look at a phrase you're still saying", () => {
+  /** The words of the page it shows as heard. */
+  function shown(f: Frames, from = 0) {
+    let live: Live | null = null;
+    const h = new LetterHearing(page, known, () => page.length, { statuses: () => {}, live: (l) => (live = l) }, from, true);
+    h.hearFrames({ ...f, going: true }, "", false);
+    return (live as Live | null)?.statuses.filter((s) => s.status === "correct").map((s) => page[s.index]) ?? [];
+  }
+  /** Written so: every letter takes this many moments. */
+  const drawnOut = (written: string, moments: number) => framesOf([...written].flatMap((c) => [TOKENS.indexOf(c === " " ? "▁" : c), ...Array<number>(moments - 1).fill(0)]));
+
+  it("doesn't show the words the model writes into one you draw out", () => {
+    // Slowly ذلك الكتب, its last letters held. Into those the model writes the rest of the ayah, هدي after a short wait.
+    const ahead = joined(drawnOut(" لا ريب فيه", 1), heard(".".repeat(7)), drawnOut(" هدي للمتقين", 1));
+    expect(shown(joined(drawnOut("ذلك الكتب", 9), ahead), 1)).toEqual(page.slice(1, 3));
+    // Said, they do show.
+    expect(shown(drawnOut(SAID[1], 9), 1)).toEqual(page.slice(1, 8));
+    // Nor when it's the first thing it writes, before you've said much at all.
+    expect(shown(drawnOut("ذلك الكتب لا", 2), 1)).toEqual([]);
+  });
+
+  it("shows what you say as you say it, slow or fast", () => {
+    for (const moments of [2, 5, 9]) expect(shown(drawnOut(SAID.slice(1).join(" "), moments), 1)).toEqual(page.slice(1));
+  });
+
+  it("takes more than two short words for a start further on", () => {
+    expect(shown(drawnOut("هدي من", 5))).toEqual([]);
+    expect(shown(drawnOut("هدي من ربهم", 5))).toEqual(page.slice(30, 33));
   });
 });
 

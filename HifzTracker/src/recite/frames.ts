@@ -31,7 +31,7 @@ import { heardWords } from "./webspeech";
  * From the phone's own model (letters.ts) there may be more: `also`, the same phrase heard another way, and `again`,
  * what it heard listening once more to the words it wasn't sure of. `whole`: the phrase was cut from a longer flow, and
  * between these moments its words are whole; the others are whole in the phrase before or after it. `stopped`: the moment
- * your voice stopped (none: it goes on to the end).
+ * your voice stopped (none: it goes on to the end). `going`: you're still saying it.
  */
 export type Frames = {
   lp: Float32Array;
@@ -42,6 +42,7 @@ export type Frames = {
   again?: Again[];
   whole?: [from: number, to: number];
   stopped?: number;
+  going?: boolean;
 };
 /** A second hearing of a small piece of a phrase, for the words `from`…`to` of the page. */
 export type Again = { frames: Frames; from: number; to: number };
@@ -67,6 +68,8 @@ const SURE = -0.25;
 const DONE = 12;
 /** Moments (2.5 s) of a first phrase by which a start further on is found: if not, it's the surah's opening letters. */
 const OPENING = 150;
+/** The letters of the words that show you started further on, at least: two short ones may be anything. */
+const PLACE = 6;
 /** A phrase may begin this many words back from where you are: a word said again, or the end of the last phrase. */
 const BACK = 3;
 /** At least this share of the letters heard in a phrase must be the page's, or it's something else (a cough, the isti'adha). */
@@ -433,7 +436,7 @@ export class FrameHearing {
     if (shown.length && first <= Math.max(...shown) + BACK && last >= Math.min(...shown) - BACK) return true;
     if (!shown.length && first === this.pointer && (last > first || (words[0].score >= SURE && this.letters[first][0] !== ANY))) return true;
     const right = words.filter((w) => w.score >= RIGHT && this.letters[w.index][0] !== ANY).map((w) => w.index);
-    if (right.length < 2 || right.length <= [...this.looks.values()].filter((score) => score >= RIGHT).length) return false;
+    if (right.length < 2 || right.flatMap((k) => this.letters[k]).length < PLACE || right.length <= [...this.looks.values()].filter((score) => score >= RIGHT).length) return false;
     const [a, n] = [right[0], right[right.length - 1] - right[0] + 1];
     const said = (k: number) => this.letters.slice(k, k + n).join(" ");
     for (let k = this.pointer; k + n <= this.reach(); k++) if (k !== a && said(k) === said(a)) return false;
