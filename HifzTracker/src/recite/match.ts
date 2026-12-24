@@ -742,12 +742,12 @@ export function strongest(words: number): { slips: number; stops: number } {
 }
 
 /**
- * A suggested rating from the result: Strong, with no more slips and stops than that. Okay, up to one slip in 25 words
- * (at least 2), however many stops. More slips: Weak.
+ * A suggested rating from the result: Strong, with no more slips and stops than that, and without having the text
+ * shown (`looked`). Okay, up to one slip in 25 words (at least 2), however many stops. More slips: Weak.
  */
-export function suggestRating(words: number, slips: number, stops = 0): Rating {
+export function suggestRating(words: number, slips: number, stops = 0, looked = false): Rating {
   const most = strongest(words);
-  if (slips <= most.slips && stops <= most.stops) return "strong";
+  if (!looked && slips <= most.slips && stops <= most.stops) return "strong";
   return slips <= Math.max(2, words / 25) ? "okay" : "weak";
 }
 

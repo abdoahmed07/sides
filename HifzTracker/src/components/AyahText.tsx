@@ -74,18 +74,7 @@ export function AyahText({
       return isMark(w.trim()) ? <span className="text-transparent">{w}</span> : <Hidden text={w} className={bad ? MISSED_BAR : undefined} />;
     },
   });
-  /** What the marks on a page are, if it has any. */
-  const wrongOn = (p: number) => {
-    const n = [...wrong].reduce((sum, [a, ks]) => sum + (q.pageOf[a] === p ? ks.size : 0), 0);
-    return (
-      n > 0 && (
-        <span className="flex items-center gap-1 normal-case tracking-normal text-danger">
-          <span className="inline-block h-1.5 w-1.5 rounded-full bg-danger" aria-hidden />
-          {tp({ one: "{n} wrong last time", other: "{n} wrong last time" }, n)}
-        </span>
-      )
-    );
-  };
+  const wrongOn = (p: number) => <WrongLastTime n={[...wrong].reduce((sum, [a, ks]) => sum + (q.pageOf[a] === p ? ks.size : 0), 0)} />;
   /** How much of a page you've memorized, if any. */
   const badge = (p: number) => {
     const [first, last] = q.pageRange(p);
@@ -139,6 +128,17 @@ export function AyahText({
         );
       })}
     </div>
+  );
+}
+
+/** What the red marks on a page are, if it has any (`n`). */
+export function WrongLastTime({ n }: { n: number }) {
+  if (!n) return null;
+  return (
+    <span className="flex items-center gap-1 normal-case tracking-normal text-danger">
+      <span className="inline-block h-1.5 w-1.5 rounded-full bg-danger" aria-hidden />
+      {tp({ one: "{n} wrong last time", other: "{n} wrong last time" }, n)}
+    </span>
   );
 }
 

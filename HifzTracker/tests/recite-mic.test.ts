@@ -5,8 +5,8 @@ import { Mic, RATE } from "../src/recite/mic";
 const parts = (...sound: Sound) => heard(false, sound);
 type Sound = [loud: number, seconds: number][];
 function heard(plain: boolean, sound: Sound, overlap?: number) {
-  const out: { seconds: number; voice: [number, number]; shared: [number, number]; audio: Float32Array }[] = [];
-  const mic = new Mic({ onPart: (audio, _, voice, shared) => out.push({ seconds: audio.length / RATE, voice, shared, audio }), onPartial: () => {} }, plain, overlap);
+  const out: { seconds: number; voice: [number, number]; shared: [number, number]; silent: number; audio: Float32Array }[] = [];
+  const mic = new Mic({ onPart: (audio, _, voice, shared, silent) => out.push({ seconds: audio.length / RATE, voice, shared, silent, audio }), onPartial: () => {} }, plain, overlap);
   const feed = (mic as unknown as { feed(block: Float32Array): void }).feed.bind(mic);
   const BLOCK = 1600;
   let n = 0;
@@ -20,6 +20,8 @@ describe("the microphone", () => {
     const [part, ...more] = parts([0.0002, 1], [0.004, 2], [0.0002, 1]);
     expect(more).toEqual([]);
     expect(part.voice.map((s) => +s.toFixed(1))).toEqual([1, 3]);
+    // And how much of its end is silence: the pause.
+    expect(part.silent).toBeCloseTo(0.6, 1);
   });
 
   it("doesn't take breaths and rustling for your voice in a room it can hear", () => {
@@ -54,6 +56,7 @@ describe("the microphone", () => {
     const end = first.audio.slice(-1.5 * RATE);
     expect(second.audio.slice(0, end.length)).toEqual(end);
     expect([first.shared, second.shared]).toEqual([[0, 1.5], [1.5, 0]]);
+    expect(first.silent).toBe(0);
     // As much as asked for.
     const [one, two, three] = heard(false, [[0.0002, 1], [0.05, 25], [0.0002, 1]], 4);
     expect([one.shared, two.shared, three.shared]).toEqual([[0, 4], [4, 4], [4, 0]]);

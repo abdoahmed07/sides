@@ -81,13 +81,6 @@ export class Hearing {
     this.pointer = from;
   }
 
-  /** Not started yet, a later page shown: reciting starts there. */
-  startAt(index: number) {
-    if (this.begun) return;
-    this.pointer = index;
-    this.start = index;
-  }
-
   /** The current session's text so far, as the phone wrote it. */
   hear(transcript: string) {
     const heard = heardWords(transcript);

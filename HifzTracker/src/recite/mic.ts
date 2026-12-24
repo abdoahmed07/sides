@@ -52,10 +52,11 @@ export type MicHandlers = {
    * `stopped`: it ended because you stopped (right after your last word, not at a pause). `voice`: when your
    * voice began and ended in it, in seconds since the microphone started. `shared`: cut mid-flow, how much of its
    * start was the end of the part before, and how much of its end begins the next one (seconds; 0 at a pause).
+   * `silent`: how long before its end your voice stopped (seconds).
    */
-  onPart: (audio: Float32Array, stopped: boolean, voice: [from: number, to: number], shared: [start: number, end: number]) => void;
-  /** `stopping`: the voice has just stopped (probably a pause: this one may be the part's last check). */
-  onPartial: (audio: Float32Array, stopping: boolean) => void;
+  onPart: (audio: Float32Array, stopped: boolean, voice: [from: number, to: number], shared: [start: number, end: number], silent: number) => void;
+  /** `stopping`: the voice has just stopped (probably a pause: this one may be the part's last check). `silent`: as above. */
+  onPartial: (audio: Float32Array, stopping: boolean, silent: number) => void;
   /** Something else took the microphone for good (a call, another app). */
   onTaken?: () => void;
   /** 0–1, for a level meter. */
@@ -284,7 +285,7 @@ export class Mic {
       const stopping = this.silentSamples >= STOPPING_S * RATE;
       if (stopping) this.offeredAtStop = true;
       this.sincePartial = 0;
-      this.h.onPartial(concat(this.part), stopping);
+      this.h.onPartial(concat(this.part), stopping, this.silentSamples / RATE);
     }
   }
 
@@ -293,7 +294,7 @@ export class Mic {
     // Keep the end for the next part only when it was cut mid-word (not at a breath or a pause).
     this.tail = !stopped && this.silentSamples < STOPPING_S * RATE ? audio.slice(Math.max(0, audio.length - this.overlap * RATE)) : null;
     if (this.partSamples > 0.3 * RATE)
-      this.h.onPart(audio, stopped, [this.voiceFrom / RATE, this.voiceTo / RATE], [this.repeated, (this.tail?.length ?? 0) / RATE]);
+      this.h.onPart(audio, stopped, [this.voiceFrom / RATE, this.voiceTo / RATE], [this.repeated, (this.tail?.length ?? 0) / RATE], this.silentSamples / RATE);
     this.part = [];
     this.partSamples = 0;
     this.silentSamples = 0;

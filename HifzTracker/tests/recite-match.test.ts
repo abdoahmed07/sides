@@ -318,6 +318,8 @@ describe("rating and hints", () => {
     expect([3, 4].map((n) => suggestRating(380, n))).toEqual(["strong", "okay"]);
     expect([0, 1, 3].map((n) => suggestRating(40, n))).toEqual(["strong", "okay", "weak"]);
     expect([1, 2].map((n) => suggestRating(40, 0, n))).toEqual(["strong", "okay"]);
+    // With the text shown, it wasn't from memory.
+    expect([0, 1, 5].map((n) => suggestRating(113, n, 0, true))).toEqual(["okay", "okay", "weak"]);
   });
 
   it("reveals long words a letter at a time and short words at once", () => {

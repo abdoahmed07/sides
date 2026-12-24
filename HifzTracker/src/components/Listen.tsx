@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   audioUrl,
@@ -18,7 +18,7 @@ import { q } from "@/lib/app";
 import { t, tx } from "@/i18n";
 import { useLang } from "@/i18n/react";
 import { AyahText } from "./AyahText";
-import { Bar, Icon, MAIN, MIC, RoundButton, SIDE } from "./ui";
+import { Bar, EYEBROW, Icon, MAIN, MIC, RoundButton, SIDE } from "./ui";
 
 const MODES: { value: Mode; label: string; hint: string }[] = [
   {
@@ -135,7 +135,7 @@ export function ListenPlayer({
   const doneRef = useRef(onDone);
   const playAtRef = useRef<() => void>(() => {});
 
-  /** The mode menu: closes when you tap anywhere else. */
+  /** The options menu: closes when you tap anywhere else. */
   const menu = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const away = (e: PointerEvent) => {
@@ -152,7 +152,9 @@ export function ListenPlayer({
   };
   useEffect(() => () => players.current?.forEach((p) => p.pause()), []);
 
-  const failed = () => {
+  const failed = (e?: Error) => {
+    // (Paused, or skipped, before it had begun: nothing's wrong.)
+    if (e?.name === "AbortError") return;
     setError(true);
     setPhase("idle");
   };
@@ -161,6 +163,8 @@ export function ListenPlayer({
     const ps = players.current!;
     const ayah = ayahs[queue.current[qi.current]];
     const url = audioUrl(reciter, ayah);
+    // You went on while one was playing: it stops, or both would sound.
+    ps[cur.current].pause();
     // Loaded in the other player already: switch to it.
     const switched = queued.current === url;
     queued.current = null;
@@ -174,7 +178,7 @@ export function ListenPlayer({
     setPhase("playing");
     setError(false);
     a.play().catch((e: Error) => {
-      if (!switched || e.name !== "NotAllowedError") return failed();
+      if (!switched || e.name !== "NotAllowedError") return failed(e);
       // Some phones only let a player start from a tap: the one that was playing plays it instead.
       cur.current = 1 - cur.current;
       const b = ps[cur.current];
@@ -263,7 +267,7 @@ export function ListenPlayer({
       audio()?.pause();
       setPhase("paused");
     } else if (phase === "paused") {
-      audio()?.play().catch(() => setError(true));
+      audio()?.play().catch(failed);
       setPhase("playing");
     } else if (phase === "finished") go(0);
     else startStep(pos);
@@ -391,7 +395,7 @@ export function ListenPlayer({
             <IconButton label={t("Next ayah")} disabled={atEnd} onClick={() => go(pos + 1)} path="M9 6l6 6-6 6" />
           </>
         )}
-        {/* The mode, reciter and speed, in a menu that opens over the page. */}
+        {/* The options, in a menu that opens over the page. (A phone on its side has no room for all of it: it scrolls.) */}
         <details ref={menu} className="group relative shrink-0">
           <summary className="flex h-10 cursor-pointer list-none items-center gap-1 rounded-full border border-border px-3 text-xs font-medium text-muted transition hover:text-text group-open:border-accent group-open:text-accent [&::-webkit-details-marker]:hidden">
             {t(MODES.find((m) => m.value === mode)!.label)}
@@ -409,55 +413,49 @@ export function ListenPlayer({
             </svg>
           </summary>
           <div
-            className={`absolute end-0 z-10 w-64 space-y-3 rounded-xl border border-border bg-surface p-3 text-xs text-muted shadow-lg ${fill ? "bottom-full mb-2" : "top-full mt-2"}`}
+            className={`absolute end-0 z-10 w-72 divide-y divide-border overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface px-3 text-xs text-muted shadow-lg ${
+              fill
+                ? "bottom-full mb-2 max-h-[calc(100dvh-4.5rem-var(--safe-t)-var(--safe-b))]"
+                : "top-full mt-2 max-h-[calc(100dvh-17rem-var(--safe-t))]"
+            }`}
           >
-            <div className="space-y-1" role="radiogroup" aria-label={t("Mode")}>
+            <Options title={t("How to listen")}>
               {MODES.map((m) => (
-                <button
-                  key={m.value}
-                  role="radio"
-                  aria-checked={mode === m.value}
-                  onClick={() => setMode(m.value)}
-                  className={`block w-full rounded-lg border px-3 py-1.5 text-start ${mode === m.value ? "border-accent text-text" : "border-border hover:text-text"}`}
-                >
-                  <span className="font-medium">{t(m.label)}</span>
-                  <span className="block leading-snug text-muted">{t(m.hint)}</span>
-                </button>
+                <Option key={m.value} on={mode === m.value} onClick={() => setMode(m.value)} name={t(m.label)} about={t(m.hint)} />
               ))}
-            </div>
-            <div className="space-y-1" role="radiogroup" aria-label={t("Reciter")}>
+            </Options>
+            <Options title={t("Reciter")}>
               {RECITERS.map((r) => (
-                <button
+                <Option
                   key={r.id}
-                  role="radio"
-                  aria-checked={r.id === reciter.id}
+                  on={r.id === reciter.id}
                   onClick={() => {
                     stop();
                     setReciterId(r.id);
                   }}
-                  className={`block w-full rounded-lg border px-3 py-1.5 text-start ${r.id === reciter.id ? "border-accent text-text" : "border-border hover:text-text"}`}
-                >
-                  <span className="font-medium">{r.name}</span> · {t(r.style)}
-                </button>
+                  name={r.name}
+                  about={t(r.style)}
+                />
               ))}
-            </div>
-            <div className="flex items-center gap-1.5" role="radiogroup" aria-label={t("Speed")}>
-              <span>{t("Speed")}</span>
-              {SPEEDS.map((sp) => (
-                <button
-                  key={sp}
-                  role="radio"
-                  aria-checked={sp === speed}
-                  onClick={() => {
-                    setSpeedStr(String(sp));
-                    players.current?.forEach((p) => (p.playbackRate = sp));
-                  }}
-                  className={`rounded-full border px-2.5 py-0.5 ${sp === speed ? "border-accent text-accent" : "border-border hover:text-text"}`}
-                >
-                  {sp}×
-                </button>
-              ))}
-            </div>
+            </Options>
+            <Options title={t("Speed")}>
+              <div className="flex gap-1.5">
+                {SPEEDS.map((sp) => (
+                  <button
+                    key={sp}
+                    role="radio"
+                    aria-checked={sp === speed}
+                    onClick={() => {
+                      setSpeedStr(String(sp));
+                      players.current?.forEach((p) => (p.playbackRate = sp));
+                    }}
+                    className={`${OPTION} flex-1 text-center font-medium ${sp === speed ? CHOSEN : NOT_CHOSEN}`}
+                  >
+                    {sp}×
+                  </button>
+                ))}
+              </div>
+            </Options>
           </div>
         </details>
       </div>
@@ -476,6 +474,33 @@ export function ListenPlayer({
         onPick={(a) => go(ayahs.indexOf(a))}
       />
     </>
+  );
+}
+
+/** A choice in the options menu. */
+const OPTION = "rounded-lg border px-3 py-1.5";
+const CHOSEN = "border-accent text-text";
+const NOT_CHOSEN = "border-border hover:text-text";
+
+/** A section of the options menu: its title, and what there is to choose from. */
+function Options({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <div role="radiogroup" aria-labelledby={id} className="space-y-1 py-3">
+      <p id={id} className={`${EYEBROW} pb-0.5 text-[11px] text-accent`}>
+        {title}
+      </p>
+      {children}
+    </div>
+  );
+}
+
+function Option({ on, onClick, name, about }: { on: boolean; onClick: () => void; name: string; about: string }) {
+  return (
+    <button role="radio" aria-checked={on} onClick={onClick} className={`${OPTION} block w-full text-start ${on ? CHOSEN : NOT_CHOSEN}`}>
+      <span className="font-medium">{name}</span>
+      <span className="block leading-snug text-muted">{about}</span>
+    </button>
   );
 }
 

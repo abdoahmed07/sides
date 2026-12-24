@@ -30,7 +30,8 @@ import { heardWords } from "./webspeech";
  * `voice`: when your voice began and ended in it (seconds since the microphone started), for a whole phrase.
  * From the phone's own model (letters.ts) there may be more: `also`, the same phrase heard another way, and `again`,
  * what it heard listening once more to the words it wasn't sure of. `whole`: the phrase was cut from a longer flow, and
- * between these moments its words are whole; the others are whole in the phrase before or after it.
+ * between these moments its words are whole; the others are whole in the phrase before or after it. `stopped`: the moment
+ * your voice stopped (none: it goes on to the end).
  */
 export type Frames = {
   lp: Float32Array;
@@ -40,6 +41,7 @@ export type Frames = {
   also?: Frames[];
   again?: Again[];
   whole?: [from: number, to: number];
+  stopped?: number;
 };
 /** A second hearing of a small piece of a phrase, for the words `from`…`to` of the page. */
 export type Again = { frames: Frames; from: number; to: number };
@@ -402,13 +404,6 @@ export class FrameHearing {
   /** Moments after a phrase's last word that show you've finished it: a breath or a pause. */
   protected get done(): number {
     return DONE;
-  }
-
-  /** Not started yet, a later page shown: reciting starts there. */
-  startAt(index: number) {
-    if (this.begun) return;
-    this.pointer = index;
-    this.start = index;
   }
 
   /** Whether you're hard to hear (you recite quietly, or others are talking). */

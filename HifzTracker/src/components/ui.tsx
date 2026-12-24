@@ -163,12 +163,13 @@ export const MAIN =
 export const SIDE =
   "flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full border border-border px-3 text-sm font-medium text-muted transition hover:text-text active:scale-[.97] disabled:opacity-40";
 
-/** The buttons under a page you recite: the main one always in the middle, and at most one beside it. */
-export function Bar({ side, children }: { side?: ReactNode; children: ReactNode }) {
+/** The buttons under a page you recite: the main one always in the middle, and at most one on each side. */
+export function Bar({ side, end, children }: { side?: ReactNode; end?: ReactNode; children: ReactNode }) {
   return (
     <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2.5">
       <div className="flex justify-end">{side}</div>
       {children}
+      <div className="flex">{end}</div>
     </div>
   );
 }

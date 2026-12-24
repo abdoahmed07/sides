@@ -24,13 +24,16 @@ export abstract class MicSpeech {
 
   /** Whether to use the microphone as it is, without the phone's filter for calls (mic.ts). */
   protected abstract plainMic(): boolean;
-  /** The phrase so far, a few times a second while it's being said. `stopping`: your voice has just stopped. */
-  protected abstract guess(audio: Float32Array, stopping: boolean): void;
+  /**
+   * The phrase so far, a few times a second while it's being said. `stopping`: your voice has just stopped; `silent`: how
+   * long before its end that was (seconds).
+   */
+  protected abstract guess(audio: Float32Array, stopping: boolean, silent: number): void;
   /**
    * A phrase ended at a pause (or because you `stopped`), said from `voice[0]` to `voice[1]` seconds since the microphone
-   * started. `shared`: how much of its start and end the phrases before and after have, too (mic.ts).
+   * started. `shared`: how much of its start and end the phrases before and after have, too (mic.ts). `silent`: as above.
    */
-  protected abstract part(audio: Float32Array, stopped: boolean, voice: [from: number, to: number], shared: [start: number, end: number]): void;
+  protected abstract part(audio: Float32Array, stopped: boolean, voice: [from: number, to: number], shared: [start: number, end: number], silent: number): void;
 
   start() {
     this.live = true;
@@ -42,8 +45,8 @@ export abstract class MicSpeech {
           this.h.onLevel?.(l);
           if (l > 0.15) this.h.onActivity?.();
         },
-        onPartial: (audio, stopping) => this.guess(audio, stopping),
-        onPart: (audio, stopped, voice, shared) => this.part(audio, stopped, voice, shared),
+        onPartial: (audio, stopping, silent) => this.guess(audio, stopping, silent),
+        onPart: (audio, stopped, voice, shared, silent) => this.part(audio, stopped, voice, shared, silent),
         // (What you'd said by then still counts.)
         onTaken: () => void this.letGo().then(() => this.live && !this.stopped && this.h.onError("interrupted")),
       },

@@ -50,7 +50,7 @@ import { PhoneSpeech } from "@/recite/phone-speech";
 import { loadModel } from "@/recite/recognizer";
 import { sharePhrase, shareResult, sharing, type Phrase } from "@/recite/share";
 import { MINE } from "@/me/edition";
-import { Hidden, loadText, MISSED, MISSED_BAR, PageNumber } from "./AyahText";
+import { Hidden, loadText, MISSED, MISSED_BAR, PageNumber, WrongLastTime } from "./AyahText";
 import { ListenPlayer } from "./Listen";
 import { MushafPage, useMushaf } from "./Mushaf";
 import { ShareQuestion } from "./Share";
@@ -170,7 +170,7 @@ export type ReciteHandle = { back: () => boolean };
  * word you get right, live and strictly in order. A mistake shows once you've
  * moved past it. Said to the end, it finishes by itself. Then: how it went, and
  * one button to be done. The rest (the mistakes per ayah, what was heard) is
- * behind ⋯, so that reciting needs no more than Start, Hint and Finish.
+ * behind ⋯, so that reciting needs no more than Start, Hint, Show all and Finish.
  * The words you missed are marked when their page comes up again (recite/missed.ts).
  */
 export function ReciteCheck({
@@ -318,11 +318,12 @@ export function ReciteCheck({
   const hearing = useRef<Hearing | FrameHearing | null>(null);
   /** What the phone wrote for words not heard right, to remember if you tap them as said right. */
   const heardFor = useRef(new Map<number, string>());
-  /** Where you started reciting, when it isn't where the portion starts (found from your first words). */
+  /** Where you started reciting, when it isn't where you'd be expected to (found from your first words). */
   const [start, setStart] = useState<number | null>(null);
-  const startAt = useRef<number | null>(null);
-  /** Whether you've started: any word settled yet. */
-  const begun = useRef(!!test);
+  /** The ayah you tapped to start from (its first word)… */
+  const [tapped, setTapped] = useState<number | null>(null);
+  /** …and where you chose to start, once you have: there, or on a later page. What's before it isn't part of this. */
+  const [startedAt, setStartedAt] = useState(0);
   const settleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
@@ -452,8 +453,12 @@ export function ReciteCheck({
     () => (hintsRaw.length === words.length ? hintsRaw : words.map(() => 0)),
     [hintsRaw, words],
   );
+  /** The word you chose to start from (0: the first). Until you start: the ayah you tapped, or the page you turned to. */
+  const from = phase !== "ready" ? startedAt : tapped !== null && pageOf(tapped) === page ? tapped : (pages[page]?.[0] ?? 0);
+  /** The word you started from. */
+  const began = start ?? (from || lead);
   /** What shows while reciting: settled words, then live ones, strictly in order (from where you started). */
-  const view = useMemo(() => reveal(status, live, live?.start ?? start ?? lead, !mark, given), [status, live, start, lead, mark, given]);
+  const view = useMemo(() => reveal(status, live, live?.start ?? began, !mark, given), [status, live, began, mark, given]);
 
   const reset = () => {
     pointer.current = 0;
@@ -461,11 +466,10 @@ export function ReciteCheck({
     hearing.current = null;
     heardAny.current = false;
     heardFor.current = new Map();
-    startAt.current = null;
-    begun.current = !!test;
     recorder.current = null;
     setRecording(null);
     setStart(null);
+    setStartedAt(0);
     setStatus(words.map(() => "pending"));
     setLive(null);
     setShown(false);
@@ -527,10 +531,7 @@ export function ReciteCheck({
           return next;
         });
       },
-      start: (i) => {
-        startAt.current = i;
-        setStart(i);
-      },
+      start: setStart,
       live: setLive,
       heard: (i, w) => heardFor.current.set(i, w),
       said: (said) => setHeardLog((l) => [...l.slice(-30), said.join(" ")]),
@@ -554,11 +555,11 @@ export function ReciteCheck({
     };
     way.current ??= bestWay();
     if (way.current === "dictation") return (hearing.current = new Hearing(expected, known(text!), searchEnd, on, pointer.current));
-    // You go on from the words given: told so, a model notices words left out right after them. (The phone's
-    // recognition finds where you start by itself, as always.)
+    // You go on from the words given, or start with the ayah you tapped: told so, a model notices words left out right
+    // there. (The phone's recognition finds where you start by itself, as always.)
     pointer.current = Math.max(pointer.current, lead);
     hearing.current = new (way.current === "mac" ? FrameHearing : LetterHearing)(expected, known(text!), searchEnd, on, pointer.current, mark);
-    if (lead && pointer.current === lead) hearing.current.begun = true;
+    if (pointer.current && pointer.current === (tapped ?? lead)) hearing.current.begun = true;
     return hearing.current;
   };
 
@@ -567,7 +568,6 @@ export function ReciteCheck({
     const h = hearing.current;
     if (!h) return;
     pointer.current = h.pointer;
-    begun.current = h.begun;
     if (h instanceof FrameHearing) setUnclear(h.unclear);
   };
 
@@ -668,21 +668,20 @@ export function ReciteCheck({
 
   // ---- Controls ----
 
-  /** Not started yet, on a later page: reciting starts on the page shown. */
-  const beginHere = () => {
-    if (!begun.current && startAt.current === null && pages[page] && pages[page][0] > pointer.current) {
-      pointer.current = pages[page][0];
-      startAt.current = pages[page][0];
-      setStart(pages[page][0]);
-      hearing.current?.startAt(pages[page][0]);
-    }
-  };
+  /** Before you start: you tapped an ayah, to start from there. (The page's first one, or the same again: from the top.) */
+  const startFrom = useCallback((i: number) => setTapped((was) => (i === was || pages.some(([a]) => a === i) ? null : i)), [pages]);
 
   const listen = () => {
     setErrorMsg(null);
     setQuiet(false);
     lastSound.current = Date.now();
-    beginHere();
+    if (shown) setLooked(true);
+    // You chose where to start (or, with nothing heard yet, somewhere else than the last time you tapped Start).
+    if (!heardAny.current && from !== startedAt) {
+      setStartedAt(from);
+      pointer.current = from;
+      hearing.current = null;
+    }
     recorder.current ??= new Recorder({
       ua: navigator.userAgent,
       lang: getLang(),
@@ -764,10 +763,10 @@ export function ReciteCheck({
     speech.current = null;
     s?.detach();
     if (recorder.current) forgetUnfinished(recorder.current.date);
-    const from = pageOf(start ?? 0);
+    const top = pageOf(began);
     reset();
     setErrorMsg(null);
-    setPageRaw(from);
+    setPageRaw(top);
     setPhase("ready");
   };
 
@@ -806,7 +805,7 @@ export function ReciteCheck({
   };
 
   // Said to the end, it finishes by itself: there's nothing left to hear.
-  const atEnd = phase === "listening" && saidToEnd(status, start ?? lead, mark) && (status[status.length - 1] === "correct" ? "right" : "wrong");
+  const atEnd = phase === "listening" && saidToEnd(status.slice(from), began - from, mark) && (status[status.length - 1] === "correct" ? "right" : "wrong");
   const finishNow = useEffectEvent(() => void finish());
   useEffect(() => {
     if (!atEnd) return;
@@ -867,7 +866,7 @@ export function ReciteCheck({
   /** A recording with how it ended, to save: what each word came to (`marked`: before you tapped any of them). */
   const finished = (rec: Recording, marked?: WordStatus[]): Recording => {
     const codes = (s: WordStatus[]) => s.map((x) => CODE[x]).join("");
-    return { ...rec, result: { start, statuses: codes(status), ...(marked && { marked: codes(marked) }) } };
+    return { ...rec, result: { start: start ?? (from || null), statuses: codes(status), ...(marked && { marked: codes(marked) }) } };
   };
   // While developing, finished recordings are kept in the project too (once each). The dashboard edition keeps them on
   // the Mac: what was marked, and again after each word you tap, what you said right after all. The same goes to the
@@ -886,18 +885,18 @@ export function ReciteCheck({
     if (shownAt !== undefined) onPage?.(q.pageOf[words[shownAt].ayah]);
   }, [onPage, shownAt, words]);
 
-  // Results (while reciting: what's shown so far). A portion you were given counts whole (what you didn't
-  // get to is "not reached"); reciting freely (from the Quran tab), what counts is the stretch you recited.
+  // Results (while reciting: what's shown so far). A portion you were given counts whole, from where you chose to
+  // start (what you didn't get to is "not reached"); reciting freely (from the Quran tab), what counts is the
+  // stretch you recited.
   const assigned = !!onRate;
   const scope = useMemo((): [number, number] => {
-    if (assigned) return [0, words.length];
-    const a = start ?? lead;
-    let b = a;
+    if (assigned) return [from, words.length];
+    let b = began;
     status.forEach((s, i) => {
-      if (s !== "pending" && i >= a) b = i + 1;
+      if (s !== "pending" && i >= began) b = i + 1;
     });
-    return b > a ? [a, b] : [0, words.length];
-  }, [assigned, start, lead, status, words.length]);
+    return b > began ? [began, b] : [0, words.length];
+  }, [assigned, from, began, status, words.length]);
   const counted = done ? status : view.status;
   const wrong = counted.filter((s) => s === "wrong").length;
   const skipped = counted.filter((s) => s === "skipped").length;
@@ -912,7 +911,7 @@ export function ReciteCheck({
     const left = status.map((s) => s === "pending").slice(...scope);
     return mark ? countSlips(missed.map((m, i) => m || left[i])) : countSlips(left) + countSlips(missed) / 2;
   }, [status, hints, scope, mark]);
-  const suggestion = suggestRating(scope[1] - scope[0], slips, slow.size);
+  const suggestion = suggestRating(scope[1] - scope[0], slips, slow.size, looked);
   const chosen = rating ?? suggestion;
   // The result opens on the first page with a mistake.
   if (done && !toMistake) {
@@ -1024,7 +1023,6 @@ export function ReciteCheck({
 
   const listening = phase === "listening";
   const started = reciting;
-  const onThisPage = notes.slice(...(pages[shownPage] ?? []));
   /** The line above the buttons: what's happening, or what to do. */
   const line = errorMsg ? (
     <span className="text-danger">{errorMsg}</span>
@@ -1043,9 +1041,9 @@ export function ReciteCheck({
         {t("I said it right")}
       </button>
     </>
-  ) : quiet === "stopped" && listening ? (
+  ) : quiet === "stopped" && listening && !shown ? (
     t("Stuck? Tap Hint. Done? Tap Finish.")
-  ) : quiet && listening ? (
+  ) : quiet && quiet !== "stopped" && listening ? (
     <span className="text-warn">
       {quiet === "phone"
         ? t("No sound is coming through. Some iPhones and iPads do that for a minute after you stop (a fault in iOS 27). Wait a little, then try again.")
@@ -1067,14 +1065,16 @@ export function ReciteCheck({
         </>
       )}
     </>
-  ) : onThisPage.includes("g") ? (
+  ) : notes.slice(...(pages[shownPage] ?? [])).includes("g") ? (
     t("Tap Start, then carry on from the green words.")
   ) : practice ? (
     t("Your turn. Tap Start and recite.")
-  ) : page > 0 ? (
-    t("You'll start on this page")
-  ) : onThisPage.includes("m") ? (
-    t("Red: words you got wrong last time.")
+  ) : tapped !== null && tapped === from ? (
+    t("You'll start from ayah {n}. Tap it again to undo.", { n: q.ayahOf[words[tapped].ayah] })
+  ) : from > 0 ? (
+    t("You'll start on this page, or from the ayah you tap.")
+  ) : ayahs.length > 1 ? (
+    t("Tap Start, or first tap the ayah to start from.")
   ) : (
     t("Tap Start and recite from memory.")
   );
@@ -1094,9 +1094,9 @@ export function ReciteCheck({
       {stop ? t("Finish") : started ? t("Continue") : t("Start")}
     </button>
   );
-  /** At most one more beside it: what helps you there. */
+  /** At most one more on each side of it: what helps you there… */
   const side = listening ? (
-    <button onClick={hint} disabled={nextHidden >= words.length} className={SIDE}>
+    <button onClick={hint} disabled={shown || nextHidden >= words.length} className={SIDE}>
       <Icon d="M9 18h6M10 21h4M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2V17h5v-1.1c0-.8.4-1.5 1-2A6 6 0 0012 3z" size="h-[18px] w-[18px]" />
       {t("Hint")}
     </button>
@@ -1109,6 +1109,13 @@ export function ReciteCheck({
       {t("Listen again")}
     </button>
   ) : null;
+  /** …and, reciting, all of the text to look at. (On the narrowest phones without words: they don't fit.) */
+  const reveals = (listening || phase === "paused") && (
+    <button onClick={toggleShown} title={shown ? t("Hide the text") : t("Show the text")} className={SIDE}>
+      <Icon d={shown ? EYE_OFF : EYE} size="h-[18px] w-[18px]" />
+      <span className="max-[374px]:hidden">{shown ? t("Hide") : t("Show all")}</span>
+    </button>
+  );
 
   // The result: on from here, or the one other thing you're likely to want.
   const trouble = done ? troubles(words, status, hints, mixed) : [];
@@ -1126,10 +1133,7 @@ export function ReciteCheck({
   const other: Action = drill
     ? {
         label: tp({ one: "Practise {n} ayah", other: "Practise {n} ayahs" }, drill.recite.length),
-        go: () => {
-          player?.pause();
-          (practice?.onAgain ?? practise)(drill);
-        },
+        go: () => (practice?.onAgain ?? practise)(drill),
       }
     : test
       ? { label: t("Done"), go: () => void leave() }
@@ -1162,6 +1166,8 @@ export function ReciteCheck({
         next={nextHidden}
         started={started}
         onFix={fix}
+        begin={from}
+        onStart={phase === "ready" && !practice && !test ? startFrom : undefined}
         notes={notes}
         blank={!!test && !done}
       />
@@ -1193,9 +1199,11 @@ export function ReciteCheck({
                       {t("Start again")}
                     </MenuItem>
                   )}
-                  <MenuItem d={shown ? EYE_OFF : EYE} onClick={toggleShown}>
-                    {shown ? t("Hide the text") : t("Show the text")}
-                  </MenuItem>
+                  {!started && (
+                    <MenuItem d={shown ? EYE_OFF : EYE} onClick={toggleShown}>
+                      {shown ? t("Hide the text") : t("Show the text")}
+                    </MenuItem>
+                  )}
                   {!started && (
                     <MenuItem
                       d={`${BOX}${mark ? "M8 12.5l3 3 5-6" : ""}`}
@@ -1264,7 +1272,9 @@ export function ReciteCheck({
                   {line}
                 </p>
               </div>
-              <Bar side={side}>{main}</Bar>
+              <Bar side={side} end={reveals}>
+                {main}
+              </Bar>
             </div>
           ),
           slot,
@@ -1372,6 +1382,8 @@ const RecitedText = memo(function RecitedText({
   next,
   started,
   onFix,
+  begin,
+  onStart,
   notes,
   blank,
 }: {
@@ -1388,6 +1400,10 @@ const RecitedText = memo(function RecitedText({
   next: number;
   started: boolean;
   onFix: (i: number, right: boolean) => void;
+  /** The word you chose to start from: the ones before it show faintly, like what isn't part of the portion. */
+  begin: number;
+  /** You tapped an ayah, before you started (its first word). */
+  onStart?: (i: number) => void;
   /** What to mark, a letter per word (see `notes` above). */
   notes: string;
   /** In a test: the rest of the page doesn't show (nor which ayahs and page these are). */
@@ -1408,6 +1424,8 @@ const RecitedText = memo(function RecitedText({
       next={next >= a && next < b ? next : -1}
       started={started}
       onFix={onFix}
+      begin={begin}
+      onStart={onStart}
       notes={notes.slice(a, b)}
       blank={blank}
       lang={lang}
@@ -1428,6 +1446,8 @@ const TextPage = memo(function TextPage({
   next,
   started,
   onFix,
+  begin,
+  onStart,
   notes,
   blank,
 }: {
@@ -1445,6 +1465,8 @@ const TextPage = memo(function TextPage({
   next: number;
   started: boolean;
   onFix: (i: number, right: boolean) => void;
+  begin: number;
+  onStart?: (i: number) => void;
   /** What to mark, a letter per word. */
   notes: string;
   blank: boolean;
@@ -1462,6 +1484,9 @@ const TextPage = memo(function TextPage({
     if (!wordAt.has(a)) wordAt.set(a, wordsOfPieces(data.text[a]).map((k) => i + k));
   }
 
+  /** Not part of this: an ayah that isn't in the portion, or comes before where you chose to start. */
+  const outside = (a: number) => (wordAt.get(a)?.[0] ?? -1) < begin;
+
   const draw = (i: number, text: string, mark: boolean) => {
     const k = i - from;
     const st = STATUS[states[k]];
@@ -1470,15 +1495,16 @@ const TextPage = memo(function TextPage({
     const missed = notes[k] === "m";
     if (mark) return isShown || isGiven || shown ? text : <span className="text-transparent">{text}</span>;
     const fixable = done && st !== "pending" && notes[k] !== "g";
-    const hintShown = !isShown && hint[k] > 0;
+    const hintShown = !isShown && !shown && hint[k] > 0;
+    /** Where you are, or (you tapped an ayah) where you'll start. */
+    const here = i === next && (started || begin > from);
     if (!isShown && !isGiven && !hintShown && !shown) {
       // Hidden: a slim word-shaped bar, as wide as the word itself.
-      const here = i === next && started;
       return (
         <span data-w={i} data-hidden="">
           <Hidden
             text={text}
-            className={`${missed ? MISSED_BAR : here ? "bg-accent/35" : "bg-border"} ${here ? "motion-safe:animate-pulse" : ""}`}
+            className={`${missed ? MISSED_BAR : here ? "bg-accent/35" : "bg-border"} ${here && started ? "motion-safe:animate-pulse" : ""}`}
           />
         </span>
       );
@@ -1499,7 +1525,7 @@ const TextPage = memo(function TextPage({
                   : notes[k] === "t"
                     ? TOOK_A_WHILE
                     : ""
-                : i === next && started
+                : here
                   ? "rounded-md bg-accent/15 text-muted"
                   : "text-muted";
     return (
@@ -1521,14 +1547,18 @@ const TextPage = memo(function TextPage({
       fill
       hold={done}
       footer={
-        <div className="flex h-5 items-center justify-center">
+        <div className="relative flex h-5 items-center justify-center text-[11px]">
           {!blank && <PageNumber page={page} />}
+          <span className="absolute end-0">
+            <WrongLastTime n={notes.slice(Math.max(0, begin - from)).split("m").length - 1} />
+          </span>
         </div>
       }
-      dim={(a) => !wordAt.has(a)}
+      dim={outside}
+      onPick={onStart && ((a) => wordAt.has(a) && onStart(wordAt.get(a)![0]))}
       labels={!blank}
       word={(a, piece, text) => {
-        const i = wordAt.get(a)?.[piece];
+        const i = outside(a) ? undefined : wordAt.get(a)?.[piece];
         if (i !== undefined) return draw(i, text, isMark(text.trim()));
         if (!blank) return text;
         return isMark(text.trim()) ? <span className="text-transparent">{text}</span> : <Hidden text={text} />;
@@ -1642,7 +1672,9 @@ function Result(p: {
         : tp({ one: "A mistake in {n} place. Strong allows {max}.", other: "Mistakes in {n} places. Strong allows {max}." }, slips, { max: most.slips })
       : p.slow > most.stops
         ? tp({ one: "{n} long stop. Strong allows {max}.", other: "{n} long stops. Strong allows {max}." }, p.slow, { max: most.stops })
-        : null;
+        : p.looked
+          ? t("The text was shown. Strong is from memory.")
+          : null;
 
   return (
     <div className="mx-auto flex max-h-[60dvh] max-w-xl flex-col gap-3 px-3 pb-2.5 pt-3">
@@ -1701,6 +1733,8 @@ function Result(p: {
 
 /** From ⋯: the mistakes ayah by ayah, to listen to, and what the app heard. */
 function Details(p: { words: Word[]; status: WordStatus[]; soft: boolean; trouble: Trouble[]; heardLog: string[]; onSaveRecording?: () => void }) {
+  // An ayah you're hearing stops when you go on.
+  useEffect(() => () => player?.pause(), []);
   return (
     <div className="mt-2 space-y-3 border-t border-border pt-3 text-start text-xs">
       {p.trouble.length > 0 && (

@@ -47,6 +47,11 @@ const JUMP = 12;
 const NOT_THE_PAGE = 0.75;
 /** After words gone past, one right word this long shows you did go on there; shorter ones have to be two. */
 const LONG_WORD = 4;
+/**
+ * Moments a letter takes at least (0.09 s). Where the sound ends, the model may go on with the ayah by itself, faster than
+ * that: words it wrote so weren't said. (Of 1,100 last words really said, one was that fast.)
+ */
+const FASTEST = 2.25;
 /** The words around a doubtful one that a second hearing of it may have, too. */
 const AROUND = 4;
 /**
@@ -249,6 +254,8 @@ export function lineUp(f: Frames, letters: string[][], from: number, to: number,
   }
   if (!said.length) return null;
   said.reverse();
+  const tooFast = (w: Said, before: Said) => Math.min(w.to, f.stopped ?? T) - before.to < FASTEST * letters[w.index].filter((c) => !c.endsWith(MAYBE)).length;
+  while (said.length > 1 && tooFast(said[said.length - 1], said[said.length - 2])) said.pop();
 
   // Letters heard between two words belong to the one they were said with (without a break between): وَإِيَّاكَ isn't إِيَّاكَ.
   for (const w of said) for (let t = w.from; t <= w.to; t++) w.off += costs[t];

@@ -168,6 +168,15 @@ describe("hearing a recitation on the phone itself", () => {
     expect(shared[1].seconds).toBeGreaterThan(3);
   });
 
+  it("shows no more than you said when you stop halfway, though the model writes the ayah to its end", async () => {
+    // Where the sound ends it writes the rest, a letter a moment.
+    const rest = [..." فيه هدي للمتقين"].map((c) => TOKENS.indexOf(c === " " ? "▁" : c));
+    ear.mishear = (tokens) => (tokens.includes(TOKENS.indexOf("ذ")) ? [...tokens.slice(0, -rest.length), ...rest] : tokens);
+    const { st, mostLive } = await recite(SAID[0] + "…" + "ذلك الكتب لا ريب" + "…");
+    expect(st.slice(0, 8)).toEqual([...Array(5).fill("correct"), ...Array(3).fill("pending")]);
+    expect(mostLive).toBe(4);
+  });
+
   it("says so when there's no model to hear with", async () => {
     ear.fails = new NoEar("HTTP 503");
     const r = await recite(SAID[1]);

@@ -10,7 +10,7 @@ import { earTakes, hear, loadEar, MOMENT, NoEar, TOKENS } from "./ear";
 import type { Frames } from "./frames";
 import { MOMENTS } from "./letters";
 import { RATE } from "./mic";
-import { MicSpeech, thenQuiet } from "./mic-speech";
+import { MicSpeech, QUIET_S, thenQuiet } from "./mic-speech";
 
 /** A live look hears this much of the phrase so far (seconds). */
 const LOOK_S = 4;
@@ -33,8 +33,11 @@ type Look = { from: number; frames: Frames; to: number; stopping: boolean };
 
 const momentsIn = (audio: Float32Array) => Math.ceil(audio.length / MOMENT);
 
-/** Looks at a phrase as one: each moment as heard by the look it's furthest from the ends of. (Where none was, it's a pause.) */
-export function join(looks: Pick<Look, "from" | "frames">[], moments: number): Frames {
+/**
+ * Looks at a phrase as one: each moment as heard by the look it's furthest from the ends of. (Where none was, it's a pause.)
+ * `silent`: how long before its end your voice stopped (seconds).
+ */
+export function join(looks: Pick<Look, "from" | "frames">[], moments: number, silent = 0): Frames {
   const V = TOKENS.length;
   const lp = new Float32Array(moments * V).fill(-20);
   for (let t = 0; t < moments; t++) lp[t * V] = 0;
@@ -46,7 +49,7 @@ export function join(looks: Pick<Look, "from" | "frames">[], moments: number): F
       inside[from + t] = d;
       lp.set(frames.lp.subarray(t * V, (t + 1) * V), (from + t) * V);
     }
-  return { lp, frames: moments, tokens: TOKENS };
+  return { lp, frames: moments, tokens: TOKENS, stopped: moments - silent * MOMENTS };
 }
 
 /** Whether the looks at a phrase heard all of it, away from their ends (a slow phone takes fewer of them). */
@@ -112,7 +115,7 @@ export class PhoneSpeech extends MicSpeech {
     return { from, frames: await hear(audio.slice(from * MOMENT)), to: audio.length, stopping };
   }
 
-  protected guess(audio: Float32Array, stopping: boolean) {
+  protected guess(audio: Float32Array, stopping: boolean, silent: number) {
     if (this.busy > (stopping ? 1 : 0) || (!stopping && performance.now() < this.nextLook)) return;
     const { looks } = this;
     this.run(async () => {
@@ -121,7 +124,7 @@ export class PhoneSpeech extends MicSpeech {
       const t0 = performance.now();
       looks.push(await this.look(audio, stopping));
       this.nextLook = 2 * performance.now() - t0;
-      this.show(join(looks, momentsIn(audio)));
+      this.show(join(looks, momentsIn(audio), silent));
     });
   }
 
@@ -129,16 +132,19 @@ export class PhoneSpeech extends MicSpeech {
     if (this.live) this.h.onText(written(f), false, f);
   }
 
-  protected part(audio: Float32Array, stopped: boolean, voice: [from: number, to: number], [before, after]: [start: number, end: number]) {
+  protected part(audio: Float32Array, stopped: boolean, voice: [from: number, to: number], [before, after]: [start: number, end: number], silent: number) {
     const { looks } = this;
     this.looks = [];
-    if (stopped) audio = thenQuiet(audio, RATE);
+    if (stopped) {
+      audio = thenQuiet(audio, RATE);
+      silent += QUIET_S;
+    }
     this.run(async () => {
       if (!this.live) return;
       const last = looks.at(-1);
       const ended = !stopped && last?.stopping && audio.length - last.to < SILENT_S * RATE;
       if (!ended) looks.push(await this.look(audio, true));
-      const f = join(looks, momentsIn(audio));
+      const f = join(looks, momentsIn(audio), silent);
       // What wasn't heard right in the last seconds before a cut, the next phrase hears again. (The two overlap a little:
       // nothing falls between them.)
       if (before || after) f.whole = [(before / 8) * MOMENTS, after ? f.frames - (after * 3 / 4) * MOMENTS : Infinity];
@@ -149,13 +155,14 @@ export class PhoneSpeech extends MicSpeech {
       const doubts = () => (this.live ? this.h.onDoubts?.(f) : []);
       // (A short phrase's last look was at all of it. At a cut, the last word is heard best after all that came before it.)
       const all = heardAll(looks);
-      if (looks.at(-1)!.from && (!all || ((after || doubts()?.length !== 0) && inTime(audio.length)))) f.also = [await hear(audio.slice())];
+      if (looks.at(-1)!.from && (!all || ((after || doubts()?.length !== 0) && inTime(audio.length)))) f.also = [{ ...(await hear(audio.slice())), stopped: f.stopped }];
       for (const seconds of AGAIN_S)
         for (const { from, to, at } of doubts() ?? []) {
           const half = Math.max((seconds * MOMENTS) / 2, (at[1] - at[0]) / 2 + EDGE);
           const middle = (at[0] + at[1]) / 2;
-          const piece = audio.slice(Math.max(0, Math.round(middle - half)) * MOMENT, Math.round(middle + half) * MOMENT);
-          if (inTime(piece.length)) f.again = [...(f.again ?? []), { frames: await hear(piece), from, to }];
+          const begin = Math.max(0, Math.round(middle - half));
+          const piece = audio.slice(begin * MOMENT, Math.round(middle + half) * MOMENT);
+          if (inTime(piece.length)) f.again = [...(f.again ?? []), { frames: { ...(await hear(piece)), stopped: f.stopped! - begin }, from, to }];
         }
       if (!this.live) return;
       const text = written(f.also?.[0] ?? f);

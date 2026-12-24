@@ -18,18 +18,28 @@ const SAID = [
   "اوليك علي هدي من ربهم واوليك هم المفلحون",
 ];
 
-/** What the model gives for a phrase it writes so: two moments for each letter, one between two, a break between words. "." is a moment of silence. */
-function heard(written: string, sure = 0.95): Frames {
-  const tokens: number[] = [];
-  for (const c of written)
-    if (c === ".") tokens.push(0);
-    else if (c === " ") tokens.push(TOKENS.indexOf("▁"), 0);
-    else tokens.push(TOKENS.indexOf(c), TOKENS.indexOf(c), 0);
+/** What the model gives when it hears these tokens, one a moment. */
+function framesOf(tokens: number[], sure = 0.95): Frames {
   const V = TOKENS.length;
   const lp = new Float32Array(tokens.length * V).fill(Math.log((1 - sure) / (V - 1)));
   tokens.forEach((k, t) => (lp[t * V + k] = Math.log(sure)));
   return { lp, frames: tokens.length, tokens: TOKENS };
 }
+/** The same for a phrase it writes so: two moments for each letter, one between two, a break between words. "." is a moment of silence. */
+function heard(written: string, sure?: number): Frames {
+  const tokens: number[] = [];
+  for (const c of written)
+    if (c === ".") tokens.push(0);
+    else if (c === " ") tokens.push(TOKENS.indexOf("▁"), 0);
+    else tokens.push(TOKENS.indexOf(c), TOKENS.indexOf(c), 0);
+  return framesOf(tokens, sure);
+}
+/** One after another. */
+const joined = (...parts: Frames[]): Frames => {
+  const lp = new Float32Array(parts.reduce((n, f) => n + f.lp.length, 0));
+  parts.reduce((at, f) => (lp.set(f.lp, at), at + f.lp.length), 0);
+  return { lp, frames: lp.length / TOKENS.length, tokens: TOKENS };
+};
 const pause = ".".repeat(12);
 
 /** Phrases, one after another (each with a pause after it, unless it was cut): what became of the page's words. */
@@ -95,6 +105,26 @@ describe("lining recitation up with the page, letter by letter (the model on the
 
   it("isn't taken anywhere by what isn't the page's", () => {
     expect(follow([SAID[0], "بسم الله الرحمن الرحيم", "ك", ...SAID.slice(1)]).not).toEqual([]);
+  });
+});
+
+describe("the rest of an ayah you stopped in, written by the model itself", () => {
+  /** Said, then written on: one moment a letter, the first of them while your voice still goes on. */
+  const writtenOn = (said: string, more: string) => {
+    const f = joined(heard(said), framesOf([...more].map((c) => TOKENS.indexOf(c === " " ? "▁" : c))), heard(pause));
+    return { ...f, stopped: heard(said).frames + 4 };
+  };
+
+  it("isn't taken for said: nobody recites that fast", () => {
+    const { st } = follow([SAID[0], writtenOn("ذلك الكتب لا ريب", " فيه هدي للمتقين")]);
+    expect(st.slice(0, 9)).toEqual([...Array(5).fill("correct"), ...Array(4).fill("pending")]);
+    // Said, it does count.
+    expect(follow([SAID[0], SAID[1]]).st.slice(0, 9)).toEqual([...Array(8).fill("correct"), "pending"]);
+  });
+
+  it("counts for nothing after your voice stopped, however slowly it's written", () => {
+    const f = joined(heard("ذلك الكتب لا ريب"), heard(" فيه هدي"), heard(pause));
+    expect(follow([SAID[0], { ...f, stopped: heard("ذلك الكتب لا ريب").frames }]).st.slice(0, 9)).toEqual([...Array(5).fill("correct"), ...Array(4).fill("pending")]);
   });
 });
 
