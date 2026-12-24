@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import text from "../data/quran-text.json";
-import { acceptAt, align, ayahWords, countSlips, fold, heardKey, hintText, LOOSE_SCORE, quranWords, similarity, suggestRating } from "../src/recite/match";
+import { acceptAt, align, ayahWords, countSlips, fold, heardKey, hintText, LOOSE_SCORE, quranWords, saidToEnd, similarity, suggestRating, upToEnd, type WordStatus } from "../src/recite/match";
 import { stretch } from "../src/core/quran/mushaf";
 import { q } from "./helpers";
 
@@ -267,6 +267,41 @@ describe("when you stop", () => {
 });
 
 describe("rating and hints", () => {
+  it("knows when you've said it to the end", () => {
+    const end = (words: string, from?: number, mark?: boolean) =>
+      saidToEnd([...words].map((c): WordStatus => (c === "c" ? "correct" : c === "w" ? "wrong" : c === "s" ? "skipped" : "pending")), from, mark);
+    expect(end("cccccccccc")).toBe(true);
+    // Not there yet, or the last word was wrong: you may say it again.
+    expect(end("ccccccccc-")).toBe(false);
+    expect(end("cccccccccw")).toBe(false);
+    // …but marking mistakes, a wrong last word stays one: it's the end all the same.
+    expect(end("cccccccccw", 0, true)).toBe(true);
+    expect(end("ccccccccc-", 0, true)).toBe(false);
+    // Some mistakes on the way are fine.
+    expect(end("cwccccscccccccc")).toBe(true);
+    // The last words heard in the middle of the page (a phrase like them): the rest was left out.
+    expect(end("ccccccssssssssssssssssssccc")).toBe(false);
+    // From a later place in the portion: what counts is what came after it.
+    expect(end("----------cccccccccc", 10)).toBe(true);
+    // Only its last few words, as your first ones: too little to be sure.
+    expect(end("----------------ccc", 16)).toBe(false);
+    // …but all of a short one.
+    expect(end("ccc")).toBe(true);
+    expect(end("")).toBe(false);
+  });
+
+  it("counts a last word that wasn't heard as left out", () => {
+    const of = (words: string) =>
+      upToEnd([...words].map((c): WordStatus => (c === "c" ? "correct" : "pending"))).map((s) => s[0]).join("");
+    expect(of("cccccccc-")).toBe("ccccccccs");
+    expect(of("cccccc--")).toBe("ccccccss");
+    // You stopped earlier: the rest just wasn't reached.
+    expect(of("ccccc---")).toBe("cccccppp");
+    // Nothing said, and all of it.
+    expect(of("--")).toBe("pp");
+    expect(of("ccc")).toBe("ccc");
+  });
+
   it("counts words next to each other as one slip", () => {
     const slips = (marked: string) => countSlips([...marked].map((c) => c === "x"));
     expect(["......", "..x...", "xx.x..", "x.x..x"].map(slips)).toEqual([0, 1, 2, 3]);

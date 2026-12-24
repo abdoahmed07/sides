@@ -3,19 +3,21 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { portionOrder } from "@/audio/recitation";
-import { isRtl, t, tp, westernDigits } from "@/i18n";
+import { isRtl, t, tp, tx, westernDigits } from "@/i18n";
 import { useLang } from "@/i18n/react";
 import { q, updateItem } from "@/lib/app";
-import { parseTarget, readHref, TEST_HREF, type ReadTarget } from "@/lib/read";
+import { noteRecited, parseTarget, readHref, TEST_HREF, type ReadTarget } from "@/lib/read";
 import { useUnits } from "@/data/hooks";
 import { ayahWords } from "@/recite/match";
 import { AyahText, loadText } from "./AyahText";
 import { pagesOf } from "./Mushaf";
 import { ListenPlayer } from "./Listen";
-import { ReciteCheck } from "./ReciteCheck";
+import { ReciteCheck, type ReciteHandle } from "./ReciteCheck";
 import { TestMe } from "./TestMe";
 
 type Tab = "read" | "listen" | "recite";
+/** On from a page, surah or juz recited without a mistake. (A portion has nothing after it.) */
+const ONWARD = { page: tx("Next page"), surah: tx("Next surah"), juz: tx("Next juz"), ayahs: "" };
 
 const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, k) => a + k);
 
@@ -112,6 +114,7 @@ function ReaderView({
     return k;
   });
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [top, setTop] = useState<HTMLElement | null>(null);
   const view = useMemo(() => describe(target), [target]);
   /** Read a page at a time, like a mushaf: the pages, and the one open. */
   const pages = useMemo(() => pagesOf(view.ayahs), [view]);
@@ -141,6 +144,7 @@ function ReaderView({
     from && !from.item.startsWith("reading-")
       ? async (rating: "strong" | "okay" | "weak") => {
           await updateItem(from.date, from.item, { done: true, rating });
+          noteRecited(from.item);
         }
       : undefined;
 
@@ -202,6 +206,13 @@ function ReaderView({
       : {};
 
   const back = () => (window.history.length > 1 ? router.back() : router.push(from ? "/" : "/read/"));
+  const choose = (k: Tab) => {
+    setTab(k);
+    setElsewhere(null);
+  };
+  // Recite has the header to itself, without the tabs. Done there, or going back: to the page you came from.
+  const recite = useRef<ReciteHandle>(null);
+  const leaveRecite = () => (firstTab === "recite" ? back() : choose("read"));
   // As in a mushaf: the next page is to the left.
   const arrow = (dir: "prev" | "next") => (dir === "prev" ? "M9 6l6 6-6 6" : "M15 6l-6 6 6 6");
   // On a surah's last page, the next button says where it goes.
@@ -241,44 +252,51 @@ function ReaderView({
     <div className="reader-screen fixed inset-0 z-40 flex flex-col bg-bg">
       <header className="shrink-0 border-b border-border bg-surface pt-[var(--safe-t)]">
         <div className="mx-auto flex h-12 max-w-[54rem] items-center gap-1 px-1.5 sm:px-3">
-          <IconLink onClick={back} label={t("Back")} path={isRtl() ? "M9 6l6 6-6 6" : "M15 6l-6 6 6 6"} />
+          <IconLink
+            onClick={() => (tab !== "recite" ? back() : recite.current?.back() || leaveRecite())}
+            label={t("Back")}
+            path={isRtl() ? "M9 6l6 6-6 6" : "M15 6l-6 6 6 6"}
+          />
           <div className="min-w-0 flex-1 px-1 leading-tight">
             <h1 className="truncate text-[15px] font-semibold">{head.title}</h1>
             <p className="truncate text-xs text-muted">{subtitle}</p>
           </div>
-          <div className="flex shrink-0 gap-0.5 rounded-lg bg-surface-2 p-0.5" role="tablist">
-            {(
-              [
-                ["read", t("Read"), "M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 5v16"],
-                ["listen", t("Listen"), "M3 14v-2a9 9 0 0118 0v2M3 14a2 2 0 012-2h1v7H5a2 2 0 01-2-2zM21 14a2 2 0 00-2-2h-1v7h1a2 2 0 002-2z"],
-                ["recite", t("Recite"), "M12 15a3 3 0 003-3V6a3 3 0 10-6 0v6a3 3 0 003 3zM19 11a7 7 0 01-14 0M12 18v3"],
-              ] as [Tab, string, string][]
-            ).map(([k, label, icon]) => (
-              <button
-                key={k}
-                role="tab"
-                aria-selected={tab === k}
-                aria-label={label}
-                title={label}
-                onClick={() => {
-                  setTab(k);
-                  setElsewhere(null);
-                }}
-                className={`flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium transition ${
-                  tab === k ? "bg-surface text-text shadow-sm" : "text-muted hover:text-text"
-                }`}
-              >
-                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                  <path d={icon} />
-                </svg>
-                <span className="hidden sm:inline">{label}</span>
-              </button>
-            ))}
-          </div>
-          {/* Next on the left in both languages (in Arabic the row already runs right to left). */}
-          {!isRtl() && <IconLink onClick={() => turn("next")} disabled={!canTurn("next")} label={nextLabel} path={arrow("next")} />}
-          <IconLink onClick={() => turn("prev")} disabled={!canTurn("prev")} label={prevLabel} path={arrow("prev")} />
-          {isRtl() && <IconLink onClick={() => turn("next")} disabled={!canTurn("next")} label={nextLabel} path={arrow("next")} />}
+          {tab === "recite" ? (
+            <div ref={setTop} className="flex shrink-0 items-center" />
+          ) : (
+            <>
+              <div className="flex shrink-0 gap-0.5 rounded-lg bg-surface-2 p-0.5" role="tablist">
+                {(
+                  [
+                    ["read", t("Read"), "M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 5v16"],
+                    ["listen", t("Listen"), "M3 14v-2a9 9 0 0118 0v2M3 14a2 2 0 012-2h1v7H5a2 2 0 01-2-2zM21 14a2 2 0 00-2-2h-1v7h1a2 2 0 002-2z"],
+                    ["recite", t("Recite"), "M12 15a3 3 0 003-3V6a3 3 0 10-6 0v6a3 3 0 003 3zM19 11a7 7 0 01-14 0M12 18v3"],
+                  ] as [Tab, string, string][]
+                ).map(([k, label, icon]) => (
+                  <button
+                    key={k}
+                    role="tab"
+                    aria-selected={tab === k}
+                    aria-label={label}
+                    title={label}
+                    onClick={() => choose(k)}
+                    className={`flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium transition ${
+                      tab === k ? "bg-surface text-text shadow-sm" : "text-muted hover:text-text"
+                    }`}
+                  >
+                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <path d={icon} />
+                    </svg>
+                    <span className="hidden sm:inline">{label}</span>
+                  </button>
+                ))}
+              </div>
+              {/* Next on the left in both languages (in Arabic the row already runs right to left). */}
+              {!isRtl() && <IconLink onClick={() => turn("next")} disabled={!canTurn("next")} label={nextLabel} path={arrow("next")} />}
+              <IconLink onClick={() => turn("prev")} disabled={!canTurn("prev")} label={prevLabel} path={arrow("prev")} />
+              {isRtl() && <IconLink onClick={() => turn("next")} disabled={!canTurn("next")} label={nextLabel} path={arrow("next")} />}
+            </>
+          )}
         </div>
       </header>
 
@@ -297,7 +315,19 @@ function ReaderView({
           </div>
         )}
         {tab === "listen" && <ListenPlayer fill indices={view.ayahs} slot={slot} startPage={startPage} onPage={follow} />}
-        {tab === "recite" && <ReciteCheck ayahs={view.ayahs} slot={slot} onRate={onRate} startPage={startPage} onPage={follow} />}
+        {tab === "recite" && (
+          <ReciteCheck
+            ref={recite}
+            ayahs={view.ayahs}
+            slot={slot}
+            top={top}
+            onRate={onRate}
+            startPage={startPage}
+            onPage={follow}
+            onLeave={leaveRecite}
+            onward={view.next ? { label: t(ONWARD[target.kind]), go: () => go(view.next) } : undefined}
+          />
+        )}
       </div>
 
       {/* Listen and Recite put their controls here, at the bottom where a thumb reaches them. */}

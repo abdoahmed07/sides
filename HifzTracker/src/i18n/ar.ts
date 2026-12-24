@@ -943,10 +943,7 @@ const ar: Dict = {
   "Recite and check couldn't start. Check your internet connection and try again.":
     "تعذّر بدء التسميع والتصحيح. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.",
   Recite: "تسميع",
-  "Save as done": "احفظ كمنجز",
-  "Saved ✓": "تم الحفظ ✓",
   "Start reciting": "ابدأ التسميع",
-  "Suggested rating:": "التقييم المقترح:",
   "{n} hints": {
     zero: "{n} تلميح",
     one: "تلميح واحد",
@@ -954,14 +951,6 @@ const ar: Dict = {
     few: "{n} تلميحات",
     many: "{n} تلميحاً",
     other: "{n} تلميح",
-  },
-  "{n} skipped words": {
-    zero: "{n} كلمة متروكة",
-    one: "كلمة متروكة واحدة",
-    two: "كلمتان متروكتان",
-    few: "{n} كلمات متروكة",
-    many: "{n} كلمة متروكة",
-    other: "{n} كلمة متروكة",
   },
   "{n} words not reached": {
     zero: "{n} كلمة لم تصل إليها",
@@ -971,8 +960,6 @@ const ar: Dict = {
     many: "{n} كلمة لم تصل إليها",
     other: "{n} كلمة لم تصل إليها",
   },
-  "Said a grey word right? Tap it: next time the app accepts what your phone wrote there.":
-    "قلت كلمة رمادية صحيحة؟ اضغط عليها: في المرة القادمة يقبل التطبيق ما كتبه هاتفك هناك.",
   "Said a grey word right? Tap it to count it.": "قلت كلمة رمادية صحيحة؟ اضغط عليها لتُحسب.",
   "{n} words not heard": {
     zero: "{n} كلمة لم تُسمع",
@@ -982,19 +969,9 @@ const ar: Dict = {
     many: "{n} كلمة لم تُسمع",
     other: "{n} كلمة لم تُسمع",
   },
-  "Marks mistakes as you recite.": "يُعلِّم الأخطاء أثناء التسميع.",
-  "Waits on each word until it hears it right; say it again if it doesn't show.":
-    "ينتظر عند كل كلمة حتى يسمعها صحيحة؛ أعِدها إن لم تظهر.",
-  "Just wait for each word instead": "انتظر كل كلمة بدلاً من ذلك",
-  "Mark mistakes instead": "علِّم الأخطاء بدلاً من ذلك",
-  "{n} wrong words": {
-    zero: "{n} كلمة خاطئة",
-    one: "كلمة خاطئة واحدة",
-    two: "كلمتان خاطئتان",
-    few: "{n} كلمات خاطئة",
-    many: "{n} كلمة خاطئة",
-    other: "{n} كلمة خاطئة",
-  },
+  "Mark mistakes": "علِّم الأخطاء",
+  "Wrong words are marked, and you go on.": "تُعلَّم الكلمات الخاطئة وتكمل التسميع.",
+  "Now it waits until you say each word right.": "ينتظر الآن حتى تقول كل كلمة صحيحة.",
   "Tap if you said it right": "اضغط إن كنت قلتها صحيحة",
   "Said it right? Tap the word.": "قلتها صحيحة؟ اضغط على الكلمة.",
   "Listening and reciting": "الاستماع والتسميع",
@@ -1002,28 +979,29 @@ const ar: Dict = {
     "يُبثّ صوت التلاوة من موقع EveryAyah (everyayah.com) عندما تضغط تشغيل.",
   "The microphone is blocked. Allow it (and speech recognition, if it asks) for this site in your settings, then try again.":
     "الميكروفون محظور. اسمح به (وبالتعرّف على الكلام إن طُلب ذلك) لهذا الموقع من الإعدادات، ثم حاول مجددًا.",
-  "What listens to you couldn't be downloaded. Check your internet connection, then tap the microphone again.":
-    "تعذّر تنزيل ما يستمع إلى تلاوتك. تحقّق من اتصالك بالإنترنت، ثم اضغط على الميكروفون مجددًا.",
+  "What listens to you couldn't be downloaded. Check your internet connection and try again.":
+    "تعذّر تنزيل ما يستمع إلى تلاوتك. تحقّق من اتصالك بالإنترنت وحاول مرة أخرى.",
   "Downloading what listens to you (40 MB, only once): {n}%. You can already start.":
     "يجري تنزيل ما يستمع إلى تلاوتك (40 ميغابايت، مرة واحدة فقط): {n}%. يمكنك البدء من الآن.",
   "No microphone was found.": "لم يُعثر على ميكروفون.",
+  "Stuck? Tap Hint. Done? Tap Finish.": "توقفت؟ اضغط «تلميح». انتهيت؟ اضغط «إنهاء».",
   "I can't hear anything. Is the microphone allowed and not muted? Try speaking a little louder.":
     "لا أسمع شيئاً. هل الميكروفون مسموح به وغير مكتوم؟ جرّب أن تتكلم بصوت أعلى قليلاً.",
   "I can't make out every word. Hold the microphone closer (on a phone it's at the bottom).":
     "لا أميّز كل الكلمات. قرّب الميكروفون منك (تجده في أسفل الهاتف).",
   "Ayah {n} of {total}": "الآية {n} من {total}",
   "Checking the last part…": "جارٍ التحقق من الجزء الأخير…",
-  "Continue reciting": "تابع التسميع",
+  "Continue reciting": "أكمل التسميع",
   Finish: "إنهاء",
   "Listen to {ayah}": "استمع إلى {ayah}",
   "Starting the microphone…": "جارٍ تشغيل الميكروفون…",
-  "The microphone didn't start. Tap it to try again.": "لم يعمل الميكروفون. اضغط عليه للمحاولة مرة أخرى.",
-  "Paused. Tap the microphone to continue, or check yourself: ✓✓ for each ayah said right, then tap any word you got wrong.": "متوقف مؤقتًا. اضغط على الميكروفون للمتابعة، أو راجع نفسك: ✓✓ لكل آية قرأتها صحيحة، ثم اضغط على أي كلمة أخطأت فيها.",
-  "Said this ayah right": "قرأت هذه الآية صحيحة",
+  "The microphone didn't start. Try again.": "لم يعمل الميكروفون. حاول مرة أخرى.",
+  "The microphone stopped. Tap Continue to go on.": "توقف الميكروفون. اضغط على «أكمل» للمتابعة.",
   "Tap if you got it wrong": "اضغط إن أخطأت فيها",
-  "Tap the microphone and start reciting. Use the bulb if you get stuck.":
-    "اضغط على الميكروفون وابدأ التسميع. استخدم المصباح إن توقفت.",
+  "Tap Start and recite from memory.": "اضغط على «ابدأ» وسمّع غيباً.",
   "What the app heard": "ما سمعه التطبيق",
+  "Hide the details": "إخفاء التفاصيل",
+  "I didn't hear any of these ayahs. Is this the right page?": "لم أسمع أياً من هذه الآيات. هل هذه هي الصفحة الصحيحة؟",
   "{n} long stops": {
     zero: "{n} وقفة طويلة",
     one: "وقفة طويلة واحدة",
@@ -1064,8 +1042,7 @@ const ar: Dict = {
     many: "{n} خطأً في المرة الماضية",
     other: "{n} خطأ في المرة الماضية",
   },
-  "Red: words you got wrong last time. Tap the microphone and start.":
-    "بالأحمر: كلمات أخطأت فيها في المرة الماضية. اضغط على الميكروفون وابدأ.",
+  "Red: words you got wrong last time.": "بالأحمر: كلمات أخطأت فيها في المرة الماضية.",
   "Fixed: {n} words you got wrong last time": {
     zero: "صُحّحت {n} كلمة أخطأت فيها في المرة الماضية",
     one: "صُحّحت كلمة أخطأت فيها في المرة الماضية",
@@ -1083,12 +1060,15 @@ const ar: Dict = {
     other: "تدرّب على {n} آية",
   },
   "Mixed up with {ayah}. Tap to hear it.": "اختلطت عليك بـ{ayah}. اضغط لسماعها.",
-  "Your turn. Tap the microphone and recite.": "دورك الآن. اضغط على الميكروفون وسمّع.",
+  "Your turn. Tap Start and recite.": "دورك الآن. اضغط على «ابدأ» وسمّع.",
   "Listen again": "استمع مرة أخرى",
+  "Listen first, then recite.": "استمع أولاً، ثم سمّع.",
+  "Recite again": "سمّع مرة أخرى",
+  "Recite it all again": "سمّع الكل من جديد",
   "Test me": "اختبرني",
   "A random spot in what you know": "موضع عشوائي مما تحفظ",
   "Carry on from a random spot you know.": "أكمل من موضع عشوائي تحفظه.",
-  "Tap the microphone, then carry on from the green words.": "اضغط على الميكروفون، ثم أكمل من بعد الكلمات الخضراء.",
+  "Tap Start, then carry on from the green words.": "اضغط على «ابدأ»، ثم أكمل من بعد الكلمات الخضراء.",
   "Another spot": "موضع آخر",
   "Nothing to test yet. Memorize a few ayahs first.": "لا شيء للاختبار بعد. احفظ بعض الآيات أولاً.",
   "{n} mistakes": {
@@ -1099,7 +1079,6 @@ const ar: Dict = {
     many: "{n} خطأً",
     other: "{n} خطأ",
   },
-  "{pct}% correct": "{pct}% صحيح",
   "{right} of {total} words right": "{right} من {total} كلمة صحيحة",
   Back: "رجوع",
   "Go to page": "انتقل إلى صفحة",
@@ -1311,12 +1290,13 @@ const ar: Dict = {
   "Stopped. Everything you sent is being deleted.": "تم الإيقاف. يجري حذف كل ما أرسلته.",
   "Previous page": "الصفحة السابقة",
   "Next page": "الصفحة التالية",
+  "Next surah": "السورة التالية",
+  "Next juz": "الجزء التالي",
   "You'll start on this page": "ستبدأ من هذه الصفحة",
   "{n} of {total}": "{n} من {total}",
-  "Nothing was heard.": "لم يُسمع شيء.",
   "Your last recitation stopped before you finished it.": "توقف تسميعك الأخير قبل أن تُنهيه.",
   "Save its recording": "احفظ تسجيله",
-  "Save a recording of this recitation": "احفظ تسجيلاً لهذا التسميع",
+  "Save a recording": "احفظ تسجيلاً",
   "Something not right? The recording has what your phone heard and when (no sound). Send it along when you report a problem.":
     "هل هناك خلل؟ يحتوي التسجيل على ما سمعه هاتفك ومتى (دون صوت). أرسله مع بلاغك عن المشكلة.",
   "Hide the text": "إخفاء النص",

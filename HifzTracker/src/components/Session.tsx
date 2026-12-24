@@ -1,14 +1,15 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import type { Strength } from "@/core/srs";
 import type { DayItem } from "@/data/types";
 import { t, tx } from "@/i18n";
 import { useLang } from "@/i18n/react";
+import { takeRecited } from "@/lib/read";
 import { MINE } from "@/me/edition";
 import { AyahText } from "./AyahText";
 import { ListenPlayer, usePref } from "./Listen";
-import { EYEBROW, Icon } from "./ui";
+import { EYEBROW, Icon, MIC } from "./ui";
 
 /** The kinds of parts a day has: name, what it is, icon, and where the guide explains it. */
 export const KIND: Record<DayItem["kind"], { name: string; what: string; d: string; guide?: string }> = {
@@ -37,7 +38,6 @@ export const ratingLabel = (r: Strength) => t(RATINGS.find((x) => x.value === r)
 export const ratingColor = (r: Strength | null) => (r === "weak" ? "bg-danger" : r === "okay" ? "bg-warn" : "bg-accent");
 
 const TICK = "M5 12l5 5L20 7";
-export const MIC = "M12 15a3 3 0 003-3V6a3 3 0 10-6 0v6a3 3 0 003 3zM19 11a7 7 0 01-14 0M12 18v3";
 
 /** How a kind of part is done, in the guide. (Not in the dashboard edition, which has no guide.) */
 export function How({ kind }: { kind: DayItem["kind"] }) {
@@ -102,6 +102,12 @@ export function Session({
       document.body.style.overflow = was;
     };
   }, [onClose]);
+
+  // Back from reciting it, done and saved: straight on to the next part.
+  const goOn = useEffectEvent(onNext);
+  useEffect(() => {
+    if (item.done && takeRecited(item.id)) goOn();
+  }, [item.done, item.id]);
 
   return (
     <div className="session-screen fixed inset-0 z-50 m-0 flex flex-col bg-bg" role="dialog" aria-modal="true" aria-label={title}>

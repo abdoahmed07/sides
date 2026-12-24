@@ -14,6 +14,8 @@ export abstract class MicSpeech {
   protected overlap?: number;
   /** Whether results still count (not after `detach`). */
   protected live = false;
+  /** You stopped it yourself. */
+  private stopped = false;
   /** Checks run one at a time, in order. */
   private chain: Promise<void> = Promise.resolve();
   protected busy = 0;
@@ -32,6 +34,7 @@ export abstract class MicSpeech {
 
   start() {
     this.live = true;
+    this.stopped = false;
     this.plain = this.plainMic();
     const m = new Mic(
       {
@@ -41,6 +44,8 @@ export abstract class MicSpeech {
         },
         onPartial: (audio, stopping) => this.guess(audio, stopping),
         onPart: (audio, stopped, voice, shared) => this.part(audio, stopped, voice, shared),
+        // (What you'd said by then still counts.)
+        onTaken: () => void this.letGo().then(() => this.live && !this.stopped && this.h.onError("interrupted")),
       },
       this.plain,
       this.overlap,
@@ -75,10 +80,20 @@ export abstract class MicSpeech {
    * same checks in order, so nothing said before the pause is lost.
    */
   async stop() {
+    this.stopped = true;
+    await this.letGo();
+  }
+
+  private async letGo() {
     const m = this.mic;
     this.mic = null;
     m?.stop();
     await this.chain;
+  }
+
+  /** Whether the phone gives it no sound for now. */
+  get muted(): boolean {
+    return this.mic?.muted ?? false;
   }
 
   /** Lets it go at once: nothing more from it counts. */

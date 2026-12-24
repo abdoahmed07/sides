@@ -141,6 +141,9 @@ export function Icon({
   );
 }
 
+/** The microphone, for `Icon`. */
+export const MIC = "M12 15a3 3 0 003-3V6a3 3 0 10-6 0v6a3 3 0 003 3zM19 11a7 7 0 01-14 0M12 18v3";
+
 /** A small line of capitals over a title. (Arabic letters join, so no space between them.) */
 export const EYEBROW = "font-semibold uppercase tracking-wider rtl:tracking-normal";
 
@@ -154,7 +157,23 @@ export function GreenCard({ children }: { children: ReactNode }) {
   );
 }
 
-/** A round icon button (the bottom bars of Listen and Recite). */
+/** The main button under a page you recite, and one that can stand beside it. */
+export const MAIN =
+  "relative flex h-11 min-w-32 items-center justify-center gap-2 rounded-full bg-accent px-6 text-[15px] font-semibold text-accent-text transition active:scale-[.97] disabled:opacity-50";
+export const SIDE =
+  "flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full border border-border px-3 text-sm font-medium text-muted transition hover:text-text active:scale-[.97] disabled:opacity-40";
+
+/** The buttons under a page you recite: the main one always in the middle, and at most one beside it. */
+export function Bar({ side, children }: { side?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2.5">
+      <div className="flex justify-end">{side}</div>
+      {children}
+    </div>
+  );
+}
+
+/** A round icon button (the bottom bar of Listen). */
 export function RoundButton({
   label,
   onClick,

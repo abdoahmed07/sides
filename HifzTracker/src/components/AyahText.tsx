@@ -12,7 +12,7 @@ import { MushafPage, pagesOf, toArabicDigits, useMushaf } from "./Mushaf";
 export { loadText } from "./Mushaf";
 
 /** A word you got wrong last time (recite/missed.ts), and the bar over it while it's hidden. */
-export const MISSED = "rounded-md underline decoration-danger decoration-dotted decoration-2 underline-offset-8";
+export const MISSED = "rounded-md underline decoration-danger decoration-dotted decoration-2 underline-offset-8 [text-decoration-skip-ink:none]";
 export const MISSED_BAR = "bg-danger/45";
 
 /**

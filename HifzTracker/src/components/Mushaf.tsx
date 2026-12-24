@@ -270,7 +270,7 @@ export function MushafPage({
   );
   if (!fill) return linesEl;
   return (
-    <div ref={area} className={`flex min-h-0 min-w-0 flex-1 ${hold ? "overflow-y-auto overscroll-contain [scrollbar-width:none]" : ""}`}>
+    <div ref={area} className={`flex min-h-0 min-w-0 flex-1 ${hold ? "scroll-py-12 overflow-y-auto overscroll-contain [scrollbar-width:none]" : ""}`}>
       <div className="mushaf-sheet fill m-auto" style={{ visibility: fit ? undefined : "hidden" }}>
         {linesEl}
         {footer}

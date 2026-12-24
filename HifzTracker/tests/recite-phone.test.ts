@@ -67,6 +67,9 @@ const SAID = [
 
 /** Recites into the app: its microphone, listening and following, everything but the model. What was on screen before each phrase was over, and what became of it. */
 async function recite(said: string) {
+  // The clock goes with the sound, however busy this computer is.
+  let now = 0;
+  const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
   let mic!: { feed(block: Float32Array): void };
   vi.spyOn(Mic.prototype, "start").mockImplementation(async function (this: Mic) {
     mic = this as unknown as typeof mic;
@@ -93,11 +96,13 @@ async function recite(said: string) {
   await Promise.resolve();
   const audio = sound(said);
   for (let i = 0; i < audio.length; i += 1365) {
+    now += (1365 / RATE) * 1000;
     mic.feed(audio.slice(i, i + 1365));
     // (The model answers between two blocks.)
     for (let k = 0; k < 20; k++) await Promise.resolve();
   }
   await speech.stop();
+  clock.mockRestore();
   h.settle(true);
   return { st, not: st.flatMap((s, i) => (s === "correct" ? [] : [`${i}: ${s}`])), mostLive, sessions, errors, shared };
 }

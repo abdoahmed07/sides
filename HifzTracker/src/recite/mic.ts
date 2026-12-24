@@ -56,6 +56,8 @@ export type MicHandlers = {
   onPart: (audio: Float32Array, stopped: boolean, voice: [from: number, to: number], shared: [start: number, end: number]) => void;
   /** `stopping`: the voice has just stopped (probably a pause: this one may be the part's last check). */
   onPartial: (audio: Float32Array, stopping: boolean) => void;
+  /** Something else took the microphone for good (a call, another app). */
+  onTaken?: () => void;
   /** 0–1, for a level meter. */
   onLevel?: (level: number) => void;
 };
@@ -170,6 +172,7 @@ export class Mic {
       this.ctx = null;
       throw e;
     }
+    for (const t of this.stream.getTracks()) t.onended = () => this.h.onTaken?.();
     await resumed;
     if (ctx.state !== "running") await ctx.resume().catch(() => {});
     let src: AudioNode = ctx.createMediaStreamSource(this.stream);
@@ -218,6 +221,11 @@ export class Mic {
   /** Whether sound is actually arriving (for the on-screen check). */
   get running(): boolean {
     return this.ctx?.state === "running";
+  }
+
+  /** Whether the phone gives it no sound for now (during a call, say). */
+  get muted(): boolean {
+    return this.stream?.getAudioTracks().some((t) => t.muted) ?? false;
   }
 
   private feed(frame: Float32Array) {

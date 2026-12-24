@@ -60,6 +60,18 @@ export function parseTarget(params: URLSearchParams): ReadTarget {
   return { kind: "index" };
 }
 
+/** The part of the day just recited and saved: Today then goes straight on to the next one. */
+let recited: string | null = null;
+export const noteRecited = (item: string) => {
+  recited = item;
+};
+/** Whether it was this part (true only once). */
+export function takeRecited(item: string): boolean {
+  const it = recited === item;
+  if (it) recited = null;
+  return it;
+}
+
 /** `tab`: open on Listen or Recite instead of Read. */
 export function readHref(
   target: Exclude<ReadTarget, { kind: "index" }>,

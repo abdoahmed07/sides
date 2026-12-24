@@ -22,8 +22,8 @@ import { DoneCard, Party } from "./DayDone";
 import { Rich } from "./Language";
 import { ManzilRound } from "./ManzilRound";
 import { MissedDays } from "./MissedDays";
-import { How, KIND, MIC, ratingColor, ratingLabel, Session } from "./Session";
-import { Card, EYEBROW, GreenCard, Icon } from "./ui";
+import { How, KIND, ratingColor, ratingLabel, Session } from "./Session";
+import { Card, EYEBROW, GreenCard, Icon, MIC } from "./ui";
 
 /** Today's parts come in this order: the new portion, then revision, then reading. */
 const ORDER: DayItem["kind"][] = ["sabaq", "sabqi", "manzil", "reading"];

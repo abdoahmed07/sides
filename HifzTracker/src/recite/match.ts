@@ -697,6 +697,24 @@ export function align(expected: string[], heard: string[], from: number, opts: A
   return { statuses, next: last ? last.index + 1 : from, ...(rest && { rest }) };
 }
 
+/**
+ * Whether you've said it to the end, from the word you started at: the last word was right (or, marking mistakes, just
+ * said: a mistake stays one), and most of the others were. (A phrase that sounds like the last one, heard along the
+ * way, mustn't end the recitation.)
+ */
+export function saidToEnd(status: readonly WordStatus[], from = 0, mark = false): boolean {
+  const said = status.slice(from);
+  const last = said.at(-1);
+  return (last === "correct" || (mark && last === "wrong")) && said.length >= Math.min(8, status.length) && said.filter((s) => s === "correct").length >= 0.7 * said.length;
+}
+
+/** Finished a word or two short of the end: you meant to say it all, so those count as left out. (In the result you can tap them: you may have said them.) */
+export function upToEnd(status: WordStatus[]): WordStatus[] {
+  let to = status.length;
+  while (to && status[to - 1] === "pending") to--;
+  return to && to >= status.length - 2 ? status.map((s, i) => (i < to ? s : "skipped")) : status;
+}
+
 export type Rating = "strong" | "okay" | "weak";
 
 /**

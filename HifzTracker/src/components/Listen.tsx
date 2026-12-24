@@ -18,7 +18,7 @@ import { q } from "@/lib/app";
 import { t, tx } from "@/i18n";
 import { useLang } from "@/i18n/react";
 import { AyahText } from "./AyahText";
-import { RoundButton } from "./ui";
+import { Bar, Icon, MAIN, MIC, RoundButton, SIDE } from "./ui";
 
 const MODES: { value: Mode; label: string; hint: string }[] = [
   {
@@ -283,8 +283,9 @@ export function ListenPlayer({
 
   const label = (i: number) => q.rangeLabel([ayahs[i]]);
   const atEnd = pos >= n - 1;
-  const status =
-    phase === "finished"
+  const status = onDone
+    ? t("Listen first, then recite.")
+    : phase === "finished"
       ? t("Finished. Play again from the start?")
       : phase === "waiting" && mode === "repeat"
         ? t("Repeat {ayah} from memory. Heard {n}×.", {
@@ -311,7 +312,7 @@ export function ListenPlayer({
     <p
       className={
         fill
-          ? "absolute inset-x-0 bottom-0 rounded-lg bg-surface px-2 py-0.5 text-center text-[11px] leading-4 text-muted"
+          ? `absolute inset-x-0 bottom-0 rounded-lg bg-surface px-2 py-0.5 text-center leading-4 text-muted ${onDone ? "text-[13px]" : "text-[11px]"}`
           : "text-center text-xs text-muted"
       }
       aria-live="polite"
@@ -324,26 +325,41 @@ export function ListenPlayer({
     </p>
   );
 
-  const controls = (
+  // Before reciting them, it plays by itself, and then it's your turn: pause it, or recite right away.
+  const controls = onDone ? (
+    <div className="mx-auto max-w-xl px-2 pb-2 pt-1">
+      <div className="relative mb-1.5 h-5">{line}</div>
+      <Bar
+        side={
+          <button onClick={main} className={SIDE}>
+            {phase === "playing" ? t("Pause") : t("Play")}
+          </button>
+        }
+      >
+        <button onClick={onDone} className={MAIN}>
+          <Icon d={MIC} size="h-5 w-5" />
+          {t("Recite")}
+        </button>
+      </Bar>
+    </div>
+  ) : (
     <div className={fill ? "mx-auto max-w-xl px-2 pb-1.5 pt-1" : "space-y-2 pt-2"}>
       {fill && <div className="relative h-5">{line}</div>}
       <div className="flex items-center justify-center gap-2 sm:gap-4">
-        {!onDone && (
-          <RoundButton
-            label={hidden ? t("Show the text") : t("Hide the text")}
-            onClick={() => setHiddenStr(hidden ? "0" : "1")}
-            active={hidden}
-          >
-            {hidden ? (
-              <path d="M3 3l18 18M10.6 5.1A10 10 0 0112 5c6.5 0 10 7 10 7a17 17 0 01-3.2 4.1M6.6 6.6C3.7 8.4 2 12 2 12s3.5 7 10 7c1.8 0 3.4-.5 4.8-1.3M9.9 9.9a3 3 0 004.2 4.2" />
-            ) : (
-              <>
-                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
-                <circle cx="12" cy="12" r="3" />
-              </>
-            )}
-          </RoundButton>
-        )}
+        <RoundButton
+          label={hidden ? t("Show the text") : t("Hide the text")}
+          onClick={() => setHiddenStr(hidden ? "0" : "1")}
+          active={hidden}
+        >
+          {hidden ? (
+            <path d="M3 3l18 18M10.6 5.1A10 10 0 0112 5c6.5 0 10 7 10 7a17 17 0 01-3.2 4.1M6.6 6.6C3.7 8.4 2 12 2 12s3.5 7 10 7c1.8 0 3.4-.5 4.8-1.3M9.9 9.9a3 3 0 004.2 4.2" />
+          ) : (
+            <>
+              <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+              <circle cx="12" cy="12" r="3" />
+            </>
+          )}
+        </RoundButton>
         {phase === "waiting" ? (
           <>
             <button
@@ -375,81 +391,75 @@ export function ListenPlayer({
             <IconButton label={t("Next ayah")} disabled={atEnd} onClick={() => go(pos + 1)} path="M9 6l6 6-6 6" />
           </>
         )}
-        {onDone ? (
-          <button onClick={onDone} className="h-10 shrink-0 rounded-full border border-border px-4 text-sm font-medium text-accent hover:bg-surface-2">
-            {t("Recite")}
-          </button>
-        ) : (
-          // The mode, reciter and speed, in a menu that opens over the page.
-          <details ref={menu} className="group relative shrink-0">
-            <summary className="flex h-10 cursor-pointer list-none items-center gap-1 rounded-full border border-border px-3 text-xs font-medium text-muted transition hover:text-text group-open:border-accent group-open:text-accent [&::-webkit-details-marker]:hidden">
-              {t(MODES.find((m) => m.value === mode)!.label)}
-              <svg
-                viewBox="0 0 24 24"
-                className="h-3.5 w-3.5 transition group-open:rotate-180"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={2.2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden
-              >
-                <path d={fill ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"} />
-              </svg>
-            </summary>
-            <div
-              className={`absolute end-0 z-10 w-64 space-y-3 rounded-xl border border-border bg-surface p-3 text-xs text-muted shadow-lg ${fill ? "bottom-full mb-2" : "top-full mt-2"}`}
+        {/* The mode, reciter and speed, in a menu that opens over the page. */}
+        <details ref={menu} className="group relative shrink-0">
+          <summary className="flex h-10 cursor-pointer list-none items-center gap-1 rounded-full border border-border px-3 text-xs font-medium text-muted transition hover:text-text group-open:border-accent group-open:text-accent [&::-webkit-details-marker]:hidden">
+            {t(MODES.find((m) => m.value === mode)!.label)}
+            <svg
+              viewBox="0 0 24 24"
+              className="h-3.5 w-3.5 transition group-open:rotate-180"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2.2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
             >
-              <div className="space-y-1" role="radiogroup" aria-label={t("Mode")}>
-                {MODES.map((m) => (
-                  <button
-                    key={m.value}
-                    role="radio"
-                    aria-checked={mode === m.value}
-                    onClick={() => setMode(m.value)}
-                    className={`block w-full rounded-lg border px-3 py-1.5 text-start ${mode === m.value ? "border-accent text-text" : "border-border hover:text-text"}`}
-                  >
-                    <span className="font-medium">{t(m.label)}</span>
-                    <span className="block leading-snug text-muted">{t(m.hint)}</span>
-                  </button>
-                ))}
-              </div>
-              <div className="space-y-1" role="radiogroup" aria-label={t("Reciter")}>
-                {RECITERS.map((r) => (
-                  <button
-                    key={r.id}
-                    role="radio"
-                    aria-checked={r.id === reciter.id}
-                    onClick={() => {
-                      stop();
-                      setReciterId(r.id);
-                    }}
-                    className={`block w-full rounded-lg border px-3 py-1.5 text-start ${r.id === reciter.id ? "border-accent text-text" : "border-border hover:text-text"}`}
-                  >
-                    <span className="font-medium">{r.name}</span> · {t(r.style)}
-                  </button>
-                ))}
-              </div>
-              <div className="flex items-center gap-1.5" role="radiogroup" aria-label={t("Speed")}>
-                <span>{t("Speed")}</span>
-                {SPEEDS.map((sp) => (
-                  <button
-                    key={sp}
-                    role="radio"
-                    aria-checked={sp === speed}
-                    onClick={() => {
-                      setSpeedStr(String(sp));
-                      players.current?.forEach((p) => (p.playbackRate = sp));
-                    }}
-                    className={`rounded-full border px-2.5 py-0.5 ${sp === speed ? "border-accent text-accent" : "border-border hover:text-text"}`}
-                  >
-                    {sp}×
-                  </button>
-                ))}
-              </div>
+              <path d={fill ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"} />
+            </svg>
+          </summary>
+          <div
+            className={`absolute end-0 z-10 w-64 space-y-3 rounded-xl border border-border bg-surface p-3 text-xs text-muted shadow-lg ${fill ? "bottom-full mb-2" : "top-full mt-2"}`}
+          >
+            <div className="space-y-1" role="radiogroup" aria-label={t("Mode")}>
+              {MODES.map((m) => (
+                <button
+                  key={m.value}
+                  role="radio"
+                  aria-checked={mode === m.value}
+                  onClick={() => setMode(m.value)}
+                  className={`block w-full rounded-lg border px-3 py-1.5 text-start ${mode === m.value ? "border-accent text-text" : "border-border hover:text-text"}`}
+                >
+                  <span className="font-medium">{t(m.label)}</span>
+                  <span className="block leading-snug text-muted">{t(m.hint)}</span>
+                </button>
+              ))}
             </div>
-          </details>
-        )}
+            <div className="space-y-1" role="radiogroup" aria-label={t("Reciter")}>
+              {RECITERS.map((r) => (
+                <button
+                  key={r.id}
+                  role="radio"
+                  aria-checked={r.id === reciter.id}
+                  onClick={() => {
+                    stop();
+                    setReciterId(r.id);
+                  }}
+                  className={`block w-full rounded-lg border px-3 py-1.5 text-start ${r.id === reciter.id ? "border-accent text-text" : "border-border hover:text-text"}`}
+                >
+                  <span className="font-medium">{r.name}</span> · {t(r.style)}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-1.5" role="radiogroup" aria-label={t("Speed")}>
+              <span>{t("Speed")}</span>
+              {SPEEDS.map((sp) => (
+                <button
+                  key={sp}
+                  role="radio"
+                  aria-checked={sp === speed}
+                  onClick={() => {
+                    setSpeedStr(String(sp));
+                    players.current?.forEach((p) => (p.playbackRate = sp));
+                  }}
+                  className={`rounded-full border px-2.5 py-0.5 ${sp === speed ? "border-accent text-accent" : "border-border hover:text-text"}`}
+                >
+                  {sp}×
+                </button>
+              ))}
+            </div>
+          </div>
+        </details>
       </div>
       {!fill && line}
     </div>
