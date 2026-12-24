@@ -20,7 +20,7 @@
  * same things.
  */
 import type { HearingEvents, Settled } from "./hearing";
-import { align, LOOSE_SCORE } from "./match";
+import { align, fold, LOOSE_SCORE } from "./match";
 import type { MixUp } from "./mixed";
 import type { Live } from "./reveal";
 import { heardWords } from "./webspeech";
@@ -44,8 +44,8 @@ export type Frames = {
   stopped?: number;
   going?: boolean;
 };
-/** A second hearing of a small piece of a phrase, for the words `from`…`to` of the page. */
-export type Again = { frames: Frames; from: number; to: number };
+/** A second hearing of a small piece of a phrase, for the words `from`…`to` of the page. `begin`: the moment of the phrase it begins at. */
+export type Again = { frames: Frames; from: number; to: number; begin: number };
 
 /**
  * How far off a word may be and still count as said right: this much on average (log-probability per moment),
@@ -69,7 +69,7 @@ const DONE = 12;
 /** Moments (2.5 s) of a first phrase by which a start further on is found: if not, it's the surah's opening letters. */
 const OPENING = 150;
 /** The letters of the words that show you started further on, at least: two short ones may be anything. */
-const PLACE = 6;
+export const PLACE = 6;
 /** A phrase may begin this many words back from where you are: a word said again, or the end of the last phrase. */
 const BACK = 3;
 /** At least this share of the letters heard in a phrase must be the page's, or it's something else (a cough, the isti'adha). */
@@ -397,6 +397,11 @@ export class FrameHearing {
     this.letters = expected.map((word) => this.spell(word));
     this.backwards = this.letters.filter((l) => l.length && l[0] !== ANY).reverse();
     this.pointer = from;
+  }
+
+  /** Whether it's a word of the Quran (without marks). */
+  protected isWord(text: string): boolean {
+    return this.known.has(fold(text));
   }
 
   /** A word's letters as the model spells them. */

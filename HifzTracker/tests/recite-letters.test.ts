@@ -43,13 +43,16 @@ const joined = (...parts: Frames[]): Frames => {
 };
 const pause = ".".repeat(12);
 
-/** Phrases, one after another (each with a pause after it, unless it was cut): what became of the page's words. */
-function follow(phrases: (string | Frames)[], { from = 0, strict = true, words = page } = {}) {
+/** A phrase clearly said, and what a second hearing of it wrote (the same, if nothing else). */
+const twice = (written: string, second = written, sure = 0.98): Frames => ({ ...heard(written + pause, sure), also: [heard(second + pause, sure)] });
+
+/** Phrases, one after another (each with a pause after it, unless it was cut): what became of the page's words. (`end`: then you finished.) */
+function follow(phrases: (string | Frames)[], { from = 0, strict = true, words = page, end = true } = {}) {
   const st = words.map((): Settled | "pending" => "pending");
   let start: number | null = null;
   const h = new LetterHearing(words, known, () => words.length, { statuses: (u) => u.forEach(([i, s]) => (st[i] = s)), start: (i) => (start = i) }, from, strict);
   for (const f of phrases) h.hearFrames(typeof f === "string" ? heard(f + pause) : f, "", true);
-  h.settle(true);
+  h.settle(end);
   return { st, start, not: st.flatMap((s, i) => (s === "correct" ? [] : [`${words[i]}: ${s}`])) };
 }
 
@@ -86,7 +89,7 @@ describe("lining recitation up with the page, letter by letter (the model on the
   });
 
   it("keeps a mistake when you say the word again right, but not where it waits for you", () => {
-    const again = [SAID[0], "ذلك الكتب لا ريح", "لا ريب فيه هدي للمتقين"];
+    const again = [SAID[0], twice("ذلك الكتب لا ريح"), "لا ريب فيه هدي للمتقين"];
     expect(follow(again).st.slice(0, 8)).toEqual(["correct", "correct", "correct", "correct", "wrong", "correct", "correct", "correct"]);
     expect(follow(again, { strict: false }).st.slice(0, 8)).toEqual(Array(8).fill("correct"));
   });
@@ -140,10 +143,78 @@ describe("a look at a phrase you're still saying", () => {
   });
 });
 
+describe("the word you stop on", () => {
+  /** What became of the word after ذلك الكتب لا, when you stop there. */
+  const word = (f: Frames, more = {}) => follow([SAID[0], f], { end: false, ...more }).st[4];
+
+  it("is a mistake at once when two hearings have another word there, near the page's or not", () => {
+    for (const other of ["ريح", "خلق", "المستقيم"]) expect(word(twice("ذلك الكتب لا " + other))).toBe("wrong");
+    // One of them may have it a little otherwise.
+    expect(word(twice("ذلك الكتب لا المستقيم", "ذلك الكتب لا المستقين"))).toBe("wrong");
+    // And if they have just the same, they needn't be so sure.
+    expect(word(twice("ذلك الكتب لا ريح", undefined, 0.9))).toBe("wrong");
+  });
+
+  it("is one too when both have something far from the page's, whatever it was", () => {
+    expect(word(twice("ذلك الكتب لا المستقيم", "ذلك الكتب لا خلق"))).toBe("wrong");
+    expect(word(twice("ذلك الكتب لا يهصمون", "ذلك الكتب لا يهمصقن", 0.7))).toBe("wrong");
+  });
+
+  it("isn't one yet when it may be something else", () => {
+    // Heard only once; near the page's, but no word of the Quran, or not surely heard; long after the word before.
+    expect(word(heard("ذلك الكتب لا المستقيم" + pause, 0.98))).toBe("pending");
+    expect(word(twice("ذلك الكتب لا ريق"))).toBe("pending");
+    expect(word(twice("ذلك الكتب لا ريح", undefined, 0.75))).toBe("pending");
+    expect(word(twice("ذلك الكتب لا" + ".".repeat(20) + " المستقيم"))).toBe("pending");
+    // Said at a cut, it's whole in the next phrase.
+    expect(word({ ...twice("ذلك الكتب لا المستقيم"), whole: [0, 30] })).toBe("pending");
+    // Nearly surely another one (يومنون for يوقنون), and the second hearing has it a little otherwise.
+    const other = "والذين يومنون بما انزل اليك وما انزل من قبلك وبالاخره هم يومنو";
+    const second = joined(heard(other, 0.9), framesOf([TOKENS.indexOf("ل")], 0.9), heard(pause, 0.9));
+    expect([[second], [heard(other + "ن" + pause, 0.9)]].map((also) => follow([...SAID.slice(0, 3), { ...heard(other + "ن" + pause, 0.9), also }], { end: false }).st[27])).toEqual(["pending", "wrong"]);
+    // Only begun (ينفق, of ينفقون): a mistake when you finish there.
+    const begun = [SAID[0], SAID[1], twice("الذين يومنون بالغيب ويقيمون الصلوه ومما رزقنهم ينفق")];
+    expect([true, false].map((end) => follow(begun, { end }).st[15])).toEqual(["wrong", "pending"]);
+  });
+
+  it("isn't one when you stopped inside it, and the model finished it as another word", () => {
+    const f = twice("ذلك الكتب لا ر" + ".".repeat(12) + "يحكم");
+    const stopped = heard("ذلك الكتب لا ر").frames + 12;
+    expect(word({ ...f, stopped })).toBe("pending");
+    expect(word({ ...f, stopped: stopped + 6 })).toBe("wrong");
+  });
+
+  it("is right with a breath or an echo after it, or said again, and the next one waits", () => {
+    for (const more of ["ريب...يب", "ريب...ريب", "ريب ... لا ريب"])
+      expect(follow([SAID[0], twice("ذلك الكتب لا " + more)], { end: false }).st.slice(0, 6)).toEqual([...Array(5).fill("correct"), "pending"]);
+    // An echo of a long word's end, a word of the Quran by itself (اخره, of وبالاخره) or not.
+    for (const end of ["اخره", "تخره"]) {
+      const echo = joined(heard("والذين يومنون بما انزل اليك وما انزل من قبلك وبالاخره..."), framesOf([..."▁" + end].flatMap((c) => [TOKENS.indexOf(c), 0]), 0.98), heard(pause));
+      expect(follow([...SAID.slice(0, 3), { ...echo, also: [echo] }], { end: false }).st.slice(16, 27)).toEqual([...Array(10).fill("correct"), "pending"]);
+    }
+    // One that ends like the word itself, and longer.
+    expect(lineUp(heard(SAID[1] + " ثنن" + pause), page.map(spell), 1, 8, () => 0)!.said[6].off).toBeLessThan(0.1);
+  });
+});
+
+describe("words further on", () => {
+  it("weren't said when another hearing has you still drawing out a word before them", () => {
+    const f = joined(heard("ذلك الكت"), heard(".........هدي للمتقين" + pause));
+    const drawn = joined(heard("ذلك الكت"), heard(".".repeat(40) + "ب" + pause));
+    expect(follow([SAID[0], { ...f, also: [drawn] }], { end: false }).st.slice(0, 9)).toEqual([...Array(3).fill("correct"), ...Array(6).fill("pending")]);
+  });
+
+  it("take two right ones when more than one was gone past", () => {
+    expect(follow([SAID[0], "ذلك الكتب ريب"], { end: false }).st.slice(0, 5)).toEqual(["correct", "correct", "correct", "pending", "pending"]);
+    expect(follow([SAID[0], "ذلك الكتب للمتقين"], { end: false }).st.slice(0, 8)).toEqual([...Array(3).fill("correct"), ...Array(5).fill("pending")]);
+    expect(follow([SAID[0], "ذلك الكتب هدي للمتقين"], { end: false }).st.slice(0, 8)).toEqual([...Array(3).fill("correct"), ...Array(3).fill("skipped"), "correct", "correct"]);
+  });
+});
+
 describe("the rest of an ayah you stopped in, written by the model itself", () => {
   /** Said, then written on: one moment a letter, the first of them while your voice still goes on. */
   const writtenOn = (said: string, more: string) => {
-    const f = joined(heard(said), framesOf([...more].map((c) => TOKENS.indexOf(c === " " ? "▁" : c))), heard(pause));
+    const f = joined(heard(said), framesOf([...more].map((c) => TOKENS.indexOf(c === " " ? "▁" : c)), 0.98), heard(pause));
     return { ...f, stopped: heard(said).frames + 4 };
   };
 
@@ -152,6 +223,11 @@ describe("the rest of an ayah you stopped in, written by the model itself", () =
     expect(st.slice(0, 9)).toEqual([...Array(5).fill("correct"), ...Array(4).fill("pending")]);
     // Said, it does count.
     expect(follow([SAID[0], SAID[1]]).st.slice(0, 9)).toEqual([...Array(8).fill("correct"), "pending"]);
+  });
+
+  it("isn't a mistake either, when it writes another ayah's", () => {
+    const f = writtenOn("ذلك الكتب لا", " المستقيم");
+    for (const stopped of [f.stopped, f.stopped + 4]) expect(follow([SAID[0], { ...f, stopped, also: [f] }], { end: false }).st[4]).toBe("pending");
   });
 
   it("counts for nothing after your voice stopped, however slowly it's written", () => {
@@ -167,14 +243,14 @@ describe("a phrase cut from one long flow", () => {
   const second = heard("نون بالغيب ويقيمون الصلوه ومما رزقنهم ينفقون" + pause);
 
   it("leaves the word at the cut to the phrase where it's whole", () => {
-    // (Without knowing it was cut, both ends would count.)
-    expect(follow([first, second], { words }).st[3]).toBe("wrong");
     const after = follow([{ ...first, whole: [0, first.frames - 30] }, { ...second, whole: [10, Infinity] }], { words });
     expect(after.st.slice(0, 8)).toEqual(Array(8).fill("correct"));
   });
 
   it("doesn't miss a word there that the model jumped over, writing the one it expects", () => {
     const jumped = heard("الذين يومنون بالغيب الصلوه");
+    // (Without knowing it was cut, it would.)
+    expect(follow([jumped, second], { words }).st[3]).toBe("skipped");
     const after = follow([{ ...jumped, whole: [0, jumped.frames - 30] }, { ...second, whole: [10, Infinity] }], { words });
     expect(after.st.slice(0, 8)).toEqual(Array(8).fill("correct"));
     // One really left out is still noticed.
@@ -204,10 +280,10 @@ describe("words it isn't sure of", () => {
     const begin = heard(SAID[0] + pause);
     expect(follow([begin, { ...f }]).st[4]).toBe("wrong");
     expect(follow([begin, { ...f, also: [heard(SAID[1] + pause)] }]).st[4]).toBe("correct");
-    expect(follow([begin, { ...f, again: [{ frames: heard("لا ريب فيه"), from: 4, to: 4 }] }]).st[4]).toBe("correct");
+    expect(follow([begin, { ...f, again: [{ frames: heard("لا ريب فيه"), from: 4, to: 4, begin: 0 }] }]).st[4]).toBe("correct");
     // You stopped before the last word, and coughed.
     const short = heard("ذلك الكتب لا ريب فيه هدي...من" + pause);
-    expect(follow([begin, { ...short, again: [{ frames: heard("من"), from: 7, to: 7 }] }]).st[7]).toBe("pending");
-    expect(follow([begin, { ...short, again: [{ frames: heard("هدي للمتقين"), from: 7, to: 7 }] }]).st[7]).toBe("correct");
+    expect(follow([begin, { ...short, again: [{ frames: heard("من"), from: 7, to: 7, begin: 0 }] }]).st[7]).toBe("pending");
+    expect(follow([begin, { ...short, again: [{ frames: heard("هدي للمتقين"), from: 7, to: 7, begin: 0 }] }]).st[7]).toBe("correct");
   });
 });

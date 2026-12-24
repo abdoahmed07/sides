@@ -162,7 +162,7 @@ export class PhoneSpeech extends MicSpeech {
           const middle = (at[0] + at[1]) / 2;
           const begin = Math.max(0, Math.round(middle - half));
           const piece = audio.slice(begin * MOMENT, Math.round(middle + half) * MOMENT);
-          if (inTime(piece.length)) f.again = [...(f.again ?? []), { frames: { ...(await hear(piece)), stopped: f.stopped! - begin }, from, to }];
+          if (inTime(piece.length)) f.again = [...(f.again ?? []), { frames: { ...(await hear(piece)), stopped: f.stopped! - begin }, from, to, begin }];
         }
       if (!this.live) return;
       const text = written(f.also?.[0] ?? f);
