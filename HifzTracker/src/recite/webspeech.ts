@@ -12,8 +12,11 @@
  *    the app treats text that hasn't changed for a moment as settled.
  *  - A session ends after a silence or a minute; listening carries on in a new one.
  */
+import { westernDigits } from "@/i18n";
 import type { Frames } from "./frames";
+import type { Doubt } from "./letters";
 import { fold } from "./match";
+import type { Phrase } from "./share";
 
 type Alternative = { transcript: string };
 type Result = { isFinal: boolean; length: number; [i: number]: Alternative | undefined };
@@ -48,6 +51,16 @@ function recognitionClass(): RecognitionClass | null {
 
 /** Whether this browser has speech recognition (Chrome, Edge, Safari, Samsung Internet; not Firefox). */
 export const webSpeechAvailable = () => recognitionClass() !== null;
+
+/** When listening was last stopped, in this recitation or one before it. */
+let stoppedAt = 0;
+/**
+ * iOS 27 has a fault (WebKit bug 321436): once listening has been stopped, the recognition starts again but
+ * hears nothing for a minute or so. Whether that may be why it's quiet now.
+ */
+export const deafAfterStop = () =>
+  (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) &&
+  Date.now() - stoppedAt < 3 * 60_000;
 
 /** Letters only, without spaces or marks: to tell whether one transcript repeats another. */
 const squash = (s: string) => s.split(/\s+/).map(fold).join("");
@@ -90,26 +103,32 @@ const NUMBERS: Record<string, string> = {
 export const heardWords = (text: string) =>
   text.split(/\s+/).flatMap((w) => {
     if (fold(w)) return [w];
-    const digits = w.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/\D/g, "");
+    const digits = westernDigits(w).replace(/\D/g, "");
     return digits && NUMBERS[digits] ? NUMBERS[digits].split(" ") : [];
   });
 
 /**
  * Why recognition stopped: blocked (permission), unavailable (not here: e.g. dictation off on an
  * iPhone, some installed apps), network, no-mic, or interrupted (it was working, and the browser
- * wouldn't carry on without a tap).
+ * wouldn't carry on without a tap). With the phone's own model: no-model, it couldn't be fetched.
  */
-export type SpeechProblem = "blocked" | "unavailable" | "network" | "no-mic" | "interrupted";
+export type SpeechProblem = "blocked" | "unavailable" | "network" | "no-mic" | "interrupted" | "no-model";
 
 export type SpeechHandlers = {
   /**
    * The text heard in this session so far; `final`: the browser says none of it will change. `frames`: from
-   * the Quran model on the Mac (model-speech.ts), what it heard letter by letter. For a whole phrase from
-   * there, it may return what to do with Whisper's second opinion on it, when that comes.
+   * a Quran model (mic-speech.ts), what it heard letter by letter. For a whole phrase from there, it may
+   * return what to do with a second opinion on it, when that comes.
    */
   onText: (text: string, final: boolean, frames?: Frames | null) => void | ((secondOpinion: string) => void);
+  /** With the phone's own model: the words of a phrase it didn't hear right, to hear once more (null: it isn't the page's). */
+  onDoubts?: (frames: Frames) => Doubt[] | null;
+  /** With the phone's own model: the sound of a phrase that was the page's (only for people who share theirs: share.ts). */
+  onPhrase?: (sound: Float32Array, about: Phrase) => void;
   /** The browser hears sound, speech or words (for the "can't hear you" warning and the mic ring). */
   onActivity?: () => void;
+  /** How loud the microphone is, 0 to 1 (with a Quran model). */
+  onLevel?: (level: number) => void;
   /** The browser says it has started listening (the microphone is on). */
   onStart?: () => void;
   /** A session ended; anything not settled yet should be settled now. Listening goes on in a new one. */
@@ -228,6 +247,7 @@ export class WebSpeech {
     this.stopped = true;
     const rec = this.rec;
     if (!rec) return Promise.resolve();
+    stoppedAt = Date.now();
     return new Promise((resolve) => {
       this.onStopped = resolve;
       setTimeout(resolve, 1500);
@@ -246,6 +266,7 @@ export class WebSpeech {
   detach() {
     this.stopped = true;
     const rec = this.rec;
+    if (rec) stoppedAt = Date.now();
     this.rec = null;
     try {
       rec?.abort();

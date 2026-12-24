@@ -25,7 +25,7 @@ export function Privacy() {
   useLang();
   return (
     <div className="space-y-4">
-      <PageTitle title={t("Privacy")} subtitle={t("What Hifz Tracker stores, where, and how to remove it. Last updated: November 2026.")} />
+      <PageTitle title={t("Privacy")} subtitle={t("What Hifz Tracker stores, where, and how to remove it. Last updated: December 2026.")} />
 
       <Section title={t("In short")}>
         <P text={t("Your plan and progress stay on your device. If you make an account, a copy is saved so you can use it on other devices. No ads, no tracking, nothing sold.")} />
@@ -58,7 +58,31 @@ export function Privacy() {
         <P text={t("Recitation audio streams from EveryAyah (everyayah.com) when you press play.")} />
         <P
           text={t(
-            "**Recite and check** listens through your microphone only while you recite. It uses your phone's own speech recognition (Google on Android and in Chrome, Apple on iPhone and in Safari): like voice typing, your recitation is sent to them to be turned into text. The app itself never records or keeps your voice. To help fix problems you can save a recording of a recitation: it holds only the text your phone heard and when, never sound, and it stays on your device unless you send it yourself.",
+            "**Recite and check** listens through your microphone only while you recite. A small Quran model on your device does the checking, so your voice stays with you. The app downloads that model once from Hugging Face (huggingface.co), which like any website sees your IP address. Until it's there, or if your phone can't run it, your phone's own speech recognition is used instead (Google on Android and in Chrome, Apple on iPhone and in Safari): like voice typing, your recitation is then sent to them to be turned into text.",
+          )}
+        />
+        <P text={t("To help fix problems you can save a recording of a recitation: it holds only the text that was heard and when, never sound, and it stays on your device unless you send it yourself.")} />
+      </Section>
+
+      <Section title={t("If you share your recitations")}>
+        <P
+          text={t(
+            "Only if you say yes. The app asks once, and you can change your answer in Settings → Your data. Your voice, and that you recite the Quran, say something about you and your faith, so nothing is sent without that yes.",
+          )}
+        />
+        <P
+          text={t(
+            "What's sent: recordings of parts of your recitations, mostly where a word was unclear, with the time, what the app heard, and which phone and browser you use. They carry a random number, not your name, email or account. What doesn't sound like the page, like people talking, isn't sent.",
+          )}
+        />
+        <P
+          text={t(
+            "We only use them to find what the app hears wrong and to teach it. Only the developer can hear them. They're stored with Supabase, in the EU, and then on the developer's computer, for as long as they help with that. They're never sold or published.",
+          )}
+        />
+        <P
+          text={t(
+            "When you stop, what's in the database is deleted at once, and copies on the developer's computer within a month. As your name isn't on them, this only works from the device you shared them from.",
           )}
         />
       </Section>

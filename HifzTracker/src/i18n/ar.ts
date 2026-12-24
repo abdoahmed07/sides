@@ -104,7 +104,6 @@ const ar: Dict = {
     "لنضع خطة حفظ تناسب حياتك.",
   "Each study day has three parts: **sabaq** (new material), **sabqi** (what you learned in the last week) and **manzil** (a rotating slice of everything older). The plan adapts as you go. [Read the guide](/guide/)":
     "لكل يوم دراسة ثلاثة أجزاء: **الحفظ الجديد** (السبق)، و**المراجعة القريبة** (ما حفظته في الأسبوع الأخير)، و**المراجعة البعيدة** (جزء متجدد من كل ما هو أقدم). الخطة تتكيف معك مع الوقت. [اقرأ الدليل](/guide/)",
-  "Set it up by hand": "أعدّها يدوياً",
   "AI planning is available when you run the app on your computer. Everything else works here. You can also import a backup in Settings.":
     "التخطيط بالذكاء الاصطناعي متاح عند تشغيل التطبيق على حاسوبك. كل شيء آخر يعمل هنا. يمكنك أيضاً استيراد نسخة احتياطية من الإعدادات.",
   Details: "التفاصيل",
@@ -326,8 +325,6 @@ const ar: Dict = {
   "Your account": "حسابك",
   "Make an account to keep your progress safe and use it on your phone and computer.":
     "أنشئ حساباً لتحمي تقدّمك وتستخدمه على هاتفك وحاسوبك.",
-  "Already using Hifz Tracker on another device? [Sign in](/settings/#sign-in) to bring your progress here.":
-    "تستخدم Hifz Tracker على جهاز آخر؟ [سجّل الدخول](/settings/#sign-in) لتجلب تقدّمك إلى هنا.",
   "**Keep your progress safe.** Make a free account to save it and use it on your phone and computer.":
     "**احمِ تقدّمك.** أنشئ حساباً مجانياً لحفظه واستخدامه على هاتفك وحاسوبك.",
   "Not now": "ليس الآن",
@@ -441,16 +438,12 @@ const ar: Dict = {
   "Never skip revision to do more new material. Strong old pages are worth more than many weak new ones.":
     "لا تترك المراجعة أبداً من أجل حفظ جديد أكثر. الصفحات القديمة المتقنة أثمن من صفحات جديدة كثيرة ضعيفة.",
   "Install the app": "ثبّت التطبيق",
-  "Put Hifz Tracker on your home screen: it opens full screen like a normal app and works without internet. Your progress stays the same.":
-    "ضع Hifz Tracker على شاشتك الرئيسية: يفتح بملء الشاشة مثل أي تطبيق ويعمل بدون إنترنت. تقدّمك يبقى كما هو.",
-  "Put Hifz Tracker on your computer: it opens in its own window like a normal app and works without internet. Your progress stays the same.":
-    "ضع Hifz Tracker على حاسوبك: يفتح في نافذته الخاصة مثل أي تطبيق ويعمل بدون إنترنت. تقدّمك يبقى كما هو.",
   "Install Hifz Tracker": "ثبّت Hifz Tracker",
   "Tap the **Share** button": "اضغط زر **المشاركة**",
-  "(in Safari it's at the bottom, or under the **⋯** button).":
-    "(في Safari تجده بالأسفل، أو تحت زر **⋯**).",
-  "Scroll down and tap **Add to Home Screen**.":
-    "مرّر للأسفل واضغط **إضافة إلى الشاشة الرئيسية**.",
+  "(in Safari it's at the bottom, or in the menu next to the address).":
+    "(في Safari تجده بالأسفل، أو في القائمة بجانب العنوان).",
+  "Tap **Add to Home Screen**. If you don't see it, scroll down or tap the arrow":
+    "اضغط **إضافة إلى الصفحة الرئيسية**. إن لم ترها، مرّر للأسفل أو اضغط السهم",
   "If you see **Open as Web App**, leave it on. Then tap **Add**.":
     "إن رأيت **فتح كتطبيق ويب**، اتركه مفعّلاً. ثم اضغط **إضافة**.",
   "Open the browser menu **⋮** (top right).":
@@ -463,6 +456,8 @@ const ar: Dict = {
     "في Chrome أو Edge، اضغط أيقونة **التثبيت** في نهاية شريط العنوان (أو القائمة ← **تثبيت Hifz Tracker**).",
   "(square with an arrow up)": "(مربع فيه سهم إلى الأعلى)",
   "Please check the numbers.": "تحقق من الأرقام من فضلك.",
+  "Check the pages: the first one comes after the last one.": "تحقّق من الصفحات: الأولى تأتي بعد الأخيرة.",
+  "Pick at least one day.": "اختر يوماً واحداً على الأقل.",
   "Marked as memorized. Its revision is spread over your manzil cycle.":
     "عُلِّمت كمحفوظة. مراجعتها موزعة على دورة المراجعة البعيدة.",
   "Removed.": "أُزيلت.",
@@ -531,11 +526,6 @@ const ar: Dict = {
     "{lines} أسطر/يوم · {days} أيام/أسبوع · ~{min} دقيقة · الانتهاء {date}",
   "Saved.": "تم الحفظ.",
   "Back to today": "العودة إلى اليوم",
-  "Make a free account to use the assistant.":
-    "أنشئ حساباً مجانياً لاستخدام المساعد.",
-  "It keeps your progress safe and lets you use it on your phone and computer. Your progress on this device is kept.":
-    "يحمي تقدّمك ويتيح لك استخدامه على هاتفك وحاسوبك. تقدّمك على هذا الجهاز يبقى.",
-  "Create account or sign in": "أنشئ حساباً أو سجّل الدخول",
   "Or [set up the plan by hand]({href}), no account needed.":
     "أو [ضع الخطة يدوياً]({href})، بدون حساب.",
   "Type your message…": "اكتب رسالتك…",
@@ -812,8 +802,6 @@ const ar: Dict = {
     "أرسلت طلبات كثيرة. انتظر بضع دقائق، أو عدّل الخطة يدوياً.",
   "The AI service is busy. Try again shortly, or edit the plan by hand.":
     "خدمة الذكاء الاصطناعي مشغولة. حاول بعد قليل، أو عدّل الخطة يدوياً.",
-  "AI isn't set up yet: add ANTHROPIC_API_KEY to .env.local and restart. You can still edit the plan by hand.":
-    "الذكاء الاصطناعي غير مُعدّ بعد: أضف ANTHROPIC_API_KEY إلى .env.local وأعد التشغيل. لا يزال بإمكانك تعديل الخطة يدوياً.",
   "The assistant gave an answer the app couldn't use, so nothing was changed. Try rephrasing, or edit by hand.":
     "أعطى المساعد إجابة لم يستطع التطبيق استخدامها، فلم يتغير شيء. جرّب صياغة أخرى، أو عدّل يدوياً.",
   "The assistant couldn't help with that. You can edit the plan by hand.":
@@ -887,8 +875,8 @@ const ar: Dict = {
   "[Read the full privacy page](/privacy/)":
     "[اقرأ صفحة الخصوصية كاملة](/privacy/)",
   Privacy: "الخصوصية",
-  "What Hifz Tracker stores, where, and how to remove it. Last updated: November 2026.":
-    "ما الذي يحفظه Hifz Tracker، وأين، وكيف تحذفه. آخر تحديث: نوفمبر 2026.",
+  "What Hifz Tracker stores, where, and how to remove it. Last updated: December 2026.":
+    "ما الذي يحفظه Hifz Tracker، وأين، وكيف تحذفه. آخر تحديث: ديسمبر 2026.",
   "In short": "باختصار",
   "Your plan and progress stay on your device. If you make an account, a copy is saved so you can use it on other devices. No ads, no tracking, nothing sold.":
     "خطتك وتقدّمك يبقيان على جهازك. إن أنشأت حساباً تُحفظ نسخة لتستخدمها على أجهزة أخرى. لا إعلانات، ولا تتبّع، ولا يُباع شيء.",
@@ -1012,8 +1000,12 @@ const ar: Dict = {
   "Listening and reciting": "الاستماع والتسميع",
   "Recitation audio streams from EveryAyah (everyayah.com) when you press play.":
     "يُبثّ صوت التلاوة من موقع EveryAyah (everyayah.com) عندما تضغط تشغيل.",
-  "Speech recognition is blocked. Allow the microphone (and speech recognition) for this site in your settings, then try again.":
-    "التعرّف على الكلام محظور. اسمح بالميكروفون (وبالتعرّف على الكلام) لهذا الموقع من الإعدادات، ثم حاول مرة أخرى.",
+  "The microphone is blocked. Allow it (and speech recognition, if it asks) for this site in your settings, then try again.":
+    "الميكروفون محظور. اسمح به (وبالتعرّف على الكلام إن طُلب ذلك) لهذا الموقع من الإعدادات، ثم حاول مجددًا.",
+  "What listens to you couldn't be downloaded. Check your internet connection, then tap the microphone again.":
+    "تعذّر تنزيل ما يستمع إلى تلاوتك. تحقّق من اتصالك بالإنترنت، ثم اضغط على الميكروفون مجددًا.",
+  "Downloading what listens to you (40 MB, only once): {n}%. You can already start.":
+    "يجري تنزيل ما يستمع إلى تلاوتك (40 ميغابايت، مرة واحدة فقط): {n}%. يمكنك البدء من الآن.",
   "No microphone was found.": "لم يُعثر على ميكروفون.",
   "I can't hear anything. Is the microphone allowed and not muted? Try speaking a little louder.":
     "لا أسمع شيئاً. هل الميكروفون مسموح به وغير مكتوم؟ جرّب أن تتكلم بصوت أعلى قليلاً.",
@@ -1291,8 +1283,32 @@ const ar: Dict = {
     many: "وصلت إلى {n} آية!",
     other: "وصلت إلى {n} آية!",
   },
-  "**Recite and check** listens through your microphone only while you recite. It uses your phone's own speech recognition (Google on Android and in Chrome, Apple on iPhone and in Safari): like voice typing, your recitation is sent to them to be turned into text. The app itself never records or keeps your voice. To help fix problems you can save a recording of a recitation: it holds only the text your phone heard and when, never sound, and it stays on your device unless you send it yourself.":
-    "**التسميع والتصحيح** يستمع عبر الميكروفون فقط أثناء التسميع. يستخدم خدمة التعرّف على الكلام في هاتفك (Google على أندرويد وفي Chrome، وApple على الآيفون وفي Safari): كما في الكتابة بالصوت، تُرسَل تلاوتك إليهم لتحويلها إلى نص. التطبيق نفسه لا يسجّل صوتك ولا يحتفظ به. وللمساعدة في إصلاح المشكلات يمكنك حفظ تسجيل لتسميع ما: فيه فقط النص الذي سمعه هاتفك ومتى، دون أي صوت، ويبقى على جهازك إلا إذا أرسلته بنفسك.",
+  "**Recite and check** listens through your microphone only while you recite. A small Quran model on your device does the checking, so your voice stays with you. The app downloads that model once from Hugging Face (huggingface.co), which like any website sees your IP address. Until it's there, or if your phone can't run it, your phone's own speech recognition is used instead (Google on Android and in Chrome, Apple on iPhone and in Safari): like voice typing, your recitation is then sent to them to be turned into text.":
+    "**التسميع والتصحيح** يستمع عبر الميكروفون فقط أثناء التسميع. ويقوم بالتصحيح نموذج قرآني صغير على جهازك، فيبقى صوتك عندك. ينزّل التطبيق هذا النموذج مرة واحدة من Hugging Face (huggingface.co)، الذي يرى عنوان IP الخاص بك كأي موقع. وإلى أن يصل، أو إن لم يستطع هاتفك تشغيله، تُستخدم بدلاً منه خدمة التعرّف على الكلام في هاتفك (Google على أندرويد وفي Chrome، وApple على الآيفون وفي Safari): كما في الكتابة بالصوت، تُرسَل تلاوتك حينها إليهم لتحويلها إلى نص.",
+  "To help fix problems you can save a recording of a recitation: it holds only the text that was heard and when, never sound, and it stays on your device unless you send it yourself.":
+    "وللمساعدة في إصلاح المشكلات يمكنك حفظ تسجيل لتسميع ما: فيه فقط النص المسموع ومتى سُمع، دون أي صوت، ويبقى على جهازك إلا إذا أرسلته بنفسك.",
+  "If you share your recitations": "إن شاركت تسميعك",
+  "Only if you say yes. The app asks once, and you can change your answer in Settings → Your data. Your voice, and that you recite the Quran, say something about you and your faith, so nothing is sent without that yes.":
+    "فقط إن وافقت. يسألك التطبيق مرة واحدة، ويمكنك تغيير إجابتك من الإعدادات ← بياناتك. فصوتك وكونك تتلو القرآن يدلّان على شخصك ودينك، ولذلك لا يُرسَل شيء دون موافقتك.",
+  "What's sent: recordings of parts of your recitations, mostly where a word was unclear, with the time, what the app heard, and which phone and browser you use. They carry a random number, not your name, email or account. What doesn't sound like the page, like people talking, isn't sent.":
+    "ما يُرسَل: تسجيلات لأجزاء من تسميعك، أغلبها حيث كانت كلمة غير واضحة، مع وقتها وما سمعه التطبيق ونوع هاتفك ومتصفحك. تحمل رقماً عشوائياً، لا اسمك ولا بريدك ولا حسابك. أما ما لا يشبه نص الصفحة، كحديث الناس، فلا يُرسَل.",
+  "We only use them to find what the app hears wrong and to teach it. Only the developer can hear them. They're stored with Supabase, in the EU, and then on the developer's computer, for as long as they help with that. They're never sold or published.":
+    "لا نستخدمها إلا لمعرفة ما يخطئ التطبيق في سماعه ولتعليمه. ولا يستطيع سماعها إلا المطوّر. تُخزَّن لدى Supabase داخل الاتحاد الأوروبي، ثم على حاسوب المطوّر، ما دامت تفيد في ذلك. ولا تُباع ولا تُنشَر أبداً.",
+  "When you stop, what's in the database is deleted at once, and copies on the developer's computer within a month. As your name isn't on them, this only works from the device you shared them from.":
+    "عندما تتوقف يُحذَف فوراً ما في قاعدة البيانات، وتُحذَف النسخ التي على حاسوب المطوّر خلال شهر. ولأنها لا تحمل اسمك، لا يمكن ذلك إلا من الجهاز الذي شاركتها منه.",
+  "Help the app hear everyone better?": "هل تودّ مساعدة التطبيق ليسمع الجميع بدقّة أكبر؟",
+  "If you say yes, recordings of your recitations are sent to us from now on, to find what the app hears wrong and teach it. Your name and email aren't on them, and nobody else gets them. You can stop and delete them any time in Settings. [Read more](/privacy/)":
+    "إن وافقت، تُرسَل إلينا من الآن فصاعداً تسجيلات من تسميعك، لنعرف ما يخطئ التطبيق في سماعه ونعلّمه. لا تحمل اسمك ولا بريدك، ولا يحصل عليها أحد غيرنا. ويمكنك التوقف وحذفها متى شئت من الإعدادات. [اقرأ المزيد](/privacy/)",
+  "Recite listens with quran-asr-small, a Quran model by Abdou (MIT licence).":
+    "يستمع التسميع بنموذج quran-asr-small القرآني من إعداد Abdou (رخصة MIT).",
+  "Under 16? Ask a parent first.": "عمرك أقل من 16 سنة؟ استأذن أحد والديك أولاً.",
+  "Yes, share them": "نعم، شاركها",
+  No: "لا",
+  "The recordings you share": "التسجيلات التي تشاركها",
+  "You share recordings of your recitations with us. Thank you! [Read more](/privacy/)":
+    "أنت تشاركنا تسجيلات من تسميعك. شكراً لك! [اقرأ المزيد](/privacy/)",
+  "Stop and delete them": "توقّف واحذفها",
+  "Stopped. Everything you sent is being deleted.": "تم الإيقاف. يجري حذف كل ما أرسلته.",
   "Previous page": "الصفحة السابقة",
   "Next page": "الصفحة التالية",
   "You'll start on this page": "ستبدأ من هذه الصفحة",
@@ -1307,8 +1323,8 @@ const ar: Dict = {
   "Show the text": "إظهار النص",
   "Start again": "ابدأ من جديد",
   "the text was shown": "ظهر النص",
-  "Open the app in Safari or Chrome (on iPhone, Safari or the home-screen app).": "افتح التطبيق في Safari أو Chrome (على الآيفون: Safari أو التطبيق من الشاشة الرئيسية).",
-  "Recite and check uses your browser's speech recognition, and this browser has none.": "التسميع والتصحيح يستخدم خدمة التعرّف على الكلام في المتصفح، وهذا المتصفح لا يوفّرها.",
+  "Open the app in an up-to-date Safari or Chrome.": "افتح التطبيق في نسخة حديثة من Safari أو Chrome.",
+  "This browser can't listen to you.": "هذا المتصفح لا يستطيع الاستماع إلى تلاوتك.",
   "Speech recognition needs an internet connection. Check it and try again.": "التعرّف على الكلام يحتاج إلى اتصال بالإنترنت. تحقّق منه وحاول مرة أخرى.",
   "Your phone's speech recognition isn't available here. On iPhone, turn on Dictation (Settings › General › Keyboard) and open the app in Safari.": "التعرّف على الكلام في هاتفك غير متاح هنا. على الآيفون فعّل الإملاء (الإعدادات › عام › لوحة المفاتيح) وافتح التطبيق في Safari.",
   "**A day too full?** A day stays about the size you usually do. If pages pile up (ones you skipped, or brought back by your ratings), the rest waits for the next days: new and recent pages first, then weak ones, then the manzil round, then okay ones. Today says how many wait, and you can add them anyway.":
@@ -1364,6 +1380,48 @@ const ar: Dict = {
   "Our Lord, do not let our hearts swerve after You have guided us, and grant us mercy from You. You are the Giver.": "",
   "The phone didn't catch that word. Say it again, or:": "لم يلتقط الهاتف هذه الكلمة. أعِدها، أو:",
   "I said it right": "قلتها صحيحة",
+  "Something went wrong": "حدث خطأ ما",
+  "This browser isn't letting the app save anything, so it can't work here. Allow cookies and site data in the browser's settings, or open the app in another browser.":
+    "هذا المتصفح لا يسمح للتطبيق بحفظ أي شيء، لذلك لا يعمل هنا. اسمح بملفات تعريف الارتباط وبيانات المواقع في إعدادات المتصفح، أو افتح التطبيق في متصفح آخر.",
+  "Your plan and progress are still saved. If it happens again, [contact us](/contact/) and say what you did just before.":
+    "خطتك وتقدّمك ما زالا محفوظين. إذا تكرر ذلك، [اتصل بنا](/contact/) وأخبرنا بما فعلته قبلها مباشرة.",
+  "This page doesn't exist": "هذه الصفحة غير موجودة",
+  "The link may be old or misspelled. Your plan and progress are where you left them.":
+    "قد يكون الرابط قديماً أو مكتوباً بشكل خاطئ. خطتك وتقدّمك كما تركتهما.",
+  "Go to Today": "اذهب إلى اليوم",
+  "That link is too old or was already used. Ask for a new one.":
+    "هذا الرابط قديم أو استُخدم من قبل. اطلب رابطاً جديداً.",
+  "Already using Hifz Tracker in your browser or on another device? [Sign in](/settings/#sign-in) to bring your progress here.":
+    "تستخدم Hifz Tracker في المتصفح أو على جهاز آخر؟ [سجّل الدخول](/settings/#sign-in) لتجلب تقدّمك إلى هنا.",
+  "Without one, Safari can delete it if you don't open the app for a week.":
+    "بدون حساب قد يحذفه Safari إذا لم تفتح التطبيق لمدة أسبوع.",
+  "Put Hifz Tracker on your home screen: it opens full screen like a normal app and works without internet.":
+    "ضع Hifz Tracker على شاشتك الرئيسية: يفتح بملء الشاشة مثل أي تطبيق ويعمل بدون إنترنت.",
+  "Put Hifz Tracker on your computer: it opens in its own window like a normal app and works without internet.":
+    "ضع Hifz Tracker على حاسوبك: يفتح في نافذته الخاصة مثل أي تطبيق ويعمل بدون إنترنت.",
+  "Your progress stays the same.": "تقدّمك يبقى كما هو.",
+  "The installed app **starts empty**: sign in there with the same email and password, and your progress comes along.":
+    "التطبيق المثبّت **يبدأ فارغاً**: سجّل الدخول فيه بنفس البريد وكلمة المرور، وسينتقل تقدّمك إليه.",
+  "The installed app **starts empty**. [Make an account](#account) here first, then sign in with it there, and your progress comes along.":
+    "التطبيق المثبّت **يبدأ فارغاً**. [أنشئ حساباً](#account) هنا أولاً، ثم سجّل الدخول به هناك، وسينتقل تقدّمك إليه.",
+  "The assistant needs a free account.": "المساعد يحتاج إلى حساب مجاني.",
+  "Add a surah by name": "أضف سورة بالاسم",
+  "No sound is coming through. Some iPhones and iPads do that for a minute after you stop (a fault in iOS 27). Wait a little, then try again.":
+    "لا يصل أي صوت. بعض أجهزة iPhone وiPad تفعل ذلك لدقيقة بعد الإيقاف (خلل في iOS 27). انتظر قليلاً ثم حاول مرة أخرى.",
+  "Describe your goal to the assistant": "صف هدفك للمساعد",
+  "You've used up today's messages to the assistant. You get new ones tomorrow. You can still edit the plan by hand.":
+    "استخدمت كل رسائل اليوم إلى المساعد. ستحصل على رسائل جديدة غداً. لا يزال بإمكانك تعديل الخطة يدوياً.",
+  "The assistant isn't working right now. Try again later, or edit the plan by hand.":
+    "المساعد لا يعمل الآن. حاول لاحقاً، أو عدّل الخطة يدوياً.",
+  "That's already your password. Choose another one.": "هذه كلمة مرورك الحالية. اختر كلمة أخرى.",
+  "That email address doesn't look right. Check it and try again.":
+    "يبدو أن عنوان البريد غير صحيح. تحقق منه وحاول مرة أخرى.",
+  "We can't send emails right now. [Contact us](/contact/) and we'll help you.":
+    "لا يمكننا إرسال رسائل بريد الآن. [اتصل بنا](/contact/) وسنساعدك.",
+  "Too many tries just now. Wait a few minutes and try again.":
+    "محاولات كثيرة الآن. انتظر بضع دقائق وحاول مرة أخرى.",
+  "Something went wrong. Try again in a moment, or [contact us](/contact/).":
+    "حدث خطأ ما. حاول بعد قليل، أو [اتصل بنا](/contact/).",
 };
 
 export default ar;

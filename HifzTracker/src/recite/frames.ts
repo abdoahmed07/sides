@@ -28,8 +28,21 @@ import { heardWords } from "./webspeech";
 /**
  * What the model heard in a phrase: `lp`, frames × tokens log-probabilities; `tokens`, what each one is.
  * `voice`: when your voice began and ended in it (seconds since the microphone started), for a whole phrase.
+ * From the phone's own model (letters.ts) there may be more: `also`, the same phrase heard another way, and `again`,
+ * what it heard listening once more to the words it wasn't sure of. `whole`: the phrase was cut from a longer flow, and
+ * between these moments its words are whole; the others are whole in the phrase before or after it.
  */
-export type Frames = { lp: Float32Array; frames: number; tokens: string[]; voice?: [from: number, to: number] };
+export type Frames = {
+  lp: Float32Array;
+  frames: number;
+  tokens: string[];
+  voice?: [from: number, to: number];
+  also?: Frames[];
+  again?: Again[];
+  whole?: [from: number, to: number];
+};
+/** A second hearing of a small piece of a phrase, for the words `from`…`to` of the page. */
+export type Again = { frames: Frames; from: number; to: number };
 
 /**
  * How far off a word may be and still count as said right: this much on average (log-probability per moment),
@@ -48,7 +61,7 @@ const SHORT = 19;
 export const RIGHT = -1;
 /** The last word of a live check shows only when this close (it may be cut off mid-word), or right and done. */
 const SURE = -0.25;
-/** Moments (0.2 s) after a phrase's last word that show you've finished it: a breath or a pause. */
+/** Moments (0.2 s) after a phrase's last word that show you've finished it. */
 const DONE = 12;
 /** Moments (2.5 s) of a first phrase by which a start further on is found: if not, it's the surah's opening letters. */
 const OPENING = 150;
@@ -80,7 +93,7 @@ const LATEST = 4;
 const LEAST_SURE = -0.4;
 
 /** Tokens that aren't letters: pauses, word breaks, harakat and the mushaf's small signs. */
-const BLANK = ["<pad>", "|", "-", "<s>", "</s>", "<unk>", "\u0640", "\u064B", "\u064C", "\u064D", "\u064E", "\u064F", "\u0650", "\u0651", "\u0652", "\u0670", "\u0653", "\u06E5", "\u06E6"];
+const BLANK = ["<pad>", "<blk>", "|", "▁", "-", "<s>", "</s>", "<unk>", "\u0640", "\u064B", "\u064C", "\u064D", "\u064E", "\u064F", "\u0650", "\u0651", "\u0652", "\u0670", "\u0653", "\u06E5", "\u06E6"];
 const ALIF = ["ا", "أ", "إ", "آ", "ٱ", "\u0670"];
 const HAMZA = ["ء", "أ", "إ", "ؤ", "ئ", "آ"];
 /** The model's letters that count for a letter of the page (spellings differ: hamza seats, ة/ه/ت, ى/ي/ا). */
@@ -345,13 +358,13 @@ export class FrameHearing {
   pointer: number;
   begun = false;
   start: number | null = null;
-  private readonly letters: string[][];
+  protected readonly letters: string[][];
   /** The page's words last to first: what you surely didn't say, to compare a phrase with (`isPage`). */
   private readonly backwards: string[][];
   /** Each word's best score so far (said again, the better one counts). */
   private readonly best = new Map<number, number>();
   /** What each settled word was settled as. */
-  private readonly settled = new Map<number, Settled>();
+  protected readonly settled = new Map<number, Settled>();
   /** The phrase being said: each word's best score in its live looks so far (see `hearFrames`). */
   private readonly looks = new Map<number, number>();
   /** Mistakes of phrases whose second opinion is still to come: shown as right until it's in. */
@@ -374,11 +387,21 @@ export class FrameHearing {
     private readonly on: HearingEvents,
     from = 0,
     /** Marking mistakes: a word you got wrong stays wrong, even when you say it again right. */
-    private readonly strict = false,
+    protected readonly strict = false,
   ) {
-    this.letters = expected.map(lettersOf);
+    this.letters = expected.map((word) => this.spell(word));
     this.backwards = this.letters.filter((l) => l.length && l[0] !== ANY).reverse();
     this.pointer = from;
+  }
+
+  /** A word's letters as the model spells them. */
+  protected spell(word: string): string[] {
+    return lettersOf(word);
+  }
+
+  /** Moments after a phrase's last word that show you've finished it: a breath or a pause. */
+  protected get done(): number {
+    return DONE;
   }
 
   /** Not started yet, a later page shown: reciting starts there. */
@@ -390,11 +413,14 @@ export class FrameHearing {
 
   /** Whether you're hard to hear (you recite quietly, or others are talking). */
   get unclear(): boolean {
-    return this.sure.length === LATEST && this.sure.reduce((a, b) => a + b) / LATEST < UNCLEAR;
+    return this.sure.length === LATEST && this.sure.reduce((a, b) => a + b) / LATEST < this.unclearAt;
+  }
+  protected get unclearAt(): number {
+    return UNCLEAR;
   }
 
   /** How far ahead you may be (and, not started yet, begin). */
-  private reach(): number {
+  protected reach(): number {
     return Math.min(this.letters.length, Math.max(this.pointer + 1, this.searchEnd(this.pointer)));
   }
 
@@ -421,14 +447,14 @@ export class FrameHearing {
   }
 
   /** What it costs a phrase to begin at word `k`, further on than where you are or far back (added to how likely it is). */
-  private cost(k: number): number {
+  protected cost(k: number): number {
     const ahead = k - this.pointer;
     // Not started yet: you may begin anywhere on the way (a little further costs a little).
     if (!this.begun) return -0.1 * ahead;
     return -JUMP * Math.min(FAR, Math.max(0, ahead, -ahead - BACK));
   }
 
-  private fitPhrase(f: Frames): Fit | null {
+  protected fitPhrase(f: Frames): Fit | null {
     return fit(f, this.letters, this.begun ? Math.max(0, this.pointer - FAR_BACK) : this.pointer, this.reach(), (k) => this.cost(k));
   }
 
@@ -439,7 +465,7 @@ export class FrameHearing {
    * backward order, which you surely didn't say. So it can tell when no word is heard right, too (you recite very
    * quietly). Going on past words not said takes two words heard right: a short noise can sound like one word.
    */
-  private isPage(f: Frames, page: Fit): boolean {
+  protected isPage(f: Frames, page: Fit): boolean {
     const right = page.words.map((w) => w.score >= RIGHT);
     // From where you are, or where the looks at this phrase so far took you.
     const on = page.first <= Math.max(this.pointer, ...[...this.looks.keys()].map((k) => k + 1));
@@ -478,7 +504,7 @@ export class FrameHearing {
       index,
       score: index === at ? -Infinity : (scores.get(index) ?? (left.said.includes(index) ? 0 : -Infinity)),
     }));
-    return { words, first, last: at, cover: 1, before: 0, after: DONE, likely: 0 };
+    return { words, first, last: at, cover: 1, before: 0, after: this.done, likely: 0 };
   }
 
   /**
@@ -495,7 +521,7 @@ export class FrameHearing {
       // heard before up a little differently. A word shown stays shown (with its best score) until the
       // phrase is settled, so the words on screen don't vanish and come back. The last word of a look counts
       // only when it's surely complete.
-      const words = page ? page.words.filter((w, j) => j < page.words.length - 1 || w.score >= SURE || (w.score >= RIGHT && page.after >= DONE)) : [];
+      const words = page ? page.words.filter((w, j) => j < page.words.length - 1 || w.score >= SURE || (w.score >= RIGHT && page.after >= this.done)) : [];
       if (this.begun || this.placed(words)) for (const w of words) this.looks.set(w.index, Math.max(this.looks.get(w.index) ?? -Infinity, w.score));
       else if (!this.looks.size && f.frames >= OPENING && this.letters[this.pointer]?.[0] === ANY) this.looks.set(this.pointer, 0);
       this.on.live?.(this.view());
@@ -542,14 +568,17 @@ export class FrameHearing {
       this.start = r.first;
       this.on.start?.(r.first);
     }
-    // Words gone past without being said: skipped (or wrong, if they were heard but not right).
-    if (this.begun) for (let k = this.pointer; k < r.first; k++) if (!this.settled.has(k)) set(k, this.best.has(k) ? "wrong" : "skipped");
     let next = this.pointer;
+    /** The next word of the page. */
+    let at = this.begun ? this.pointer : r.first;
     for (const [j, w] of r.words.entries()) {
+      // Words gone past without being said: skipped (or wrong, if they were heard but not right).
+      for (; at < w.index; at++) if (!this.settled.has(at)) set(at, this.best.has(at) ? "wrong" : "skipped");
+      at = Math.max(at, w.index + 1);
       const score = Math.max(this.best.get(w.index) ?? -Infinity, w.score);
       this.best.set(w.index, score);
       // A mistake you stopped on shows at once; a cut-off last word waits for the next phrase.
-      const done = j < r.words.length - 1 || r.after >= DONE;
+      const done = j < r.words.length - 1 || r.after >= this.done;
       next = Math.max(next, score >= RIGHT || done ? w.index + 1 : w.index);
       // Marking mistakes, saying a word again doesn't take back a mistake made on it (you still go on from it).
       const was = this.settled.get(w.index);

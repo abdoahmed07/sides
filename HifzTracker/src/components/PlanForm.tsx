@@ -16,14 +16,14 @@ import { keyNumbers, type KeyNumbers } from "@/core/plan/summary";
 import { totals } from "@/core/stats";
 import type { MemUnit } from "@/core/srs";
 import { forecastFor, q, ramadanHint } from "@/lib/app";
-import { isRtl, t, tp, tx } from "@/i18n";
+import { isRtl, t, tp, tx, westernDigits } from "@/i18n";
 import { useLang } from "@/i18n/react";
-import { Button, Card, Field, inputCls } from "./ui";
+import { Button, Card, Field, inputCls, NumberInput } from "./ui";
 import { FeasibilityNote, PreviewTable } from "./Preview";
 
 export function parseNumberList(text: string, min: number, max: number): number[] {
   const out = new Set<number>();
-  for (const part of text.split(/[,\s]+/).filter(Boolean)) {
+  for (const part of westernDigits(text).replace(/\s*[-–]\s*/g, "-").split(/[,،\s]+/).filter(Boolean)) {
     const m = part.match(/^(\d+)(?:-(\d+))?$/);
     if (!m) continue;
     const a = Number(m[1]);
@@ -42,6 +42,30 @@ export function formatNumberList(ns: number[]): string {
     k = j;
   }
   return out.join(", ");
+}
+
+/** Surahs by number ("2, 78-114"), or picked by name: not everyone knows the numbers. */
+export function SurahNumbers({ label, hint, value, onChange }: { label: string; hint: string; value: string; onChange: (text: string) => void }) {
+  return (
+    <div className="space-y-2">
+      <Field label={label} hint={hint}>
+        <input className={inputCls} value={value} onChange={(e) => onChange(e.target.value)} />
+      </Field>
+      <select
+        aria-label={t("Add a surah by name")}
+        className={inputCls}
+        value=""
+        onChange={(e) => onChange(formatNumberList(parseNumberList(`${value} ${e.target.value}`, 1, 114)))}
+      >
+        <option value="">{t("Add a surah by name")}</option>
+        {q.surahs.map((s) => (
+          <option key={s.n} value={s.n}>
+            {s.n}. {q.surahName(s.n)}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
 }
 
 const DAILY_PRESETS = [
@@ -152,6 +176,12 @@ const MANZIL_PRESETS = [
   { value: "45", label: tx("6 weeks") },
   { value: "60", label: tx("2 months") },
 ];
+
+/** What can keep a plan from starting, in words. */
+const WRONG: Partial<Record<PropertyKey, string>> = {
+  target: tx("Check the pages: the first one comes after the last one."),
+  studyWeekdays: tx("Pick at least one day."),
+};
 
 function exceptionEffect(kind: (typeof EXCEPTION_KINDS)[number]): string {
   const d = EXCEPTION_DEFAULTS[kind];
@@ -293,34 +323,24 @@ export function PlanForm({
             ]}
             onChange={(v) => setTargetType(v as Target["type"])}
           />
-          {c.target.type === "juz" || c.target.type === "surah" ? (
-            <Field
-              label={c.target.type === "juz" ? t("Which juz?") : t("Which surahs? (numbers)")}
-              hint={c.target.type === "juz" ? t("e.g. 30, or 29-30") : t("e.g. 67, or 2, 78-114 (Al-Baqarah and Juz 30)")}
-            >
-              <input className={inputCls} value={listText} onChange={(e) => onListChange(e.target.value)} inputMode="numeric" />
+          {c.target.type === "juz" ? (
+            <Field label={t("Which juz?")} hint={t("e.g. 30, or 29-30")}>
+              <input className={inputCls} value={listText} onChange={(e) => onListChange(e.target.value)} />
             </Field>
+          ) : c.target.type === "surah" ? (
+            <SurahNumbers
+              label={t("Which surahs? (numbers)")}
+              hint={t("e.g. 67, or 2, 78-114 (Al-Baqarah and Juz 30)")}
+              value={listText}
+              onChange={onListChange}
+            />
           ) : c.target.type === "pages" ? (
             <div className="grid grid-cols-2 gap-2">
               <Field label={t("From page")}>
-                <input
-                  type="number"
-                  min={1}
-                  max={604}
-                  className={inputCls}
-                  value={c.target.from}
-                  onChange={(e) => set("target", { type: "pages", from: clamp(+e.target.value, 1, 604), to: (c.target as { to: number }).to })}
-                />
+                <NumberInput max={604} value={c.target.from} onChange={(from) => set("target", { type: "pages", from, to: (c.target as { to: number }).to })} />
               </Field>
               <Field label={t("To page")}>
-                <input
-                  type="number"
-                  min={1}
-                  max={604}
-                  className={inputCls}
-                  value={c.target.to}
-                  onChange={(e) => set("target", { type: "pages", from: (c.target as { from: number }).from, to: clamp(+e.target.value, 1, 604) })}
-                />
+                <NumberInput max={604} value={c.target.to} onChange={(to) => set("target", { type: "pages", from: (c.target as { from: number }).from, to })} />
               </Field>
             </div>
           ) : null}
@@ -360,14 +380,7 @@ export function PlanForm({
                 </select>
               </Field>
               <Field label={t("Ayah")}>
-                <input
-                  type="number"
-                  min={1}
-                  max={surahAyahs}
-                  className={inputCls}
-                  value={c.start.ayah}
-                  onChange={(e) => set("start", { ...c.start, ayah: clamp(+e.target.value, 1, surahAyahs) })}
-                />
+                <NumberInput max={surahAyahs} value={c.start.ayah} onChange={(ayah) => set("start", { ...c.start, ayah })} />
               </Field>
             </div>
             <p className="mt-1 text-xs text-muted">{t("Use this if you're partway through, e.g. Al-Baqarah 219.")}</p>
@@ -385,7 +398,7 @@ export function PlanForm({
           />
           {!isPreset && (
             <Field label={t("Lines per day")} hint={t("15 lines = 1 page")}>
-              <input type="number" min={1} max={45} className={inputCls} value={c.dailyNewLines} onChange={(e) => set("dailyNewLines", clamp(+e.target.value, 1, 45))} />
+              <NumberInput max={45} value={c.dailyNewLines} onChange={(n) => set("dailyNewLines", n)} />
             </Field>
           )}
         </Question>
@@ -482,14 +495,7 @@ export function PlanForm({
             />
             {customMinutes && (
               <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="number"
-                  min={5}
-                  max={600}
-                  className={`${inputCls} w-24`}
-                  value={c.dailyMinutesBudget ?? ""}
-                  onChange={(e) => set("dailyMinutesBudget", e.target.value ? clamp(+e.target.value, 5, 600) : null)}
-                />
+                <NumberInput min={5} max={600} className="w-24" value={c.dailyMinutesBudget} onChange={(n) => set("dailyMinutesBudget", n)} />
                 {t("minutes a day")}
               </label>
             )}
@@ -642,10 +648,10 @@ export function PlanForm({
             </p>
             <div className="grid grid-cols-2 gap-3">
               <Field label={t("Minutes per new line")}>
-                <input type="number" step={0.5} min={0.5} max={20} className={inputCls} value={c.pace.minutesPerNewLine} onChange={(e) => set("pace", { ...c.pace, minutesPerNewLine: clamp(+e.target.value, 0.5, 20) })} />
+                <NumberInput step={0.5} min={0.5} max={20} value={c.pace.minutesPerNewLine} onChange={(n) => set("pace", { ...c.pace, minutesPerNewLine: n })} />
               </Field>
               <Field label={t("Minutes per revised page")}>
-                <input type="number" step={0.5} min={0.5} max={15} className={inputCls} value={c.pace.minutesPerRevisionPage} onChange={(e) => set("pace", { ...c.pace, minutesPerRevisionPage: clamp(+e.target.value, 0.5, 15) })} />
+                <NumberInput step={0.5} min={0.5} max={15} value={c.pace.minutesPerRevisionPage} onChange={(n) => set("pace", { ...c.pace, minutesPerRevisionPage: n })} />
               </Field>
             </div>
           </Setting>
@@ -655,7 +661,7 @@ export function PlanForm({
       <Card className="space-y-3">
         <h2 className="font-semibold">{current ? (changed ? t("What changes") : t("Your plan")) : t("Your plan at a glance")}</h2>
         {!validation.success && (
-          <p className="text-sm text-danger">{validation.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}</p>
+          <p className="text-sm text-danger">{validation.error.issues.map((i) => t(WRONG[i.path[0]] ?? "Please check the numbers.")).join(" ")}</p>
         )}
         {current && changed && validation.success && (
           <ul className="list-disc space-y-0.5 ps-5 text-sm">
@@ -694,10 +700,6 @@ export function PlanForm({
 
 function targetText(t: Target) {
   return t.type === "juz" ? formatNumberList(t.juz) : t.type === "surah" ? formatNumberList(t.surahs) : "";
-}
-
-function clamp(n: number, a: number, b: number) {
-  return Number.isFinite(n) ? Math.min(b, Math.max(a, n)) : a;
 }
 
 function WeeklyReadingsField({ value, onChange }: { value: WeeklyReading[]; onChange: (v: WeeklyReading[]) => void }) {

@@ -21,9 +21,11 @@ import {
   type Rating,
   type WordStatus,
 } from "@/recite/match";
+import { earFits, loadEar, readyIn, useEar } from "@/recite/ear";
 import { FrameHearing, type Frames } from "@/recite/frames";
 import { Hearing, type HearingEvents } from "@/recite/hearing";
 import { forgetHeardAs, heardAs, placeOf, rememberHeardAs } from "@/recite/heard-as";
+import { LetterHearing } from "@/recite/letters";
 import { LevelMeter, meterFits, meterOff, turnMeterOff } from "@/recite/level";
 import type { Missed, Went } from "@/recite/missed";
 import { mixUp, wordsOf, type Words } from "@/recite/mixed";
@@ -39,13 +41,17 @@ import {
   type Recording,
 } from "@/recite/record";
 import { reveal, type Live } from "@/recite/reveal";
-import { WebSpeech, webSpeechAvailable, type SpeechProblem } from "@/recite/webspeech";
+import { deafAfterStop, WebSpeech, webSpeechAvailable, type SpeechProblem } from "@/recite/webspeech";
+import type { MicSpeech } from "@/recite/mic-speech";
 import { ModelSpeech } from "@/recite/model-speech";
+import { PhoneSpeech } from "@/recite/phone-speech";
 import { loadModel } from "@/recite/recognizer";
+import { sharePhrase, shareResult, sharing, type Phrase } from "@/recite/share";
 import { MINE } from "@/me/edition";
 import { Hidden, loadText, MISSED, MISSED_BAR, PageNumber } from "./AyahText";
 import { ListenPlayer } from "./Listen";
 import { MushafPage, useMushaf } from "./Mushaf";
+import { ShareQuestion } from "./Share";
 import { wordsOfPieces } from "@/core/quran/mushaf";
 import { Button, RoundButton } from "./ui";
 
@@ -115,14 +121,28 @@ function known(text: string[]): Set<string> {
 
 const PROBLEM: Record<Exclude<SpeechProblem, "interrupted">, string> = {
   blocked: tx(
-    "Speech recognition is blocked. Allow the microphone (and speech recognition) for this site in your settings, then try again.",
+    "The microphone is blocked. Allow it (and speech recognition, if it asks) for this site in your settings, then try again.",
   ),
   unavailable: tx(
     "Your phone's speech recognition isn't available here. On iPhone, turn on Dictation (Settings › General › Keyboard) and open the app in Safari.",
   ),
   network: tx("Speech recognition needs an internet connection. Check it and try again."),
   "no-mic": tx("No microphone was found."),
+  "no-model": tx("What listens to you couldn't be downloaded. Check your internet connection, then tap the microphone again."),
 };
+
+/** With this long to go at most, it's worth waiting for the phone's own model (what you say meanwhile is heard then). */
+const SOON_MS = 20_000;
+/**
+ * How this recitation is heard: with the Quran model on the Mac (the dashboard edition), with the one on the phone
+ * itself (ear.ts), or with the phone's own speech recognition, where that model isn't here yet or the phone is too slow
+ * for it.
+ */
+type Way = "mac" | "ear" | "dictation";
+function bestWay(): Way {
+  if (MINE) return "mac";
+  return earFits() && (readyIn() < SOON_MS || !webSpeechAvailable()) ? "ear" : "dictation";
+}
 
 /**
  * Recite from memory with the text hidden; the app listens and reveals each
@@ -157,15 +177,22 @@ export function ReciteCheck({
   /** Where you start without going on from the words before: that ayah → how many of its words are given. */
   const starts = test?.given ?? practice?.drill.given;
   const lead = starts?.get(ayahs[0]) ?? 0;
-  /** The phone's speech recognition is there (every phone browser, Chrome, Safari; not Firefox). */
-  const [canHear] = useState(() => MINE || webSpeechAvailable());
-  /**
-   * The dashboard edition hears you with the Quran model running on the Mac (recognizer.ts) instead of
-   * the phone's recognition. "checking": not known yet. Null: ready (or not used).
-   */
+  /** This browser can hear you one way or another. */
+  const [canHear] = useState(() => MINE || earFits() || webSpeechAvailable());
+  /** How this recitation is heard: decided when it starts, and kept until it's over. */
+  const way = useRef<Way | null>(null);
+  /** (For the screen: by the phone's own model.) */
+  const [byEar, setByEar] = useState(false);
+  /** The phone's own model (36 MB the first time) is fetched as soon as you open this, unless you're saving data. */
+  const ear = useEar();
+  /** The dashboard edition's model on the Mac (recognizer.ts). "checking": not known yet. Null: ready (or not used). */
   const [model, setModel] = useState<"checking" | { error: string } | null>(MINE ? "checking" : null);
   useEffect(() => {
-    if (!MINE) return;
+    if (!MINE) {
+      const saving = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+      if (earFits() && !saving) void loadEar().catch(() => {});
+      return;
+    }
     loadModel().then(
       () => setModel(null),
       (e: Error) => setModel({ error: e.message }),
@@ -188,7 +215,8 @@ export function ReciteCheck({
   /** What's being heard right now (not settled yet). */
   const [live, setLive] = useState<Live | null>(null);
   const [hintsRaw, setHints] = useState<number[]>([]);
-  const [quiet, setQuiet] = useState(false);
+  /** Nothing heard for a while: you're quiet, or it's the phone's own fault. */
+  const [quiet, setQuiet] = useState<false | "you" | "phone">(false);
   const [heardLog, setHeardLog] = useState<string[]>([]);
   const [rating, setRating] = useState<Rating | null>(null);
   const [saved, setSaved] = useState(false);
@@ -214,13 +242,8 @@ export function ReciteCheck({
   /** You're hard to hear (a quiet voice, or a noisy room; the dashboard edition only). */
   const [unclear, setUnclear] = useState(false);
 
-  /**
-   * You go on from the words given. The letter model is told so, and then notices words left out right after
-   * them; the phone's recognition finds where you start by itself, as always.
-   */
-  const first = MINE ? lead : 0;
   /** First word not settled yet: new speech is matched from here. */
-  const pointer = useRef(first);
+  const pointer = useRef(0);
   const lastSound = useRef(0);
   /** The rings around the microphone button: moved straight from the mic, without redrawing the page. */
   const ring = useRef<HTMLSpanElement>(null);
@@ -237,7 +260,7 @@ export function ReciteCheck({
   const activity = useRef({ level: 0, raf: 0 });
 
   // Phone recognition.
-  const speech = useRef<WebSpeech | ModelSpeech | null>(null);
+  const speech = useRef<WebSpeech | MicSpeech | null>(null);
   /** Whether the recognition has started listening since the tap (it takes a moment), and when the tap was. */
   const [micOn, setMicOn] = useState(false);
   const micOnNow = useRef(false);
@@ -264,7 +287,9 @@ export function ReciteCheck({
       document.removeEventListener("visibilitychange", keep);
       if (recorder.current) {
         recorder.current.add("left");
-        keepUnfinished(recorder.current.finish("unfinished"));
+        const rec = recorder.current.finish("unfinished");
+        keepUnfinished(rec);
+        shareResult(rec);
       }
       meter.current?.stop();
       cancelAnimationFrame(activity.current.raf);
@@ -382,7 +407,8 @@ export function ReciteCheck({
   const view = useMemo(() => reveal(status, live, live?.start ?? start ?? lead, !mark, given), [status, live, start, lead, mark, given]);
 
   const reset = () => {
-    pointer.current = first;
+    pointer.current = 0;
+    way.current = null;
     hearing.current = null;
     heardFor.current = new Map();
     startAt.current = null;
@@ -416,9 +442,9 @@ export function ReciteCheck({
     if (l > 0.3) lastSound.current = Date.now();
   };
 
-  /** Without a level to show (phones), the rings follow the words heard: up with each, easing down after. */
+  /** Without a level to show (the phone's recognition), the rings follow the words heard: up with each, easing down after. */
   const pulse = (amount: number) => {
-    if (meter.current) return;
+    if (meter.current || way.current !== "dictation") return;
     const a = activity.current;
     a.level = Math.max(a.level, amount);
     if (a.raf) return;
@@ -439,8 +465,8 @@ export function ReciteCheck({
   };
 
   /**
-   * What's heard is followed by a Hearing (hearing.ts: the phone's text) or, on the Mac, a FrameHearing
-   * (frames.ts: the Quran model's letters), made when you first start reciting.
+   * What's heard is followed by a Hearing (hearing.ts: the phone's text), or by a FrameHearing (frames.ts) or
+   * LetterHearing (letters.ts: a Quran model's letters, on the Mac or the phone), made when you first start reciting.
    */
   const hearingNow = (): Hearing | FrameHearing => {
     if (hearing.current) return hearing.current;
@@ -477,10 +503,13 @@ export function ReciteCheck({
       },
       trace: (kind, data) => recorder.current?.add(kind, data),
     };
-    hearing.current = MINE
-      ? new FrameHearing(expected, known(text!), searchEnd, on, pointer.current, mark)
-      : new Hearing(expected, known(text!), searchEnd, on, pointer.current);
-    if (first && pointer.current === first) hearing.current.begun = true;
+    way.current ??= bestWay();
+    if (way.current === "dictation") return (hearing.current = new Hearing(expected, known(text!), searchEnd, on, pointer.current));
+    // You go on from the words given: told so, a model notices words left out right after them. (The phone's
+    // recognition finds where you start by itself, as always.)
+    pointer.current = Math.max(pointer.current, lead);
+    hearing.current = new (way.current === "mac" ? FrameHearing : LetterHearing)(expected, known(text!), searchEnd, on, pointer.current, mark);
+    if (lead && pointer.current === lead) hearing.current.begun = true;
     return hearing.current;
   };
 
@@ -544,6 +573,8 @@ export function ReciteCheck({
       return setPhase("paused");
     }
     if (p === "interrupted") return setPhase("paused");
+    // The next tap finds another way (the phone's own recognition, or trying once more), from where you are.
+    if (p === "no-model") way.current = hearing.current = null;
     // It worked a moment ago on this page: it isn't unavailable, it just didn't start this time.
     setErrorMsg(p === "unavailable" && workedBefore ? t("The microphone didn't start. Tap it to try again.") : t(PROBLEM[p]));
     setPhase(begun.current || pointer.current > 0 ? "paused" : "ready");
@@ -563,13 +594,20 @@ export function ReciteCheck({
   // The phone's recognition has no sound level: warn when nothing has been heard for a while. And a
   // start that never came is stuck.
   const checkListening = useEffectEvent(() => {
-    setQuiet(Date.now() - lastSound.current > 8000);
+    setQuiet(Date.now() - lastSound.current > 8000 && (way.current === "dictation" && deafAfterStop() ? "phone" : "you"));
     if (!micOnNow.current && saysStarted && Date.now() - listenAt.current > STUCK_MS) stuck();
   });
   useEffect(() => {
     if (phase !== "listening") return;
     const id = setInterval(() => checkListening(), 1000);
     return () => clearInterval(id);
+  }, [phase]);
+
+  // The screen stays on while you recite: you don't touch it for minutes, and a locked phone stops listening.
+  useEffect(() => {
+    if (phase !== "listening") return;
+    const lock = navigator.wakeLock?.request("screen").catch(() => null);
+    return () => void lock?.then((l) => l?.release());
   }, [phase]);
 
   // ---- Controls ----
@@ -620,18 +658,26 @@ export function ReciteCheck({
       ayahs: [ayahs[0], ayahs[ayahs.length - 1]],
       words: expected.length,
       page: q.pageOf[words[pages[page]?.[0] ?? 0]?.ayah ?? ayahs[0]],
+      mark,
       build: process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? process.env.NODE_ENV,
       date: new Date().toISOString(),
       meter: meterFits() && !meterOff(),
     });
-    recorder.current.add("listen", { from: pointer.current });
+    way.current ??= bestWay();
+    setByEar(way.current === "ear");
     // (Before the text has loaded there's nothing to follow yet: it starts with the first words.)
     if (text) hearingNow().newSession();
+    recorder.current.add("listen", { from: pointer.current, way: way.current });
     micOnNow.current = false;
     setMicOn(false);
     listenAt.current = Date.now();
+    const { date } = recorder.current;
     const handlers = {
       onText,
+      onDoubts: (frames: Frames) => (hearing.current instanceof LetterHearing ? hearing.current.doubts(frames) : []),
+      onPhrase: sharing()
+        ? (sound: Float32Array, about: Phrase) => sharePhrase(String(date), sound, { ...about, at: pointer.current })
+        : undefined,
       onActivity: () => {
         lastSound.current = Date.now();
       },
@@ -647,18 +693,22 @@ export function ReciteCheck({
         caughtUp();
       },
       onError: onProblem,
+      onLevel: (l: number) => {
+        showLevel(l);
+        recorder.current?.level(l);
+      },
       onTrace: (kind: string, data?: unknown) => recorder.current?.add(kind, data),
     };
-    const s = MINE ? new ModelSpeech(handlers) : new WebSpeech(handlers);
+    const s = new { mac: ModelSpeech, ear: PhoneSpeech, dictation: WebSpeech }[way.current](handlers);
     speech.current = s;
     // Straight from the tap: browsers only start recognition from one.
     s.start();
     // It couldn't start at all (and has said why): not listening.
     if (speech.current !== s) return;
     setPhase("listening");
-    // The level, from the microphone alongside the recognition: on computers (phones let one thing use
+    // The level, from the microphone alongside the phone's recognition: on computers (phones let one thing use
     // the microphone at a time), and unless it got in the way before.
-    if (meterFits() && !meterOff()) {
+    if (way.current === "dictation" && meterFits() && !meterOff()) {
       const m = new LevelMeter((l) => {
         showLevel(l);
         recorder.current?.level(l);
@@ -680,6 +730,8 @@ export function ReciteCheck({
     const s = speech.current;
     speech.current = null;
     await s?.stop();
+    // It couldn't be heard after all (and that has been said).
+    if (s && !way.current) return;
     settle(true);
     setLive(null);
     const rec = recorder.current?.finish(undefined);
@@ -765,14 +817,15 @@ export function ReciteCheck({
     return { ...rec, result: { start, statuses: codes(status), ...(marked && { marked: codes(marked) }) } };
   };
   // While developing, finished recordings are kept in the project too (once each). The dashboard edition keeps them on
-  // the Mac: what was marked, and again after each word you tap, what you said right after all.
+  // the Mac: what was marked, and again after each word you tap, what you said right after all. The same goes to the
+  // app's database if you share your recitations.
   const kept = useRef<{ recording: Recording; marked: WordStatus[]; now: WordStatus[] } | null>(null);
   useEffect(() => {
     if (phase !== "done" || !recording || (kept.current?.recording === recording && kept.current.now === status)) return;
     const again = kept.current?.recording === recording;
     kept.current = { recording, marked: again ? kept.current!.marked : status, now: status };
     if (!again) keepWhileDeveloping(finished(recording));
-    if (MINE) keepOnMac(finished(recording, kept.current.marked));
+    (MINE ? keepOnMac : shareResult)(finished(recording, kept.current.marked));
   });
 
   const shownAt = pages[shownPage]?.[0];
@@ -873,8 +926,8 @@ export function ReciteCheck({
   if (!canHear)
     return (
       <div className="space-y-2 rounded-2xl bg-surface-2 p-4 text-sm">
-        <p>{t("Recite and check uses your browser's speech recognition, and this browser has none.")}</p>
-        <p className="text-muted">{t("Open the app in Safari or Chrome (on iPhone, Safari or the home-screen app).")}</p>
+        <p>{t("This browser can't listen to you.")}</p>
+        <p className="text-muted">{t("Open the app in an up-to-date Safari or Chrome.")}</p>
       </div>
     );
 
@@ -903,6 +956,8 @@ export function ReciteCheck({
     t("Getting the Quran model ready…")
   ) : model ? (
     t("The Quran model isn't running on this Mac. Run install-hifz.sh again, then reload.")
+  ) : ear.state === "loading" && ear.part > 0 && ear.part < 1 && (byEar || phase === "ready") ? (
+    t("Downloading what listens to you (40 MB, only once): {n}%. You can already start.", { n: Math.round(ear.part * 100) })
   ) : phase === "finishing" ? (
     t("Checking the last part…")
   ) : notCaught ? (
@@ -913,7 +968,11 @@ export function ReciteCheck({
       </button>
     </>
   ) : quiet && listening ? (
-    <span className="text-warn">{t("I can't hear anything. Is the microphone allowed and not muted? Try speaking a little louder.")}</span>
+    <span className="text-warn">
+      {quiet === "phone"
+        ? t("No sound is coming through. Some iPhones and iPads do that for a minute after you stop (a fault in iOS 27). Wait a little, then try again.")
+        : t("I can't hear anything. Is the microphone allowed and not muted? Try speaking a little louder.")}
+    </span>
   ) : listening && !micOn ? (
     t("Starting the microphone…")
   ) : unclear && listening ? (
@@ -1033,7 +1092,8 @@ export function ReciteCheck({
               />
             </div>
           ) : (
-            <div className="mx-auto max-w-xl px-2 pb-1.5 pt-1">
+            <div className="relative mx-auto max-w-xl px-2 pb-1.5 pt-1">
+              {phase === "ready" && !practice && <ShareQuestion />}
               {/* One line: a longer message grows up over the page, so the page doesn't change size. */}
               <div className="relative h-5">
                 <p className="absolute inset-x-0 bottom-0 rounded-lg bg-surface px-2 py-0.5 text-center text-[11px] leading-4 text-muted" aria-live="polite">

@@ -1,12 +1,13 @@
 "use client";
 import { useState } from "react";
 import type { IsoDate } from "@/core/dates";
+import { surahListLabel } from "@/core/plan/preview";
 import type { MemorizedSelection } from "@/core/plan/schema";
 import type { MemUnit } from "@/core/srs";
 import { pagesLabel, totals } from "@/core/stats";
 import { markMemorized, q, unmarkMemorized } from "@/lib/app";
-import { parseNumberList } from "./PlanForm";
-import { Button, Card, Field, inputCls } from "./ui";
+import { parseNumberList, SurahNumbers } from "./PlanForm";
+import { Button, Card, Field, inputCls, NumberInput } from "./ui";
 import { t } from "@/i18n";
 import { useLang } from "@/i18n/react";
 
@@ -33,6 +34,7 @@ export function MemorizedEditor({
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const tot = totals(units, q);
+  const highest = kind === "ayahs" ? q.surah(surah).ayahs : 604;
 
   const selection = (): MemorizedSelection | null => {
     if (kind === "surah") {
@@ -73,8 +75,11 @@ export function MemorizedEditor({
             <option value="ayahs">{t("Ayah range")}</option>
           </select>
         </Field>
-        {kind === "surah" || kind === "juz" ? (
-          <Field label={kind === "surah" ? t("Surah numbers") : t("Juz numbers")} hint={t("e.g. 1, 78-114")}>
+        {kind === "surah" ? (
+          // Under the box, the names of what's in it.
+          <SurahNumbers label={t("Surah numbers")} hint={surahListLabel(parseNumberList(list, 1, 114), q) || t("e.g. 1, 78-114")} value={list} onChange={setList} />
+        ) : kind === "juz" ? (
+          <Field label={t("Juz numbers")} hint={t("e.g. 30, or 29-30")}>
             <input className={inputCls} value={list} onChange={(e) => setList(e.target.value)} />
           </Field>
         ) : (
@@ -93,15 +98,15 @@ export function MemorizedEditor({
               <span />
             )}
             <Field label={t("From")}>
-              <input type="number" min={1} className={inputCls} value={from} onChange={(e) => setFrom(+e.target.value)} />
+              <NumberInput max={highest} value={from} onChange={setFrom} />
             </Field>
             <Field label={t("To")}>
-              <input type="number" min={1} className={inputCls} value={to} onChange={(e) => setTo(+e.target.value)} />
+              <NumberInput max={highest} value={to} onChange={setTo} />
             </Field>
           </div>
         )}
       </div>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button variant="primary" disabled={busy} onClick={() => run(true)}>
           {t("Mark memorized")}
         </Button>

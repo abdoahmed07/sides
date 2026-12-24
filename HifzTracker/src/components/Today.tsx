@@ -419,17 +419,18 @@ function Welcome() {
         <h1 className="mt-1 text-2xl font-semibold">{t("Assalamu alaikum")}</h1>
         <p className="mt-1 text-sm text-white/85">{t("Let's set up a memorization plan that fits your life.")}</p>
         <div className="mt-5 grid gap-2">
+          {/* The form first: it takes a minute and needs no account. */}
+          <Link href="/plan/?new=1" className={WHITE}>
+            {t("Set up a plan")}
+          </Link>
           {AI_ENABLED && (
-            <Link href="/onboarding/" className={WHITE}>
-              {t("Describe your goal")}
+            <Link
+              href="/onboarding/"
+              className="flex h-12 items-center justify-center rounded-2xl text-[15px] font-semibold ring-1 ring-inset ring-white/40 transition hover:bg-white/10"
+            >
+              {t("Describe your goal to the assistant")}
             </Link>
           )}
-          <Link
-            href="/plan/?new=1"
-            className={AI_ENABLED ? "flex h-12 items-center justify-center rounded-2xl text-[15px] font-semibold ring-1 ring-inset ring-white/40 transition hover:bg-white/10" : WHITE}
-          >
-            {t("Set it up by hand")}
-          </Link>
         </div>
       </GreenCard>
       {MINE ? (

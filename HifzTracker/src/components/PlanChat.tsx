@@ -14,7 +14,7 @@ import { AI_NEEDS_SIGN_IN, askAssistant } from "@/lib/ai-client";
 import { acceptPreview, forecastFor, memorizedSummary, previewChange, q, ramadanHint, type Preview } from "@/lib/app";
 import { Button, Card, PrivacyNote, Spinner, inputCls } from "./ui";
 import { FeasibilityNote, PreviewTable } from "./Preview";
-import { useSyncStatus } from "./Account";
+import { AccountCard, useSyncStatus } from "./Account";
 import { getLang, t, tx } from "@/i18n";
 import { useLang } from "@/i18n/react";
 import { Rich } from "./Language";
@@ -58,6 +58,8 @@ export function PlanChat({
   useLang();
   const sync = useSyncStatus();
   const needsSignIn = AI_NEEDS_SIGN_IN && (sync.phase === "signed-out" || sync.phase === "off");
+  /** Not known yet whether you're signed in: neither the message box nor the account card, so one doesn't turn into the other. */
+  const checking = AI_NEEDS_SIGN_IN && sync.phase === "loading";
 
   useEffect(() => {
     let live = true;
@@ -257,19 +259,21 @@ export function PlanChat({
       )}
 
       <div ref={bottom} />
-      {needsSignIn ? (
-        <Card className="space-y-2 text-sm">
-          <p className="font-medium">{t("Make a free account to use the assistant.")}</p>
-          <p className="text-muted">{t("It keeps your progress safe and lets you use it on your phone and computer. Your progress on this device is kept.")}</p>
-          <Link href="/settings/#account">
-            <Button variant="primary">{t("Create account or sign in")}</Button>
-          </Link>
-          <p className="text-muted">
+      {checking ? (
+        <p className="flex items-center gap-2 px-1 text-sm text-muted">
+          <Spinner /> {t("Checking…")}
+        </p>
+      ) : needsSignIn ? (
+        <>
+          <p className="px-1 text-sm">
+            {t("The assistant needs a free account.")}{" "}
             <Rich
               text={t("Or [set up the plan by hand]({href}), no account needed.", { href: purpose === "create" ? "/plan/?new=1" : "/plan/" })}
             />
           </p>
-        </Card>
+          {/* Here and not in Settings: once you're in, the message box takes its place. */}
+          <AccountCard />
+        </>
       ) : (
         <form
           className="sticky bottom-[calc(5.25rem+var(--safe-b))] flex gap-2 rounded-2xl border border-border bg-surface p-2 shadow-sm sm:bottom-4 embedded:bottom-4"

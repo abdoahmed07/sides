@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { portionOrder } from "@/audio/recitation";
-import { isRtl, t, tp } from "@/i18n";
+import { isRtl, t, tp, westernDigits } from "@/i18n";
 import { useLang } from "@/i18n/react";
 import { q, updateItem } from "@/lib/app";
 import { parseTarget, readHref, TEST_HREF, type ReadTarget } from "@/lib/read";
@@ -403,9 +403,10 @@ function QuranIndex() {
 
   const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9ء-ي]/g, "");
   const shown = q.surahs.filter((s) => {
-    if (!query.trim()) return true;
-    const n = norm(query);
-    return String(s.n) === query.trim() || norm(s.nameEn).includes(n) || norm(s.name).includes(n) || norm(q.surahName(s.n)).includes(n);
+    const typed = westernDigits(query.trim());
+    if (!typed) return true;
+    const n = norm(typed);
+    return String(s.n) === typed || norm(s.nameEn).includes(n) || norm(s.name).includes(n) || norm(q.surahName(s.n)).includes(n);
   });
   const goPage = () => {
     const n = Number(page);
@@ -476,7 +477,7 @@ function QuranIndex() {
           <input
             inputMode="numeric"
             value={page}
-            onChange={(e) => setPage(e.target.value.replace(/\D/g, "").slice(0, 3))}
+            onChange={(e) => setPage(westernDigits(e.target.value).replace(/\D/g, "").slice(0, 3))}
             placeholder={t("Page")}
             aria-label={t("Go to page")}
             className="w-16 rounded-xl border border-border bg-surface px-2 py-2 text-center text-sm"

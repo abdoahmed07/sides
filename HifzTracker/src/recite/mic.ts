@@ -50,9 +50,10 @@ const OVERLAP_S = 1.5;
 export type MicHandlers = {
   /**
    * `stopped`: it ended because you stopped (right after your last word, not at a pause). `voice`: when your
-   * voice began and ended in it, in seconds since the microphone started.
+   * voice began and ended in it, in seconds since the microphone started. `shared`: cut mid-flow, how much of its
+   * start was the end of the part before, and how much of its end begins the next one (seconds; 0 at a pause).
    */
-  onPart: (audio: Float32Array, stopped: boolean, voice: [from: number, to: number]) => void;
+  onPart: (audio: Float32Array, stopped: boolean, voice: [from: number, to: number], shared: [start: number, end: number]) => void;
   /** `stopping`: the voice has just stopped (probably a pause: this one may be the part's last check). */
   onPartial: (audio: Float32Array, stopping: boolean) => void;
   /** 0–1, for a level meter. */
@@ -131,6 +132,8 @@ export class Mic {
   private preRoll: Float32Array[] = [];
   private preRollSamples = 0;
   private tail: Float32Array | null = null;
+  /** How much of this part's start was the end of the one before (seconds). */
+  private repeated = 0;
   /** Samples heard so far (the microphone's clock), and when the voice began and last sounded in this part. */
   private clock = 0;
   private voiceFrom = 0;
@@ -139,11 +142,12 @@ export class Mic {
 
   /**
    * `plain`: the sound as the microphone hears it. Otherwise the phone filters it as for a call, which takes out a
-   * room full of people, and with a quiet voice some of its soft letters too.
+   * room full of people, and with a quiet voice some of its soft letters too. `overlap`: see OVERLAP_S.
    */
   constructor(
     private h: MicHandlers,
     private plain = false,
+    private overlap = OVERLAP_S,
   ) {}
 
   /**
@@ -246,6 +250,7 @@ export class Mic {
       this.speaking = true;
       this.voiceFrom = this.clock - frame.length;
       if (this.tail) this.part.push(this.tail);
+      this.repeated = (this.tail?.length ?? 0) / RATE;
       this.part.push(...this.preRoll);
       this.partSamples = this.part.reduce((n, c) => n + c.length, 0);
       this.tail = null;
@@ -277,9 +282,10 @@ export class Mic {
 
   private endPart(stopped = false) {
     const audio = concat(this.part);
-    if (this.partSamples > 0.3 * RATE) this.h.onPart(audio, stopped, [this.voiceFrom / RATE, this.voiceTo / RATE]);
     // Keep the end for the next part only when it was cut mid-word (not at a breath or a pause).
-    this.tail = this.silentSamples < STOPPING_S * RATE ? audio.slice(Math.max(0, audio.length - OVERLAP_S * RATE)) : null;
+    this.tail = !stopped && this.silentSamples < STOPPING_S * RATE ? audio.slice(Math.max(0, audio.length - this.overlap * RATE)) : null;
+    if (this.partSamples > 0.3 * RATE)
+      this.h.onPart(audio, stopped, [this.voiceFrom / RATE, this.voiceTo / RATE], [this.repeated, (this.tail?.length ?? 0) / RATE]);
     this.part = [];
     this.partSamples = 0;
     this.silentSamples = 0;

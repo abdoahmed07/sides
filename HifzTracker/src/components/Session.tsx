@@ -104,7 +104,7 @@ export function Session({
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 m-0 flex flex-col bg-bg" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="session-screen fixed inset-0 z-50 m-0 flex flex-col bg-bg" role="dialog" aria-modal="true" aria-label={title}>
       <div className="shrink-0 border-b border-border bg-surface px-4 pb-3 pt-[calc(.75rem+var(--safe-t))]">
         <div className="mx-auto max-w-xl">
           <div className="flex items-center gap-2">

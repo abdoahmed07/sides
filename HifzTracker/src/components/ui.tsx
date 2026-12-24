@@ -1,5 +1,5 @@
 "use client";
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { t } from "@/i18n";
 import { useLang } from "@/i18n/react";
 
@@ -57,6 +57,43 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
 
 export const inputCls =
   "w-full rounded-xl border border-border bg-surface px-3 py-2 text-[15px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/20";
+
+/** A number box you can clear and type in again: what you type stays while you type. Too big or small is brought within the limits, empty is as it was. Whole numbers, unless there's a `step`. */
+export function NumberInput({
+  value,
+  onChange,
+  min = 1,
+  max,
+  step,
+  className = "",
+}: {
+  value: number | null;
+  onChange: (n: number) => void;
+  min?: number;
+  max: number;
+  step?: number;
+  className?: string;
+}) {
+  const [typing, setTyping] = useState<{ text: string; before: number | null } | null>(null);
+  return (
+    <input
+      type="number"
+      min={min}
+      max={max}
+      step={step}
+      className={`${inputCls} ${className}`}
+      value={typing?.text ?? value ?? ""}
+      onChange={(e) => {
+        const before = typing ? typing.before : value;
+        setTyping({ text: e.target.value, before });
+        const n = step ? e.target.valueAsNumber : Math.round(e.target.valueAsNumber);
+        if (!Number.isNaN(n)) onChange(Math.min(max, Math.max(min, n)));
+        else if (before !== null) onChange(before);
+      }}
+      onBlur={() => setTyping(null)}
+    />
+  );
+}
 
 export function Spinner() {
   return <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden />;

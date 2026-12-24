@@ -2,6 +2,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { t } from "@/i18n";
 import { useLang } from "@/i18n/react";
+import { useSyncStatus } from "./Account";
 import { Rich } from "./Language";
 import { Button, Card } from "./ui";
 
@@ -43,9 +44,14 @@ export function InstallCard() {
   const platform = useSyncExternalStore(subscribe, detect, () => "unknown" as Platform);
   const prompt = useSyncExternalStore(subscribe, () => deferred, () => null);
   const [done, setDone] = useState(false);
+  const sync = useSyncStatus();
   useLang();
 
   if (platform === "installed" || platform === "unknown" || done) return null;
+
+  /** Apple keeps an installed app apart from Safari: it opens with nothing in it. */
+  const startsEmpty = platform === "ios" || platform === "mac-safari";
+  const signedIn = sync.email !== null && sync.phase !== "signed-out";
 
   const install = async () => {
     if (!prompt) return;
@@ -61,9 +67,21 @@ export function InstallCard() {
       <h2 className="font-semibold">{t("Install the app")}</h2>
       <p className="text-sm text-muted">
         {platform === "ios" || platform === "android"
-          ? t("Put Hifz Tracker on your home screen: it opens full screen like a normal app and works without internet. Your progress stays the same.")
-          : t("Put Hifz Tracker on your computer: it opens in its own window like a normal app and works without internet. Your progress stays the same.")}
+          ? t("Put Hifz Tracker on your home screen: it opens full screen like a normal app and works without internet.")
+          : t("Put Hifz Tracker on your computer: it opens in its own window like a normal app and works without internet.")}{" "}
+        {!startsEmpty && t("Your progress stays the same.")}
       </p>
+      {startsEmpty && sync.phase !== "off" && (
+        <p className="text-sm">
+          <Rich
+            text={
+              signedIn
+                ? t("The installed app **starts empty**: sign in there with the same email and password, and your progress comes along.")
+                : t("The installed app **starts empty**. [Make an account](#account) here first, then sign in with it there, and your progress comes along.")
+            }
+          />
+        </p>
+      )}
       {prompt ? (
         <Button variant="primary" onClick={() => void install()}>
           {t("Install Hifz Tracker")}
@@ -71,10 +89,10 @@ export function InstallCard() {
       ) : platform === "ios" ? (
         <ol className="list-decimal space-y-1 ps-5 text-sm">
           <li>
-            <Rich text={t("Tap the **Share** button")} /> <ShareIcon /> <Rich text={t("(in Safari it's at the bottom, or under the **⋯** button).")} />
+            <Rich text={t("Tap the **Share** button")} /> <ShareIcon /> <Rich text={t("(in Safari it's at the bottom, or in the menu next to the address).")} />
           </li>
           <li>
-            <Rich text={t("Scroll down and tap **Add to Home Screen**.")} />
+            <Rich text={t("Tap **Add to Home Screen**. If you don't see it, scroll down or tap the arrow")} /> <DownIcon />.
           </li>
           <li>
             <Rich text={t("If you see **Open as Web App**, leave it on. Then tap **Add**.")} />
@@ -99,6 +117,15 @@ export function InstallCard() {
         </p>
       )}
     </Card>
+  );
+}
+
+/** What Apple calls "View More" in the share menu. */
+function DownIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="inline h-4 w-4 align-text-bottom" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+      <path d="M5 9l7 7 7-7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
 

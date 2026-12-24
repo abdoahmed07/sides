@@ -252,23 +252,35 @@ function authError(e: { message: string; code?: string }): string {
   if (e.code === "invalid_credentials" || /invalid login credentials/i.test(m)) return t("Wrong email or password.");
   if (e.code === "email_not_confirmed" || /not confirmed/i.test(m))
     return t("Your email isn't confirmed yet. Open the email we sent you (on any device), tap the link, then press Sign in here again.");
+  if (e.code === "same_password") return t("That's already your password. Choose another one.");
   if (e.code === "weak_password" || /password should be/i.test(m)) return t("Choose a longer password (at least {n} characters).", { n: MIN_PASSWORD });
-  if (e.code === "over_email_send_rate_limit" || /rate limit|too many/i.test(m)) return t("Too many emails were sent just now. Wait a few minutes and try again.");
+  if (e.code === "email_address_invalid" || (e.code === "validation_failed" && /email/i.test(m))) return t("That email address doesn't look right. Check it and try again.");
+  // Supabase's own email sender only writes to the project's team; everyone else needs your own (README, "Sync").
+  if (e.code === "email_address_not_authorized") return t("We can't send emails right now. [Contact us](/contact/) and we'll help you.");
+  if (e.code === "over_email_send_rate_limit") return t("Too many emails were sent just now. Wait a few minutes and try again.");
+  if (/rate limit|too many/i.test(m)) return t("Too many tries just now. Wait a few minutes and try again.");
   if (/fetch|network/i.test(m)) return t("Couldn't reach the server. Check your internet connection.");
-  return m;
+  console.error("Account problem:", e.code, m);
+  return t("Something went wrong. Try again in a moment, or [contact us](/contact/).");
 }
 
-export type SignUpResult = { error: string | null; needsConfirm: boolean };
+/** `taken`: the email has an account already, with another password. */
+export type SignUpResult = { error: string | null; needsConfirm: boolean; taken?: boolean };
 
-/** Creates an account. Usually an email confirmation follows; the link can be opened on any device. */
+/**
+ * Creates an account. With "Confirm email" on, an email follows; its link can be opened on any device.
+ * Someone who has an account already and typed its password is signed in instead.
+ */
 export async function signUp(email: string, password: string): Promise<SignUpResult> {
   const { data, error } = await sb().auth.signUp({ email, password, options: { emailRedirectTo: settingsUrl() } });
+  // With "Confirm email" on, Supabase doesn't say the email is taken: the account comes back with no identities.
+  const taken = error ? error.code === "user_already_exists" || error.code === "email_exists" : data.user?.identities?.length === 0;
+  if (taken) {
+    if ((await signIn(email, password)) === null) return { error: null, needsConfirm: false };
+    return { error: t("There's already an account with this email. Sign in instead (or use “Forgot password?”)."), needsConfirm: false, taken };
+  }
   if (error) return { error: authError(error), needsConfirm: false };
-  if (data.session) return { error: null, needsConfirm: false }; // confirmation is turned off
-  // Supabase hides whether the email is taken: an existing account comes back with no identities.
-  if (data.user && data.user.identities?.length === 0)
-    return { error: t("There's already an account with this email. Sign in instead (or use “Forgot password?”)."), needsConfirm: false };
-  return { error: null, needsConfirm: true };
+  return { error: null, needsConfirm: !data.session };
 }
 
 export async function signIn(email: string, password: string): Promise<string | null> {

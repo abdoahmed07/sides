@@ -1,6 +1,7 @@
 /**
- * Simple in-memory sliding-window rate limiter keyed by client IP. Enough for
- * a single-user app running locally; it resets when the server restarts.
+ * Simple in-memory sliding-window rate limiter, by client address or signed-in person. It only slows down
+ * bursts (each server has its own, and it resets when that restarts): what the AI may cost is held by the
+ * daily limit per account (access.ts) and the spend limit in the Anthropic console.
  */
 const hits = new Map<string, number[]>();
 

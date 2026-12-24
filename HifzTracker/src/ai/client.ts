@@ -156,7 +156,9 @@ export async function callStructured<S extends z.ZodTypeAny>(opts: {
 
 function mapError(err: unknown): AssistantError {
   if (err instanceof Anthropic.APIConnectionTimeoutError) return new AssistantError("timeout", "The assistant took too long to answer.");
-  if (err instanceof Anthropic.RateLimitError) return new AssistantError("upstream_rate_limited", "The AI service is busy right now.");
+  // (529: the service itself is overloaded.)
+  if (err instanceof Anthropic.RateLimitError || (err instanceof Anthropic.APIError && err.status === 529))
+    return new AssistantError("upstream_rate_limited", "The AI service is busy right now.");
   if (err instanceof Anthropic.AuthenticationError) return new AssistantError("not_configured", "The API key was rejected. Check ANTHROPIC_API_KEY.");
   if (err instanceof Anthropic.APIConnectionError) return new AssistantError("upstream_error", "Could not reach the AI service.");
   if (err instanceof Anthropic.APIError) {

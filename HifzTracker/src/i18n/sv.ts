@@ -97,7 +97,6 @@ const sv: Dict = {
     "Låt oss lägga upp en memoreringsplan som passar ditt liv.",
   "Each study day has three parts: **sabaq** (new material), **sabqi** (what you learned in the last week) and **manzil** (a rotating slice of everything older). The plan adapts as you go. [Read the guide](/guide/)":
     "Varje studiedag har tre delar: **sabaq** (nytt), **sabqi** (det du lärt dig den senaste veckan) och **manzil** (en roterande del av allt äldre). Planen anpassar sig efter hand. [Läs guiden](/guide/)",
-  "Set it up by hand": "Lägg upp den själv",
   "AI planning is available when you run the app on your computer. Everything else works here. You can also import a backup in Settings.":
     "AI-planering finns när du kör appen på din dator. Allt annat fungerar här. Du kan också importera en säkerhetskopia under Inställningar.",
   Details: "Detaljer",
@@ -298,8 +297,6 @@ const sv: Dict = {
   "Your account": "Ditt konto",
   "Make an account to keep your progress safe and use it on your phone and computer.":
     "Skapa ett konto för att hålla dina framsteg säkra och använda dem på telefonen och datorn.",
-  "Already using Hifz Tracker on another device? [Sign in](/settings/#sign-in) to bring your progress here.":
-    "Använder du redan Hifz Tracker på en annan enhet? [Logga in](/settings/#sign-in) för att få med dina framsteg hit.",
   "**Keep your progress safe.** Make a free account to save it and use it on your phone and computer.":
     "**Håll dina framsteg säkra.** Skapa ett gratis konto för att spara dem och använda dem på telefonen och datorn.",
   "Not now": "Inte nu",
@@ -406,16 +403,12 @@ const sv: Dict = {
   "Never skip revision to do more new material. Strong old pages are worth more than many weak new ones.":
     "Hoppa aldrig över repetition för att hinna mer nytt. Starka gamla sidor är värda mer än många svaga nya.",
   "Install the app": "Installera appen",
-  "Put Hifz Tracker on your home screen: it opens full screen like a normal app and works without internet. Your progress stays the same.":
-    "Lägg Hifz Tracker på hemskärmen: den öppnas i helskärm som en vanlig app och fungerar utan internet. Dina framsteg är desamma.",
-  "Put Hifz Tracker on your computer: it opens in its own window like a normal app and works without internet. Your progress stays the same.":
-    "Lägg Hifz Tracker på datorn: den öppnas i ett eget fönster som en vanlig app och fungerar utan internet. Dina framsteg är desamma.",
   "Install Hifz Tracker": "Installera Hifz Tracker",
   "Tap the **Share** button": "Tryck på knappen **Dela**",
-  "(in Safari it's at the bottom, or under the **⋯** button).":
-    "(i Safari finns den längst ner, eller under knappen **⋯**).",
-  "Scroll down and tap **Add to Home Screen**.":
-    "Scrolla ner och tryck på **Lägg till på hemskärmen**.",
+  "(in Safari it's at the bottom, or in the menu next to the address).":
+    "(i Safari finns den längst ner, eller i menyn bredvid adressen).",
+  "Tap **Add to Home Screen**. If you don't see it, scroll down or tap the arrow":
+    "Tryck på **Lägg till på hemskärmen**. Om du inte ser det, scrolla ner eller tryck på pilen",
   "If you see **Open as Web App**, leave it on. Then tap **Add**.":
     "Om du ser **Öppna som webbapp**, låt den vara på. Tryck sedan på **Lägg till**.",
   "Open the browser menu **⋮** (top right).":
@@ -428,6 +421,8 @@ const sv: Dict = {
     "I Chrome eller Edge, klicka på **installera**-ikonen i slutet av adressfältet (eller meny → **Installera Hifz Tracker**).",
   "(square with an arrow up)": "(en fyrkant med en pil uppåt)",
   "Please check the numbers.": "Kontrollera siffrorna.",
+  "Check the pages: the first one comes after the last one.": "Kolla sidorna: den första kommer efter den sista.",
+  "Pick at least one day.": "Välj minst en dag.",
   "Marked as memorized. Its revision is spread over your manzil cycle.":
     "Markerad som memorerad. Repetitionen sprids ut över din manzil-cykel.",
   "Removed.": "Borttagen.",
@@ -492,11 +487,6 @@ const sv: Dict = {
     "{lines} rader/dag · {days} dagar/vecka · ~{min} min · klart {date}",
   "Saved.": "Sparat.",
   "Back to today": "Tillbaka till idag",
-  "Make a free account to use the assistant.":
-    "Skapa ett gratis konto för att använda assistenten.",
-  "It keeps your progress safe and lets you use it on your phone and computer. Your progress on this device is kept.":
-    "Det håller dina framsteg säkra och låter dig använda dem på telefonen och datorn. Dina framsteg på den här enheten behålls.",
-  "Create account or sign in": "Skapa konto eller logga in",
   "Or [set up the plan by hand]({href}), no account needed.":
     "Eller [lägg upp planen själv]({href}), inget konto behövs.",
   "Type your message…": "Skriv ditt meddelande…",
@@ -724,8 +714,6 @@ const sv: Dict = {
     "Du har skickat många förfrågningar. Vänta några minuter, eller ändra planen själv.",
   "The AI service is busy. Try again shortly, or edit the plan by hand.":
     "AI-tjänsten är upptagen. Försök igen strax, eller ändra planen själv.",
-  "AI isn't set up yet: add ANTHROPIC_API_KEY to .env.local and restart. You can still edit the plan by hand.":
-    "AI är inte inställd än: lägg till ANTHROPIC_API_KEY i .env.local och starta om. Du kan fortfarande ändra planen själv.",
   "The assistant gave an answer the app couldn't use, so nothing was changed. Try rephrasing, or edit by hand.":
     "Assistenten gav ett svar som appen inte kunde använda, så inget ändrades. Försök formulera om, eller ändra själv.",
   "The assistant couldn't help with that. You can edit the plan by hand.":
@@ -789,8 +777,8 @@ const sv: Dict = {
   "[Read the full privacy page](/privacy/)":
     "[Läs hela integritetssidan](/privacy/)",
   Privacy: "Integritet",
-  "What Hifz Tracker stores, where, and how to remove it. Last updated: November 2026.":
-    "Vad Hifz Tracker sparar, var, och hur du tar bort det. Senast uppdaterad: november 2026.",
+  "What Hifz Tracker stores, where, and how to remove it. Last updated: December 2026.":
+    "Vad Hifz Tracker sparar, var, och hur du tar bort det. Senast uppdaterad: december 2026.",
   "In short": "Kort sagt",
   "Your plan and progress stay on your device. If you make an account, a copy is saved so you can use it on other devices. No ads, no tracking, nothing sold.":
     "Din plan och dina framsteg stannar på din enhet. Skapar du ett konto sparas en kopia så att du kan använda den på andra enheter. Ingen reklam, ingen spårning, inget säljs.",
@@ -887,8 +875,12 @@ const sv: Dict = {
   "Listening and reciting": "Lyssna och recitera",
   "Recitation audio streams from EveryAyah (everyayah.com) when you press play.":
     "Reciteringsljudet strömmas från EveryAyah (everyayah.com) när du trycker på spela.",
-  "Speech recognition is blocked. Allow the microphone (and speech recognition) for this site in your settings, then try again.":
-    "Taligenkänningen är blockerad. Tillåt mikrofonen (och taligenkänning) för den här webbplatsen i inställningarna och försök igen.",
+  "The microphone is blocked. Allow it (and speech recognition, if it asks) for this site in your settings, then try again.":
+    "Mikrofonen är blockerad. Tillåt den (och taligenkänning, om det frågas) för den här webbplatsen i inställningarna och försök igen.",
+  "What listens to you couldn't be downloaded. Check your internet connection, then tap the microphone again.":
+    "Det som lyssnar på dig kunde inte laddas ned. Kontrollera internetanslutningen och tryck sedan på mikrofonen igen.",
+  "Downloading what listens to you (40 MB, only once): {n}%. You can already start.":
+    "Laddar ned det som lyssnar på dig (40 MB, bara en gång): {n} %. Du kan börja redan nu.",
   "No microphone was found.": "Ingen mikrofon hittades.",
   "I can't hear anything. Is the microphone allowed and not muted? Try speaking a little louder.":
     "Jag hör ingenting. Är mikrofonen tillåten och inte avstängd? Försök prata lite högre.",
@@ -1032,8 +1024,32 @@ const sv: Dict = {
     "Detta är Boken som det inte råder något tvivel om, en vägledning för dem som fruktar Allah.",
   "You've reached {n} whole pages!": { one: "Du har nått {n} hel sida!", other: "Du har nått {n} hela sidor!" },
   "You've reached {n} ayahs!": { one: "Du har nått {n} vers!", other: "Du har nått {n} verser!" },
-  "**Recite and check** listens through your microphone only while you recite. It uses your phone's own speech recognition (Google on Android and in Chrome, Apple on iPhone and in Safari): like voice typing, your recitation is sent to them to be turned into text. The app itself never records or keeps your voice. To help fix problems you can save a recording of a recitation: it holds only the text your phone heard and when, never sound, and it stays on your device unless you send it yourself.":
-    "**Recitera och kontrollera** lyssnar genom mikrofonen bara medan du reciterar. Den använder telefonens egen taligenkänning (Google på Android och i Chrome, Apple på iPhone och i Safari): som vid röstinmatning skickas din recitation till dem för att bli text. Appen själv spelar aldrig in eller sparar din röst. För att hjälpa till att rätta problem kan du spara en inspelning av en recitation: den innehåller bara texten din telefon hörde och när, aldrig ljud, och den stannar på din enhet om du inte skickar den själv.",
+  "**Recite and check** listens through your microphone only while you recite. A small Quran model on your device does the checking, so your voice stays with you. The app downloads that model once from Hugging Face (huggingface.co), which like any website sees your IP address. Until it's there, or if your phone can't run it, your phone's own speech recognition is used instead (Google on Android and in Chrome, Apple on iPhone and in Safari): like voice typing, your recitation is then sent to them to be turned into text.":
+    "**Recitera och kontrollera** lyssnar genom mikrofonen bara medan du reciterar. En liten Koranmodell på din enhet gör kontrollen, så din röst stannar hos dig. Appen hämtar modellen en gång från Hugging Face (huggingface.co), som precis som alla webbplatser ser din IP-adress. Tills den är på plats, eller om din telefon inte klarar den, används telefonens egen taligenkänning i stället (Google på Android och i Chrome, Apple på iPhone och i Safari): som vid röstinmatning skickas din recitation då till dem för att bli text.",
+  "To help fix problems you can save a recording of a recitation: it holds only the text that was heard and when, never sound, and it stays on your device unless you send it yourself.":
+    "För att hjälpa till att rätta problem kan du spara en inspelning av en recitation: den innehåller bara texten som hördes och när, aldrig ljud, och den stannar på din enhet om du inte skickar den själv.",
+  "If you share your recitations": "Om du delar dina recitationer",
+  "Only if you say yes. The app asks once, and you can change your answer in Settings → Your data. Your voice, and that you recite the Quran, say something about you and your faith, so nothing is sent without that yes.":
+    "Bara om du säger ja. Appen frågar en gång, och du kan ändra ditt svar i Inställningar → Dina data. Din röst, och att du reciterar Koranen, säger något om dig och din tro, så inget skickas utan det ja:et.",
+  "What's sent: recordings of parts of your recitations, mostly where a word was unclear, with the time, what the app heard, and which phone and browser you use. They carry a random number, not your name, email or account. What doesn't sound like the page, like people talking, isn't sent.":
+    "Det som skickas: inspelningar av delar av dina recitationer, mest där ett ord var otydligt, med tidpunkten, vad appen hörde och vilken telefon och webbläsare du använder. De har ett slumpat nummer, inte ditt namn, din e-post eller ditt konto. Det som inte låter som sidan, till exempel folk som pratar, skickas inte.",
+  "We only use them to find what the app hears wrong and to teach it. Only the developer can hear them. They're stored with Supabase, in the EU, and then on the developer's computer, for as long as they help with that. They're never sold or published.":
+    "Vi använder dem bara för att hitta vad appen hör fel och för att lära den. Bara utvecklaren kan höra dem. De lagras hos Supabase, inom EU, och sedan på utvecklarens dator, så länge de hjälper till med det. De säljs eller publiceras aldrig.",
+  "When you stop, what's in the database is deleted at once, and copies on the developer's computer within a month. As your name isn't on them, this only works from the device you shared them from.":
+    "När du slutar raderas det som finns i databasen direkt, och kopior på utvecklarens dator inom en månad. Eftersom ditt namn inte finns med går det bara från enheten du delade dem från.",
+  "Help the app hear everyone better?": "Vill du hjälpa appen att höra alla bättre?",
+  "If you say yes, recordings of your recitations are sent to us from now on, to find what the app hears wrong and teach it. Your name and email aren't on them, and nobody else gets them. You can stop and delete them any time in Settings. [Read more](/privacy/)":
+    "Om du säger ja skickas inspelningar av dina recitationer till oss från och med nu, för att hitta vad appen hör fel och lära den. Ditt namn och din e-post finns inte med, och ingen annan får dem. Du kan sluta och radera dem när du vill i Inställningar. [Läs mer](/privacy/)",
+  "Recite listens with quran-asr-small, a Quran model by Abdou (MIT licence).":
+    "Recitera lyssnar med quran-asr-small, en Koranmodell av Abdou (MIT-licens).",
+  "Under 16? Ask a parent first.": "Under 16? Fråga en förälder först.",
+  "Yes, share them": "Ja, dela dem",
+  No: "Nej",
+  "The recordings you share": "Inspelningarna du delar",
+  "You share recordings of your recitations with us. Thank you! [Read more](/privacy/)":
+    "Du delar inspelningar av dina recitationer med oss. Tack! [Läs mer](/privacy/)",
+  "Stop and delete them": "Sluta och radera dem",
+  "Stopped. Everything you sent is being deleted.": "Stoppat. Allt du har skickat raderas.",
   "Previous page": "Föregående sida",
   "Next page": "Nästa sida",
   "You'll start on this page": "Du börjar på den här sidan",
@@ -1048,8 +1064,8 @@ const sv: Dict = {
   "Show the text": "Visa texten",
   "Start again": "Börja om",
   "the text was shown": "texten visades",
-  "Open the app in Safari or Chrome (on iPhone, Safari or the home-screen app).": "Öppna appen i Safari eller Chrome (på iPhone: Safari eller appen på hemskärmen).",
-  "Recite and check uses your browser's speech recognition, and this browser has none.": "Recitera och kontrollera använder webbläsarens taligenkänning, och den här webbläsaren har ingen.",
+  "Open the app in an up-to-date Safari or Chrome.": "Öppna appen i en uppdaterad Safari eller Chrome.",
+  "This browser can't listen to you.": "Den här webbläsaren kan inte lyssna på dig.",
   "Speech recognition needs an internet connection. Check it and try again.": "Taligenkänningen behöver internetanslutning. Kontrollera den och försök igen.",
   "Your phone's speech recognition isn't available here. On iPhone, turn on Dictation (Settings › General › Keyboard) and open the app in Safari.": "Telefonens taligenkänning är inte tillgänglig här. På iPhone: slå på Diktering (Inställningar › Allmänt › Tangentbord) och öppna appen i Safari.",
   "**A day too full?** A day stays about the size you usually do. If pages pile up (ones you skipped, or brought back by your ratings), the rest waits for the next days: new and recent pages first, then weak ones, then the manzil round, then okay ones. Today says how many wait, and you can add them anyway.":
@@ -1103,6 +1119,48 @@ const sv: Dict = {
     "Vår Herre, låt inte våra hjärtan vika av sedan Du har väglett oss, och skänk oss nåd från Dig. Du är Den som ger.",
   "The phone didn't catch that word. Say it again, or:": "Telefonen uppfattade inte ordet. Säg det igen, eller:",
   "I said it right": "Jag sa det rätt",
+  "Something went wrong": "Något gick fel",
+  "This browser isn't letting the app save anything, so it can't work here. Allow cookies and site data in the browser's settings, or open the app in another browser.":
+    "Webbläsaren låter inte appen spara något, så den fungerar inte här. Tillåt kakor och webbplatsdata i webbläsarens inställningar, eller öppna appen i en annan webbläsare.",
+  "Your plan and progress are still saved. If it happens again, [contact us](/contact/) and say what you did just before.":
+    "Din plan och dina framsteg är fortfarande sparade. Händer det igen, [kontakta oss](/contact/) och berätta vad du gjorde precis innan.",
+  "This page doesn't exist": "Sidan finns inte",
+  "The link may be old or misspelled. Your plan and progress are where you left them.":
+    "Länken kan vara gammal eller felstavad. Din plan och dina framsteg är kvar där du lämnade dem.",
+  "Go to Today": "Gå till Idag",
+  "That link is too old or was already used. Ask for a new one.":
+    "Länken är för gammal eller redan använd. Be om en ny.",
+  "Already using Hifz Tracker in your browser or on another device? [Sign in](/settings/#sign-in) to bring your progress here.":
+    "Använder du redan Hifz Tracker i webbläsaren eller på en annan enhet? [Logga in](/settings/#sign-in) för att få med dina framsteg hit.",
+  "Without one, Safari can delete it if you don't open the app for a week.":
+    "Utan konto kan Safari radera dem om du inte öppnar appen på en vecka.",
+  "Put Hifz Tracker on your home screen: it opens full screen like a normal app and works without internet.":
+    "Lägg Hifz Tracker på hemskärmen: den öppnas i helskärm som en vanlig app och fungerar utan internet.",
+  "Put Hifz Tracker on your computer: it opens in its own window like a normal app and works without internet.":
+    "Lägg Hifz Tracker på datorn: den öppnas i ett eget fönster som en vanlig app och fungerar utan internet.",
+  "Your progress stays the same.": "Dina framsteg är desamma.",
+  "The installed app **starts empty**: sign in there with the same email and password, and your progress comes along.":
+    "Den installerade appen **är tom från början**: logga in där med samma e-post och lösenord, så följer dina framsteg med.",
+  "The installed app **starts empty**. [Make an account](#account) here first, then sign in with it there, and your progress comes along.":
+    "Den installerade appen **är tom från början**. [Skapa ett konto](#account) här först och logga sedan in med det där, så följer dina framsteg med.",
+  "The assistant needs a free account.": "Assistenten kräver ett gratis konto.",
+  "Add a surah by name": "Lägg till en sura efter namn",
+  "No sound is coming through. Some iPhones and iPads do that for a minute after you stop (a fault in iOS 27). Wait a little, then try again.":
+    "Inget ljud kommer fram. Vissa iPhone och iPad gör så i någon minut efter att du stoppat (ett fel i iOS 27). Vänta lite och försök igen.",
+  "Describe your goal to the assistant": "Beskriv ditt mål för assistenten",
+  "You've used up today's messages to the assistant. You get new ones tomorrow. You can still edit the plan by hand.":
+    "Du har använt dagens meddelanden till assistenten. Du får nya imorgon. Du kan fortfarande ändra planen själv.",
+  "The assistant isn't working right now. Try again later, or edit the plan by hand.":
+    "Assistenten fungerar inte just nu. Försök igen senare, eller ändra planen själv.",
+  "That's already your password. Choose another one.": "Det är redan ditt lösenord. Välj ett annat.",
+  "That email address doesn't look right. Check it and try again.":
+    "E-postadressen verkar inte stämma. Kontrollera den och försök igen.",
+  "We can't send emails right now. [Contact us](/contact/) and we'll help you.":
+    "Vi kan inte skicka mejl just nu. [Kontakta oss](/contact/) så hjälper vi dig.",
+  "Too many tries just now. Wait a few minutes and try again.":
+    "För många försök just nu. Vänta några minuter och försök igen.",
+  "Something went wrong. Try again in a moment, or [contact us](/contact/).":
+    "Något gick fel. Försök igen om en stund, eller [kontakta oss](/contact/).",
 };
 
 export default sv;

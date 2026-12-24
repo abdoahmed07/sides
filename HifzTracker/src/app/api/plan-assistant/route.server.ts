@@ -102,7 +102,10 @@ function planTools(r: PlanRequest, seen: unknown[]): LocalTool[] {
 
 export async function POST(req: NextRequest) {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  const rl = rateLimit(ip);
+  const person = req.headers.get("authorization");
+  // A whole class can share one address (a mosque's Wi-Fi), so signed-in people have their own limit and the address a bigger one.
+  const byAddress = rateLimit(ip, person ? 300 : 20);
+  const rl = person && byAddress.ok ? rateLimit(person) : byAddress;
   if (!rl.ok) return fail("rate_limited", "Too many requests. Please wait a few minutes.", 429, { "Retry-After": String(rl.retryAfterSec) });
 
   const raw = await req.text();

@@ -16,6 +16,7 @@
     "bench": "tsx bench/score.ts",
     "bench:audio": "tsx bench/audio.ts",
     "bench:hear": "tsx bench/hear.ts",
+    "recitations": "tsx scripts/recitations.ts",
     "bench:replay": "tsx bench/replay.ts"
   },
   "dependencies": {
@@ -24,6 +25,7 @@
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
     "next": "16.4.6",
+    "onnxruntime-web": "1.31.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "server-only": "^0.0.1",

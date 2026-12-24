@@ -6,6 +6,7 @@
  *   - explanations may only use numbers the engine produced.
  */
 import type { z } from "zod";
+import { westernDigits } from "@/i18n";
 
 export type Validation<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -115,9 +116,7 @@ export async function validateOutput<S extends z.ZodTypeAny>(text: string, schem
  * digits of dates are covered because the facts contain the same dates.
  */
 export function unapprovedNumbers(text: string, allowed: Set<string>): string[] {
-  // Arabic-Indic (٠-٩) and Persian (۰-۹) digits count too.
-  const western = text.replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
-  const found = western.match(/\d+(?:[.,٫]\d+)?/g) ?? [];
+  const found = westernDigits(text).match(/\d+(?:[.,٫]\d+)?/g) ?? [];
   return found.filter((n) => {
     const norm = n.replace(/[,٫]/, ".");
     if (allowed.has(norm) || allowed.has(String(Number(norm)))) return false;

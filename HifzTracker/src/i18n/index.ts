@@ -34,6 +34,9 @@ export const STORAGE_KEY = "hifz:lang";
 let active: Lang = "en";
 const listeners = new Set<() => void>();
 
+/** Digits typed on an Arabic (٠-٩) or Persian (۰-۹) keyboard, as 0-9. */
+export const westernDigits = (s: string) => s.replace(/[٠-٩۰-۹]/g, (d) => String(d.charCodeAt(0) & 15));
+
 export function getLang(): Lang {
   return active;
 }

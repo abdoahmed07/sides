@@ -7,9 +7,12 @@ import { usePlan } from "@/data/hooks";
 import { AI_ENABLED } from "@/lib/ai-client";
 import { Button, Card, Notice, PageTitle } from "@/components/ui";
 import { AccountCard, useSyncStatus } from "@/components/Account";
+import { MINE } from "@/me/edition";
+import { sharing, stopSharing } from "@/recite/share";
 import { deleteAccount } from "@/sync/sync";
 import { InstallCard } from "@/components/InstallCard";
 import { LanguagePicker, Rich } from "@/components/Language";
+import { ShareSetting } from "@/components/Share";
 import { t, tx } from "@/i18n";
 import { useLang } from "@/i18n/react";
 
@@ -116,6 +119,8 @@ export default function SettingsPage() {
   const removeAccount = async () => {
     setBusy(true);
     try {
+      // (The recitations shared from here aren't tied to the account, but leaving means leaving.)
+      if (sharing()) await stopSharing().catch(() => {});
       const err = await deleteAccount();
       if (err) return setMsg({ tone: "danger", text: err });
       setConfirming(null);
@@ -232,6 +237,7 @@ export default function SettingsPage() {
             </li>
           </ul>
         </details>
+        <ShareSetting />
 
         <div className="space-y-2 border-t border-border pt-3">
           {confirming === "data" ? (
@@ -273,6 +279,7 @@ export default function SettingsPage() {
 
       <section className="space-y-1 px-1 text-xs text-muted">
         <p>{t("Quran text: Uthmani script from the Quran.com API (v4), Madinah Mushaf page layout.")}</p>
+        {!MINE && <p>{t("Recite listens with quran-asr-small, a Quran model by Abdou (MIT licence).")}</p>}
         {aiStatus && <p>Assistant (only shown while developing): {aiStatus}</p>}
       </section>
     </div>

@@ -92,11 +92,20 @@ export function SyncBanner() {
 
 type Mode = "signup" | "signin" | "forgot" | "confirm" | "reset-sent";
 
-/** Sign in / account status, for Settings. */
+const onHash = (cb: () => void) => {
+  window.addEventListener("hashchange", cb);
+  return () => window.removeEventListener("hashchange", cb);
+};
+
+/** Sign in / account status, for Settings and the assistant. */
 export function AccountCard() {
   const s = useSyncStatus();
-  // Links that say "Sign in" open the sign-in tab. (Safe for hydration: the first render shows "Checking…" either way.)
-  const [mode, setMode] = useState<Mode>(() => (typeof location !== "undefined" && location.hash === "#sign-in" ? "signin" : "signup"));
+  const hash = useSyncExternalStore(onHash, () => location.hash, () => "");
+  /** What you picked here; until then the link you came by decides. */
+  const [picked, setMode] = useState<Mode | null>(null);
+  /** A "reset password" link that's too old, or used already: Supabase says so in the address. */
+  const linkFailed = !picked && hash.includes("error_code=");
+  const mode = picked ?? (linkFailed ? "forgot" : hash === "#sign-in" ? "signin" : "signup");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -271,6 +280,7 @@ export function AccountCard() {
           });
         }}
       >
+        {linkFailed && <p className="text-sm text-danger">{t("That link is too old or was already used. Ask for a new one.")}</p>}
         <p className="text-sm">{t("Enter your email and we'll send you a link to choose a new password.")}</p>
         {emailField}
         <div className="flex flex-wrap items-center gap-3">
@@ -292,6 +302,7 @@ export function AccountCard() {
             const to = email.trim();
             if (isNew) {
               const r = await signUp(to, password);
+              if (r.taken) setMode("signin");
               if (r.error) setError(r.error);
               else if (r.needsConfirm) go("confirm");
             } else {
@@ -338,10 +349,18 @@ export function AccountCard() {
         )}
       </div>
       {body}
-      {error && <p className="text-sm text-danger">{error}</p>}
+      {error && (
+        <p className="text-sm text-danger" role="alert">
+          <Rich text={error} />
+        </p>
+      )}
     </Card>
   );
 }
+
+/** Safari deletes what a site saved after a week without a visit (not for an installed app). */
+const forgets = () =>
+  /Version\/.+Safari/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent) && !matchMedia("(display-mode: standalone)").matches;
 
 /** A gentle prompt to sign in, for people who have a plan but no account yet. */
 export function SignInNudge({ newUser = false }: { newUser?: boolean }) {
@@ -357,13 +376,14 @@ export function SignInNudge({ newUser = false }: { newUser?: boolean }) {
   if (newUser)
     return (
       <p className="text-sm text-muted">
-        <Rich text={t("Already using Hifz Tracker on another device? [Sign in](/settings/#sign-in) to bring your progress here.")} />
+        <Rich text={t("Already using Hifz Tracker in your browser or on another device? [Sign in](/settings/#sign-in) to bring your progress here.")} />
       </p>
     );
   if (hidden) return null;
   return (
     <Notice>
       <Rich text={t("**Keep your progress safe.** Make a free account to save it and use it on your phone and computer.")} />{" "}
+      {forgets() && <>{t("Without one, Safari can delete it if you don't open the app for a week.")} </>}
       <Link href="/settings/#account" className="font-medium text-accent underline underline-offset-2">
         {t("Create account")}
       </Link>
