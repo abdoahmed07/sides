@@ -29,7 +29,15 @@ A collaborative web app for inline code commenting with live updates. Paste or u
 
 ## Running locally
 
-**Prerequisites:** Node.js 20+, a PostgreSQL database (Neon free plan works)
+**Prerequisites:** Node.js 20+, and Docker or a PostgreSQL database (Neon free plan works)
+
+With Docker, one command starts the backend and a database. Then go to step 2.
+
+```bash
+docker compose up   # backend on :3000
+```
+
+Without Docker:
 
 ```bash
 # 1. Backend
@@ -57,6 +65,19 @@ npm run dev   # Vite proxies /api to :3000, open http://localhost:5174
 
 > Note: Vite may start on port 5174 instead of 5173 if that port is taken.
 > Update `FRONTEND_URL` in your backend `.env` to match whichever port it picks.
+
+## Tests
+
+19 tests start the real server on an empty PostgreSQL database and use it from the outside: accounts, snippets, comments, who may delete what, and people getting each other's comments live. The database is made for the run and deleted afterwards.
+
+```bash
+docker compose up -d db   # or set TEST_DATABASE_URL to a PostgreSQL where you may create databases
+cd backend
+npm install
+npm test
+```
+
+GitHub runs them on every push that changes this app, builds the frontend and checks that the Docker image starts.
 
 ## Deployment
 

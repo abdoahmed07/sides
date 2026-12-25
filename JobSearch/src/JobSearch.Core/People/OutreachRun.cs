@@ -132,7 +132,7 @@ public static class OutreachRun
         }
         if (o.Kind == OutreachKind.Ask && job.Mark == Mark.Applied && facts is not null)
         {
-            var newer = OutreachText.Write(ad, job, OutreachKind.FollowUp, to, facts);
+            var newer = OutreachText.Write(ad, job, OutreachKind.FollowUp, to, facts, now);
             outreach.SetText(o.AdId, newer.Kind, newer.Subject, newer.Body);
             o = o with { Kind = newer.Kind, Subject = newer.Subject, Body = newer.Body };
         }

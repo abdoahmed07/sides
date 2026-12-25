@@ -57,15 +57,16 @@ public static class OutreachText
 {
     static readonly CultureInfo Sv = CultureInfo.GetCultureInfo("sv-SE"), En = CultureInfo.GetCultureInfo("en-GB");
 
-    public static Outreach Write(Ad ad, SavedAd job, OutreachKind kind, Person to, OutreachFacts facts)
+    public static Outreach Write(Ad ad, SavedAd job, OutreachKind kind, Person to, OutreachFacts facts, DateTime? now = null)
     {
         var language = LetterPrompt.ForAd(ad.Text);
         bool sv = language == Language.Swedish;
-        var title = Regex.Replace(ad.Headline.Trim().TrimEnd('!', '.', ' '), @"\s+", " ");
+        // Without emoji, like the rocket in "Developer to a new team 🚀".
+        var title = Regex.Replace(Regex.Replace(ad.Headline, @"[\p{So}\p{Cs}\uFE0F\u200D]", " ").Trim().TrimEnd('!', '.', ' '), @"\s+", " ");
 
-        // What I tell is what the ad asks for most. The first one when it asks for none of it.
+        // What I tell is what the ad asks for most, and its title says more than the rest. The first one when it asks for none of it.
         var (proof, found) = facts.Proof.Select(p => (Proof: p, Found: p.Words.Where(w => Has(ad.Headline + "\n" + ad.Text, w)).ToList()))
-            .OrderByDescending(x => x.Found.Count).First();
+            .OrderByDescending(x => x.Found.Count + (x.Proof.Words.Any(w => Starts(ad.Headline, w)) ? 3 : 0)).First();
         // When it's not about that job, one word in the ad says little.
         if (kind == OutreachKind.Other && found.Count < 2) proof = facts.Proof[0];
         var shown = (sv ? proof.Swedish : proof.English).Trim();
@@ -84,8 +85,15 @@ public static class OutreachText
         var applied = job.MarkedAt?.ToString("d MMMM", sv ? Sv : En);
         var reference = kind == OutreachKind.Apply && ad.ApplyReference is { } r && !title.Contains(r, StringComparison.OrdinalIgnoreCase) ? $" (ref. {r})" : "";
 
+        // Applied through the form today or yesterday: "still interested" would sound odd.
+        bool justNow = kind == OutreachKind.FollowUp && job.MarkedAt > (now ?? DateTime.Now).AddDays(-2);
+
         var (subject, start, end) = (kind, sv) switch
         {
+            (OutreachKind.FollowUp, true) when justNow => ($"Min ansökan: {title}", $"Jag har precis sökt tjänsten \"{title}\" hos er och vill gärna presentera mig.",
+                $"Säg till om ni behöver något mer från mig.{attached}"),
+            (OutreachKind.FollowUp, false) when justNow => ($"My application: {title}", $"I've just applied for \"{title}\" and would like to introduce myself.",
+                $"Let me know if you need anything more from me.{attached}"),
             (OutreachKind.FollowUp, true) => ($"Min ansökan: {title}", $"Jag sökte tjänsten \"{title}\" hos er den {applied} och är fortfarande intresserad.",
                 $"Hur ser tidsplanen ut, och behöver ni något mer från mig?{attached}"),
             (OutreachKind.FollowUp, false) => ($"My application: {title}", $"I applied for \"{title}\" on {applied} and I'm still interested.",
@@ -135,6 +143,10 @@ public static class OutreachText
 
     static bool Has(string text, string word) =>
         Regex.IsMatch(text, $@"(?<![\p{{L}}\d]){Regex.Escape(word)}(?![\p{{L}}\d+#])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>"support" starts a word in "IT-supporttekniker".</summary>
+    static bool Starts(string text, string word) =>
+        Regex.IsMatch(text, $@"(?<![\p{{L}}\d]){Regex.Escape(word)}", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     static string And(List<string> words, string and) =>
         words.Count == 1 ? words[0] : $"{string.Join(", ", words.SkipLast(1))} {and} {words[^1]}";

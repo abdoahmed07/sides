@@ -16,6 +16,8 @@ builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
 builder.Services.AddSingleton<SendLoop>();
 builder.Services.AddHostedService(s => s.GetRequiredService<SendLoop>());
+builder.Services.AddSingleton<ApplyLoop>();
+builder.Services.AddHostedService(s => s.GetRequiredService<ApplyLoop>());
 var app = builder.Build();
 
 // Another site open in the browser could try to send requests here. Changes
@@ -103,6 +105,7 @@ app.MapGet("/api/state", () =>
             hidden = store.Marked(Mark.NotInterested).Count,
             mail = MailCount(),
             people = PeopleCount(),
+            auto = AutopilotApi.ToCheck(),
         },
     };
 });
@@ -560,6 +563,7 @@ async Task<(Ad? Ad, IResult? Problem)> FullAd(string id, CancellationToken ct, s
 }
 
 app.MapPeople();
+app.MapAutopilot();
 
 app.Run();
 

@@ -1,43 +1,23 @@
 "use client";
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { q } from "@/lib/app";
+import { once, useLoaded } from "@/lib/load";
 import { groupsOf, isMark, kashidas, pageLines, stretch, type LinesData, type MushafItem, type MushafLine } from "@/core/quran/mushaf";
-let textCache: Promise<string[]> | null = null;
-/** The full Uthmani text is a separate chunk, loaded only when first needed. */
-export function loadText(): Promise<string[]> {
-  textCache ??= import("../../data/quran-text.json").then((m) => m.default as unknown as string[]);
-  return textCache;
-}
 
-let linesCache: Promise<LinesData> | null = null;
+/** The full Uthmani text: a separate chunk, loaded only when first needed. */
+export const loadText = once(() => import("../../data/quran-text.json").then((m) => m.default as unknown as string[]));
 /** Where each word sits on its page: a separate chunk (about 55 KB), loaded with the text. */
-function loadLines(): Promise<LinesData> {
-  linesCache ??= import("../../data/quran-lines.json").then((m) => m.default as unknown as LinesData);
-  return linesCache;
-}
+const loadLines = once(() => import("../../data/quran-lines.json").then((m) => m.default as unknown as LinesData));
 
 export type MushafData = { text: string[]; lines: LinesData };
-let dataCache: Promise<MushafData> | null = null;
-export function loadMushaf(): Promise<MushafData> {
-  dataCache ??= Promise.all([loadText(), loadLines()]).then(([text, lines]) => ({ text, lines }));
-  dataCache.catch(() => (dataCache = null));
-  return dataCache;
-}
+export const loadMushaf = once<MushafData>(() => Promise.all([loadText(), loadLines()]).then(([text, lines]) => ({ text, lines })));
 
-/** The text and its layout, once loaded (`"error"` if they couldn't be). */
-export function useMushaf(): MushafData | null | "error" {
-  const [data, setData] = useState<MushafData | null | "error">(null);
-  useEffect(() => {
-    let live = true;
-    loadMushaf().then(
-      (d) => live && setData(d),
-      () => live && setData("error"),
-    );
-    return () => {
-      live = false;
-    };
-  }, []);
-  return data;
+/** The text and its layout, once loaded (`"error"` while they can't be). */
+export const useMushaf = () => useLoaded(loadMushaf);
+/** Only the text, once loaded. */
+export function useText(): string[] | null {
+  const text = useLoaded(loadText);
+  return text === "error" ? null : text;
 }
 
 export const toArabicDigits = (n: number) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)]);
@@ -241,7 +221,7 @@ export function MushafPage({
                   const pick = onPick ? () => onPick(it.ayah) : undefined;
                   if ("end" in it)
                     return (
-                      <span key="end" className={`ayah-num rounded-md transition-colors ${faint} ${extra} ${pick ? "cursor-pointer" : ""}`} onClick={pick}>
+                      <span key="end" id={`ayah-end-${it.ayah}`} className={`ayah-num rounded-md transition-colors ${faint} ${extra} ${pick ? "cursor-pointer" : ""}`} onClick={pick}>
                         {labels ? endMark(q.ayahOf[it.ayah]) : "\u06DD"}
                       </span>
                     );

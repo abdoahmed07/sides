@@ -1,13 +1,15 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type Ref } from "react";
+import { useMemo, useRef, useState, type Ref } from "react";
 import { isRtl, t } from "@/i18n";
 import { useLang } from "@/i18n/react";
 import { q } from "@/lib/app";
 import { useMeta, useUnits } from "@/data/hooks";
 import type { Missed } from "@/recite/missed";
 import { pickSpot, spotsIn, type Spot } from "@/recite/spot";
-import { loadText } from "./AyahText";
+import { useLoaded } from "@/lib/load";
+import { NoText } from "./AyahText";
+import { loadText } from "./Mushaf";
 import { ReciteCheck, type ReciteHandle } from "./ReciteCheck";
 
 /** /read/?test=1: the first words of a random spot in what you've memorized, and you carry on (recite/spot.ts). */
@@ -17,15 +19,12 @@ export function TestMe() {
   const units = useUnits();
   /** The words you missed last time (not known until they've loaded, and the first spot waits for them). */
   const missed = useMeta<Missed>("missed");
-  const [text, setText] = useState<string[] | null>(null);
-  useEffect(() => {
-    loadText().then(setText, () => {});
-  }, []);
+  const text = useLoaded(loadText);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [top, setTop] = useState<HTMLElement | null>(null);
   const recite = useRef<ReciteHandle>(null);
   const leave = () => (window.history.length > 1 ? router.back() : router.push("/"));
-  const spots = useMemo(() => (units && text ? spotsIn(q, text, units.flatMap((u) => u.ayahs)) : null), [units, text]);
+  const spots = useMemo(() => (units && text && text !== "error" ? spotsIn(q, text, units.flatMap((u) => u.ayahs)) : null), [units, text]);
   return (
     <div className="reader-screen fixed inset-0 z-40 flex flex-col bg-bg">
       <header className="shrink-0 border-b border-border bg-surface pt-[var(--safe-t)]">
@@ -48,6 +47,7 @@ export function TestMe() {
         </div>
       </header>
       <div className="mx-auto flex min-h-0 w-full max-w-[54rem] flex-1 flex-col px-1.5 pb-2 pt-2 sm:px-4 sm:pt-3">
+        {text === "error" && <NoText />}
         {spots && missed !== undefined && (spots.length ? <Test ref={recite} spots={spots} missed={missed ?? {}} slot={slot} top={top} onLeave={leave} /> : <p className="p-4 text-sm text-muted">{t("Nothing to test yet. Memorize a few ayahs first.")}</p>)}
       </div>
       <div ref={setSlot} className="shrink-0 border-t border-border bg-surface pb-[var(--safe-b)] empty:hidden" />

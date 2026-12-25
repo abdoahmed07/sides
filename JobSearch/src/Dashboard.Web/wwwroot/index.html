@@ -7,8 +7,7 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#0d0d10" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#f7f7f8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#06080c">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Dashboard">
@@ -17,26 +16,48 @@
 <body>
   <div class="under-clock" id="underClock"></div>
   <nav class="side" aria-label="Apps">
-    <div class="brand"><img src="icon.svg" alt="" width="26" height="26"><span>Dashboard</span></div>
     <ul id="nav">
       <li><a href="#home" data-id="home"><span class="ico" data-icon="home"></span><span class="label">Home</span><span class="badge" hidden></span></a></li>
     </ul>
-    <a class="open-out" id="openOut" href="#" target="_blank" rel="noopener" hidden>Open in its own tab ↗</a>
+    <a class="open-out" id="openOut" href="#" target="_blank" rel="noopener" hidden>Own tab ↗</a>
   </nav>
 
   <main id="views">
     <section class="view home" id="home" aria-labelledby="hello">
-      <div class="wrap">
+
+      <!-- Jarvis: the sphere, the day around it, and what we say to each other. -->
+      <div class="stage" id="stage">
         <header class="hello">
           <div>
             <p class="date" id="today"></p>
             <h1 id="hello">Hello</h1>
           </div>
-          <div class="ring" id="ring" role="img" aria-label="">
-            <svg viewBox="0 0 44 44" aria-hidden="true"><circle class="track" cx="22" cy="22" r="18"/><circle class="fill" id="ringFill" cx="22" cy="22" r="18"/></svg>
-            <span id="ringText"></span>
-          </div>
+          <button class="round" id="talkClose" type="button" aria-label="Back to my day" hidden></button>
         </header>
+
+        <div class="center">
+          <button class="core" id="core" type="button" aria-label="Talk to Jarvis" aria-describedby="coreSay">
+            <span class="core-glow" aria-hidden="true"></span>
+            <canvas id="coreGl" aria-hidden="true"></canvas>
+            <canvas id="coreRing" aria-hidden="true"></canvas>
+            <span class="core-mic" id="coreMic" aria-hidden="true"></span>
+          </button>
+          <p class="core-say" id="coreSay" role="status">Tap and talk</p>
+          <p class="core-eg" id="coreEg" aria-hidden="true"></p>
+        </div>
+
+        <div class="talk" id="talk" aria-live="polite" hidden></div>
+
+        <form class="ask" id="ask">
+          <label class="sr" for="askText">Write to Jarvis</label>
+          <textarea id="askText" rows="1" placeholder="Or write it here" autocomplete="off" enterkeyhint="send"></textarea>
+          <button class="round go-send" id="askSend" type="submit" aria-label="Send" disabled></button>
+        </form>
+      </div>
+
+      <!-- The day. -->
+      <div class="sheet" id="sheet">
+        <section class="next" id="hero" aria-live="polite" hidden></section>
 
         <aside class="install" id="install" hidden>
           <img src="icons/apple-touch-icon.png" alt="" width="44" height="44">
@@ -48,16 +69,32 @@
           <button class="close" id="installClose" type="button" aria-label="Not now">✕</button>
         </aside>
 
-        <section class="hero" id="hero" aria-live="polite"></section>
-
         <section class="block" id="todayBlock" hidden>
           <div class="block-head">
             <h2>Today</h2>
             <span class="muted" id="todayCount"></span>
           </div>
-          <div class="bar"><span id="barFill"></span></div>
           <ul class="tasks" id="tasks"></ul>
           <ul class="tasks done-list" id="doneList"></ul>
+        </section>
+
+        <section class="block study" id="studyBlock" hidden>
+          <div class="block-head">
+            <h2>Study</h2>
+            <span class="muted" id="studyLeft"></span>
+          </div>
+          <div id="study"></div>
+          <input id="studyFile" type="file" accept=".pdf,.pptx,.docx,.txt,.md" multiple hidden aria-label="Slides">
+        </section>
+
+        <section class="block" id="thoughtsBlock" hidden>
+          <div class="block-head">
+            <h2>Thoughts</h2>
+            <span class="muted" id="thoughtsCount"></span>
+          </div>
+          <ul class="thoughts" id="thoughts"></ul>
+          <p class="problem" id="signIn" hidden>I can look things up once you've signed in to Claude on your Mac. Open Terminal, type <code>claude auth login</code> and press Enter.</p>
+          <button class="link more" id="thoughtsMore" type="button" hidden></button>
         </section>
 
         <div class="grid">
@@ -75,6 +112,14 @@
           </section>
         </div>
 
+        <section class="block" id="didBlock" hidden>
+          <div class="block-head">
+            <h2>What Jarvis did</h2>
+            <button class="link" id="pause" type="button">Pause Jarvis</button>
+          </div>
+          <ul class="did" id="did"></ul>
+        </section>
+
         <p class="foot muted"><span id="updated"></span> <button class="link" id="refresh" type="button">Refresh</button></p>
       </div>
     </section>
@@ -82,6 +127,9 @@
 
   <div class="toast" id="toast" role="status" hidden><span id="toastText"></span><button class="link" id="toastUndo" type="button">Undo</button></div>
 
+  <script src="core.js"></script>
   <script src="app.js"></script>
+  <script src="jarvis.js"></script>
+  <script src="study.js"></script>
 </body>
 </html>

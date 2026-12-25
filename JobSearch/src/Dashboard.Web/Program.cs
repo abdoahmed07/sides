@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Mvc;
 using Yarp.ReverseProxy.Transforms;
 
 // The dashboard: http://localhost:5300. One window for the jobs, email, calendar
@@ -47,7 +48,8 @@ app.Use(async (ctx, next) =>
 foreach (var a in DashboardSettings.Load(DashboardHome.SettingsPath).Apps.Where(a => a.IsLocal))
 {
     var prefix = $"/apps/{a.Id}";
-    app.MapForwarder(prefix + "/{**rest}", a.Url.TrimEnd('/'), b => b.AddPathRemovePrefix(prefix));
+    var pass = app.MapForwarder(prefix + "/{**rest}", a.Url.TrimEnd('/'), b => b.AddPathRemovePrefix(prefix));
+    if (a.Kind == "jarvis") pass.WithMetadata(new RequestSizeLimitAttribute(100_000_000)); // slides can be big
 }
 
 app.MapGet("/api/apps", () =>
@@ -198,8 +200,17 @@ public static class Summary
         var ads = (await http.GetAsync($"{url}/api/ads?list=inbox", ct)).AsArray().Select(x => x!).ToList();
         var applied = (await http.GetAsync($"{url}/api/ads?list=applied", ct)).AsArray().Select(x => x!).ToList();
         var counts = state["counts"]!;
+        JsonNode? auto = null;
+        try { auto = await http.GetAsync($"{url}/api/autopilot/short", ct); }
+        catch (HttpRequestException) { /* an older Jobs app without it */ }
         return new
         {
+            // The run that applies by itself once a day.
+            auto = auto is null ? null : new
+            {
+                on = (bool?)auto["on"] == true, time = (string?)auto["time"], stopped = (string?)auto["stopped"], doneToday = (bool?)auto["doneToday"] == true,
+                ready = (int?)auto["ready"] ?? 0, held = (int?)auto["held"] ?? 0,
+            },
             open = (int)counts["inbox"]!,
             applied = (int)counts["applied"]!,
             mail = (int)counts["mail"]!,

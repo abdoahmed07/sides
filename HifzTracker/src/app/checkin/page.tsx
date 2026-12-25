@@ -111,8 +111,8 @@ export default function CheckinPage() {
 
       <Card className="space-y-4">
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <Big value={`+${week.ayahs}`} label={tp({ one: "ayah learned", other: "ayahs learned" }, week.ayahs)} sub={compare} accent />
-          <Big value={`+${week.pages}`} label={tp({ one: "whole page", other: "whole pages" }, week.pages)} />
+          <Big value={plus(week.ayahs)} label={tp({ one: "ayah learned", other: "ayahs learned" }, week.ayahs)} sub={compare} subCls={diff < 0 ? "text-muted" : "text-accent"} accent />
+          <Big value={plus(week.pages)} label={tp({ one: "whole page", other: "whole pages" }, week.pages)} />
           <Big value={`${week.revised}`} label={tp({ one: "page revised", other: "pages revised" }, week.revised)} />
           <Big value={`${week.days}/${data.studyDays}`} label={t("study days")} />
         </div>
@@ -231,14 +231,16 @@ function notes(week: Gains, before: Gains, studyDays: number, overdue: number): 
   return out;
 }
 
-function Big({ value, label, sub, accent }: { value: string; label: string; sub?: string | null; accent?: boolean }) {
+const plus = (n: number) => (n ? `+${n}` : "0");
+
+function Big({ value, label, sub, subCls = "", accent }: { value: string; label: string; sub?: string | null; subCls?: string; accent?: boolean }) {
   return (
     <div>
       <p className={`text-2xl font-semibold tabular-nums ${accent ? "text-accent" : ""}`}>
         <span dir="ltr">{value}</span>
       </p>
       <p className="text-xs text-muted">{label}</p>
-      {sub && <p className="mt-0.5 text-xs font-medium text-accent">{sub}</p>}
+      {sub && <p className={`mt-0.5 text-xs font-medium ${subCls}`}>{sub}</p>}
     </div>
   );
 }

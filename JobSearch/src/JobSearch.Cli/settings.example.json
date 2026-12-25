@@ -3,6 +3,9 @@
   // Ads below minPoints are hidden.
   "minPoints": 12,
 
+  // Autopilot also takes jobs from this many points, when nothing in the ad counts against me.
+  "applyPoints": 9,
+
   // Data/IT. Other fields have their own ids in Arbetsförmedlingen's taxonomy.
   "occupationFields": ["apaJ_2ja_LuF"],
 

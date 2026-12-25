@@ -36,17 +36,31 @@ export function useCheckins() {
   return useLiveQuery(() => repo.listCheckins(), []);
 }
 
-/** Today's local date; updates when the day changes while the app is open. */
-export function useToday() {
+/** What you began in the evening belongs to that day until this hour of the night. */
+const NIGHT_ENDS = 4;
+
+/**
+ * Today's local date; it changes when the day does while the app is open. `busy`: you're in the middle of something, so
+ * after midnight it stays the day it was until you're done.
+ */
+export function useToday(busy = false) {
   const [today, setToday] = useState(() => localToday());
   useEffect(() => {
-    const t = setInterval(() => setToday(localToday()), 60_000);
-    const onFocus = () => setToday(localToday());
-    window.addEventListener("focus", onFocus);
-    return () => {
-      clearInterval(t);
-      window.removeEventListener("focus", onFocus);
+    const look = () => {
+      if (!busy || new Date().getHours() >= NIGHT_ENDS) setToday(localToday());
     };
-  }, []);
+    // (Done with it: soon.)
+    const soon = setTimeout(look);
+    const t = setInterval(look, 60_000);
+    window.addEventListener("focus", look);
+    // (Opened again on a phone the next morning, the app may only be told that it can be seen.)
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      clearTimeout(soon);
+      clearInterval(t);
+      window.removeEventListener("focus", look);
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [busy]);
   return today;
 }

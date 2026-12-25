@@ -1,0 +1,29 @@
+fun fibonacci(n) {
+    if (n < 2) return n;
+    return fibonacci(n - 1) + fibonacci(n - 2);
+}
+print fibonacci(15);        // expect: 610
+print fibonacci;            // expect: <fn fibonacci>
+
+fun nothing() {}
+print nothing();            // expect: nil
+
+// Functions are values
+fun addOne(n) { return n + 1; }
+fun twice(f, n) { return f(f(n)); }
+print twice(addOne, 5);     // expect: 7
+
+// Each counter keeps its own count
+fun counter() {
+    var count = 0;
+    fun next() {
+        count = count + 1;
+        return count;
+    }
+    return next;
+}
+var a = counter();
+var b = counter();
+a();
+print a();                  // expect: 2
+print b();                  // expect: 1

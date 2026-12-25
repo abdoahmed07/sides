@@ -1,0 +1,11 @@
+// Only nil and false count as false. "and" and "or" give back one of their two sides.
+if (0) print "0 is true";                       // expect: 0 is true
+if ("") print "empty text is true";             // expect: empty text is true
+if (nil) print "no"; else print "nil is false"; // expect: nil is false
+print nil or "default";                         // expect: default
+print "a" and "b";                              // expect: b
+print false and nobody;                         // expect: false
+print true or nobody;                           // expect: true
+print !true == false;                           // expect: true
+print nil == false;                             // expect: false
+print 1 == "1";                                 // expect: false

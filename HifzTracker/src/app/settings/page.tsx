@@ -3,7 +3,6 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { BackupSchema } from "@/data/types";
 import { repo } from "@/data/dexie";
-import { usePlan } from "@/data/hooks";
 import { AI_ENABLED } from "@/lib/ai-client";
 import { Button, Card, Notice, PageTitle } from "@/components/ui";
 import { AccountCard, useSyncStatus } from "@/components/Account";
@@ -59,7 +58,6 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 }
 
 export default function SettingsPage() {
-  const plan = usePlan();
   const sync = useSyncStatus();
   const signedIn = sync.email !== null && sync.phase !== "signed-out";
   const theme = useSyncExternalStore(subscribeTheme, readTheme, () => "system" as Theme);
@@ -138,30 +136,6 @@ export default function SettingsPage() {
       <AccountCard />
       <InstallCard />
 
-      <Section title={tx("Your plan")} hint={tx("What you memorize, how much a day, which days, revision, travel and history.")}>
-        <div className="flex flex-wrap gap-2">
-          <Link href="/plan/">
-            <Button>{plan ? t("Edit plan") : t("Set up a plan")}</Button>
-          </Link>
-          {plan && AI_ENABLED && (
-            <Link href="/adjust/">
-              <Button>{t("Change it with the assistant")}</Button>
-            </Link>
-          )}
-          {plan && (
-            <Link href="/checkin/">
-              <Button variant="ghost">{t("Your week")}</Button>
-            </Link>
-          )}
-        </div>
-      </Section>
-
-      <Section title={tx("Guide")} hint={tx("How the app works: sabaq, sabqi and manzil, how to memorize and revise, and what each rating does.")}>
-        <Link href="/guide/">
-          <Button>{t("Open the guide")}</Button>
-        </Link>
-      </Section>
-
       <Section title={tx("Language and appearance")}>
         <LanguagePicker />
         <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t("Theme")}>
@@ -177,6 +151,12 @@ export default function SettingsPage() {
             </button>
           ))}
         </div>
+      </Section>
+
+      <Section title={tx("Guide")} hint={tx("How the app works: sabaq, sabqi and manzil, how to memorize and revise, and what each rating does.")}>
+        <Link href="/guide/">
+          <Button>{t("Open the guide")}</Button>
+        </Link>
       </Section>
 
       <Section title={tx("Your data")}>

@@ -28,20 +28,22 @@ function message(text, problem = false) {
 }
 
 function showCounts(counts) {
-  for (const [k, v] of Object.entries(counts)) $(`[data-count="${k}"]`).textContent = v || (k === "mail" || k === "people" ? "" : v);
+  for (const [k, v] of Object.entries(counts)) $(`[data-count="${k}"]`).textContent = v || (k === "mail" || k === "people" || k === "auto" ? "" : v);
 }
 
 async function load() {
   const asks = state.list === "questions";
   const people = state.list === "people";
+  const auto = state.list === "auto";
   $("#questions").hidden = !asks;
   $("#people").hidden = !people;
-  if (asks || people) {
+  $("#auto").hidden = !auto;
+  if (asks || people || auto) {
     for (const id of ["#jobBar", "#ads", "#mails", "#mailBar", "#mailSetup", "#selection"]) $(id).hidden = true;
     message("");
     if (asks) return fillJobPicker();
     api("api/state").then((s) => showCounts(s.counts), () => {});
-    return loadPeople();
+    return auto ? loadPilot() : loadPeople();
   }
   const mailTab = state.list === "mail";
   $("#jobBar").hidden = mailTab;
@@ -557,7 +559,10 @@ function openTab(list) {
   window.scrollTo(0, 0);
   load();
 }
-for (const tab of document.querySelectorAll(".tabs button")) tab.addEventListener("click", () => openTab(tab.dataset.list));
+for (const tab of document.querySelectorAll(".tabs button")) tab.addEventListener("click", () => {
+  history.replaceState(null, "", `#${tab.dataset.list}`); // so it's still open after a reload
+  openTab(tab.dataset.list);
+});
 
 $("#refresh").addEventListener("click", async () => {
   const b = $("#refresh");
@@ -580,7 +585,7 @@ $("#refresh").addEventListener("click", async () => {
 // The page opens on another list with an address like #people. The scripts after this one have to load first.
 function openFromAddress() {
   const list = location.hash.slice(1);
-  if (["people", "mail", "questions"].includes(list)) openTab(list);
+  if (list && document.querySelector(`.tabs [data-list="${CSS.escape(list)}"]`)) openTab(list);
   else load();
 }
 window.addEventListener("DOMContentLoaded", openFromAddress);

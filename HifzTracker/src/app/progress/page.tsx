@@ -37,6 +37,7 @@ export default function ProgressPage() {
   const logs = useDayLogs();
   const router = useRouter();
   const [showAllSurahs, setShowAllSurahs] = useState(false);
+  const [showAllJuz, setShowAllJuz] = useState(false);
   const [ahead, setAhead] = useState(0);
   useLang();
 
@@ -86,6 +87,7 @@ export default function ProgressPage() {
 
   const counts = statuses.slice(1).reduce<Record<string, number>>((m, s) => ((m[s] = (m[s] ?? 0) + 1), m), {});
   const surahs = showAllSurahs ? data.surahs : data.surahs.filter((s) => s.memorized > 0);
+  const juz = showAllJuz ? data.juz : data.juz.filter((j) => j.memorized > 0);
 
   return (
     <div className="space-y-4">
@@ -130,7 +132,6 @@ export default function ProgressPage() {
         <h2 className="mb-1 font-semibold">{t("Mushaf map")}</h2>
         <p className="mb-3 text-xs text-muted">
           {t("604 pages, right to left as in the mushaf (page 1 top right). Tap a page to read it.")}
-          {look && " " + t("Use Look ahead below to see it fill up.")}
         </p>
         <div
           dir="rtl"
@@ -144,13 +145,22 @@ export default function ProgressPage() {
               title={`${t("Page {n}", { n: k + 1 })}: ${t(STATUS[s].label)}`}
               aria-label={`${t("Page {n}", { n: k + 1 })}: ${t(STATUS[s].label)}`}
               onClick={() => router.push(readHref({ kind: "page", page: k + 1 }))}
-              className="aspect-[3/4] rounded-[2px]"
+              // Square on phones, so the whole mushaf and "Look ahead" fit on the screen together.
+              className="aspect-square rounded-[2px] sm:aspect-[3/4]"
               style={{ background: STATUS[s].color }}
             />
           ))}
         </div>
+        <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+          {(step ? AHEAD_KEYS : NORMAL_KEYS).map((s) => (
+            <li key={s} className="flex items-center gap-1.5">
+              <span className="h-3 w-3 rounded-sm" style={{ background: STATUS[s].color }} />
+              {step && s === "memorized" ? t("Memorized now") : t(STATUS[s].label)} {counts[s] ? `(${counts[s]})` : ""}
+            </li>
+          ))}
+        </ul>
         {look && (
-          <div className="sticky bottom-[calc(5.5rem+var(--safe-b))] z-10 mt-3 rounded-xl border border-border bg-surface-2 p-3 shadow-lg sm:bottom-4 embedded:bottom-4">
+          <div className="mt-4 rounded-xl bg-surface-2 p-3">
             <div className="flex items-baseline justify-between gap-3 text-sm">
               <label htmlFor="look-ahead" className="font-medium">
                 {t("Look ahead")}
@@ -191,14 +201,6 @@ export default function ProgressPage() {
             </p>
           </div>
         )}
-        <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-          {(step ? AHEAD_KEYS : NORMAL_KEYS).map((s) => (
-            <li key={s} className="flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded-sm" style={{ background: STATUS[s].color }} />
-              {step && s === "memorized" ? t("Memorized now") : t(STATUS[s].label)} {counts[s] ? `(${counts[s]})` : ""}
-            </li>
-          ))}
-        </ul>
       </Card>
 
       <Collection finished={logs ? finishedDates(logs).length : 0} />
@@ -209,12 +211,21 @@ export default function ProgressPage() {
       </Card>
 
       <Card>
-        <h2 className="mb-3 font-semibold">{t("By juz")}</h2>
-        <ul className="grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2">
-          {data.juz.map((j) => (
-            <Bar key={j.juz} label={t("Juz {n}", { n: j.juz })} value={j.memorized} total={j.total} />
-          ))}
-        </ul>
+        <div className="mb-3 flex items-baseline justify-between">
+          <h2 className="font-semibold">{t("By juz")}</h2>
+          <button className="text-xs text-muted underline underline-offset-2" onClick={() => setShowAllJuz((v) => !v)}>
+            {showAllJuz ? t("Only started") : t("Show all 30")}
+          </button>
+        </div>
+        {juz.length === 0 ? (
+          <p className="text-sm text-muted">{t("Nothing memorized yet.")}</p>
+        ) : (
+          <ul className="grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2">
+            {juz.map((j) => (
+              <Bar key={j.juz} label={t("Juz {n}", { n: j.juz })} value={j.memorized} total={j.total} />
+            ))}
+          </ul>
+        )}
       </Card>
 
       <Card>
@@ -277,17 +288,16 @@ function Heatmap({ heat, today }: { heat: Map<string, number>; today: string }) 
   for (let w = 0; w < weeks; w++) cols.push(Array.from({ length: 7 }, (_, d) => addDays(start, w * 7 + d)));
   const shade = (n: number) => (n === 0 ? "var(--map-none)" : `color-mix(in srgb, var(--accent) ${25 + Math.round((n / max) * 75)}%, transparent)`);
   return (
-    <div className="overflow-x-auto">
-      <div className="flex gap-[3px]" role="img" aria-label={t("Calendar heatmap of completed items over the last 26 weeks")}>
-        {cols.map((col, k) => (
-          <div key={k} className="flex flex-col gap-[3px]">
-            {col.map((d) => {
-              const n = heat.get(d) ?? 0;
-              return <span key={d} title={`${formatDate(d)}: ${t("{n} done", { n })}`} className="h-3 w-3 rounded-[3px]" style={{ background: d > end ? "transparent" : shade(n) }} />;
-            })}
-          </div>
-        ))}
-      </div>
+    // As wide as the card, so the last weeks are always in sight.
+    <div className="flex gap-[3px]" role="img" aria-label={t("Calendar heatmap of completed items over the last 26 weeks")}>
+      {cols.map((col, k) => (
+        <div key={k} className="flex min-w-0 max-w-5 flex-1 flex-col gap-[3px]">
+          {col.map((d) => {
+            const n = heat.get(d) ?? 0;
+            return <span key={d} title={`${formatDate(d)}: ${t("{n} done", { n })}`} className="aspect-square rounded-[3px]" style={{ background: d > end ? "transparent" : shade(n) }} />;
+          })}
+        </div>
+      ))}
     </div>
   );
 }

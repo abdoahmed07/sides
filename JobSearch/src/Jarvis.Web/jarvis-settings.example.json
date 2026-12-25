@@ -1,0 +1,30 @@
+{
+  // A line or two that helps when it looks things up, like which country you
+  // live in and what money to use. Nothing private.
+  "about": "",
+
+  // How many things it may look up or build in a day. The rest of your Claude
+  // plan is yours.
+  "looksPerDay": 10,
+
+  // How many minutes before an appointment the phone rings. Reminders ring
+  // at their time.
+  "ringMinutes": 60,
+
+  // One message on the Mac in the morning, with how the day looks. Only on
+  // days with something in them.
+  "morningMessage": true,
+
+  // Which Claude it uses: one for looking things up, one for building.
+  "lookModel": "sonnet",
+  "buildModel": "opus",
+  // Where the claude command is. Empty means the usual places. Sign in once
+  // in Terminal with: claude auth login
+  "claude": "",
+
+  // The other programs on this Mac.
+  "agendaUrl": "http://localhost:5319",
+  "ollamaUrl": "http://127.0.0.1:11434",
+  "model": "gemma4:12b",
+  "whisperUrl": "http://127.0.0.1:5321"
+}

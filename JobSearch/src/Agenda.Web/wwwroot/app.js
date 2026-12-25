@@ -106,7 +106,7 @@ function recentItem(a) {
   b.textContent = a.title;
   const s = document.createElement("span");
   const when = parse(a.start);
-  const from = { phone: "from your phone", picture: "from a picture", text: "from text", site: "added here" }[a.source] || "";
+  const from = { phone: "from your phone", picture: "from a picture", text: "from text", jarvis: "by Jarvis", site: "added here" }[a.source] || "";
   s.textContent = `${when.toLocaleDateString(en, { weekday: "short", day: "numeric", month: "short" })}${a.allDay ? "" : " " + hm(when)} · ${a.undone ? "undone" : from}`;
   what.append(b, s);
   li.append(what);

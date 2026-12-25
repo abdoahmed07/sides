@@ -1,0 +1,51 @@
+# Checks the Code Review app when it changes: the tests against a real PostgreSQL, the frontend
+# build, and that the Docker image starts and answers.
+name: Code Review
+
+on:
+  push:
+    branches: [main]
+    paths: ['Summer 2026/project-01-code-review/**', '.github/workflows/code-review.yml']
+  pull_request:
+    paths: ['Summer 2026/project-01-code-review/**', '.github/workflows/code-review.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres -h localhost" --health-interval 2s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: 'Summer 2026/project-01-code-review/*/package-lock.json'
+      - name: Test the backend
+        working-directory: Summer 2026/project-01-code-review/backend
+        run: |
+          npm ci
+          npm test
+      - name: Build the frontend
+        working-directory: Summer 2026/project-01-code-review/frontend
+        run: |
+          npm ci
+          npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the image with a database and ask if it works
+        working-directory: Summer 2026/project-01-code-review
+        run: |
+          docker compose up --build --detach --wait
+          curl --fail --retry 10 --retry-delay 1 --retry-all-errors http://localhost:3000/health

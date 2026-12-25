@@ -1,0 +1,14 @@
+// Text, and f"..." which is my own addition to the language
+print "a" + "b";                 // expect: ab
+print "number " + 3;             // expect: number 3
+print "two
+lines";
+// expect: two
+// expect: lines
+
+var name = "Lox";
+print f"Hello, {name}!";         // expect: Hello, Lox!
+print f"{1 + 2} is {"three"}";   // expect: 3 is three
+print f"{1}{2}";                 // expect: 12
+print f"{true} {nil}";           // expect: true nil
+print f"" == "";                 // expect: true

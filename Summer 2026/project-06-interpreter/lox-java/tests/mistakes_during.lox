@@ -1,0 +1,5 @@
+// What comes before the mistake still happens, what comes after it doesn't
+print "before";             // expect: before
+print f"line {1 + 2},
+line {nobody}";             // expect error: Undefined variable 'nobody'. [line 4]
+print "after";

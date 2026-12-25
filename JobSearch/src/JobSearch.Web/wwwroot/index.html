@@ -21,6 +21,7 @@
   <main>
     <nav class="tabs" role="tablist">
       <button role="tab" data-list="inbox" aria-selected="true">To look at <b data-count="inbox"></b></button>
+      <button role="tab" data-list="auto" aria-selected="false">Autopilot <b data-count="auto"></b></button>
       <button role="tab" data-list="people" aria-selected="false">People <b data-count="people"></b></button>
       <button role="tab" data-list="applied" aria-selected="false">Applied <b data-count="applied"></b></button>
       <button role="tab" data-list="rejected" aria-selected="false">Rejected <b data-count="rejected"></b></button>
@@ -63,6 +64,32 @@
       </ol>
       <div class="row"><code id="mSetupCmd" class="cmd"></code><button class="btn" id="mSetupCopy" type="button">Copy</button></div>
       <p class="q-hint">The password stays in your Mac's Keychain. It's never saved in a file or sent anywhere but iCloud. Then press Check email.</p>
+    </section>
+
+    <section id="auto" hidden>
+      <div class="setup">
+        <h2><span id="oDot" class="dot"></span><span id="oTitle"></span></h2>
+        <p id="oText"></p>
+        <div class="row">
+          <button class="btn primary big" id="oStart">Start</button>
+          <button class="btn" id="oStop">Stop</button>
+          <label class="o-time">Every day at <input type="time" id="oTime"></label>
+          <button class="btn" id="oShow">Show me one first</button>
+        </div>
+        <p class="q-hint" id="oStatus" role="status"></p>
+        <div id="oPicture" class="o-picture" hidden></div>
+        <p class="q-hint" id="oEmails"></p>
+        <p class="q-hint" id="oTerms">Each company gets your name, email, phone, CV, a short letter and your own answers. Your address and wished salary come from Your details, and only go when a form asks for them. Sending a form also says yes to the company's privacy policy. It says no to emails about other jobs, and it never makes up an answer.</p>
+      </div>
+      <div class="setup ask" id="oAsk" hidden>
+        <p class="q-hint" id="oLeft"></p>
+        <h2 id="oQuestion"></h2>
+        <p id="oMore"></p>
+        <div class="row" id="oAnswer"></div>
+        <p class="q-hint" id="oWhy"></p>
+        <div class="row"><button class="link" id="oLater" type="button">Ask me later</button><button class="link" id="oSkip" type="button">Skip this job</button></div>
+      </div>
+      <div id="oGroups"></div>
     </section>
 
     <section id="people" hidden>
@@ -283,5 +310,6 @@
   <script src="app.js"></script>
   <script src="mail.js"></script>
   <script src="people.js"></script>
+  <script src="autopilot.js"></script>
 </body>
 </html>

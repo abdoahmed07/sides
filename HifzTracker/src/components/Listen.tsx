@@ -30,14 +30,14 @@ const MODES: { value: Mode; label: string; hint: string }[] = [
     value: "repeat",
     label: tx("Repeat after"),
     hint: tx(
-      "Plays one ayah, then waits while you repeat it. Go on when you're ready.",
+      "Plays one ayah, then waits while you repeat it.",
     ),
   },
   {
     value: "link",
     label: tx("Link"),
     hint: tx(
-      "Plays ayah 1, then 1–2, then 1–3… so the ayahs join up. Recite along each time.",
+      "Plays 1, then 1–2, then 1–3, so the ayahs join up.",
     ),
   },
 ];
@@ -178,8 +178,9 @@ export function ListenPlayer({
     setPhase("playing");
     setError(false);
     a.play().catch((e: Error) => {
-      if (!switched || e.name !== "NotAllowedError") return failed(e);
-      // Some phones only let a player start from a tap: the one that was playing plays it instead.
+      if (!switched || e.name === "AbortError") return failed(e);
+      // The one that was playing plays it instead: some phones only let a player start from a tap,
+      // and this one is stuck if the connection was gone when it loaded the ayah.
       cur.current = 1 - cur.current;
       const b = ps[cur.current];
       b.src = playable(url);

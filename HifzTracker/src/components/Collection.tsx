@@ -1,17 +1,14 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { q } from "@/lib/app";
 import { t } from "@/i18n";
 import { AYAHS, ayahFor, collectedCount, type CollectedAyah } from "@/lib/encourage";
-import { endMark, loadText } from "@/components/Mushaf";
+import { endMark, useText } from "@/components/Mushaf";
 import { Card } from "@/components/ui";
 
 /** An ayah of the collection: its text, and its meaning in the reader's language. */
 export function EarnedAyah({ a, size = "1.3rem" }: { a: CollectedAyah; size?: string }) {
-  const [text, setText] = useState<string[] | null>(null);
-  useEffect(() => {
-    loadText().then(setText, () => {});
-  }, []);
+  const text = useText();
   if (!text) return null;
   const meaning = t(a.meaning);
   return (

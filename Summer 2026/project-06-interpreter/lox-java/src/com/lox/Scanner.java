@@ -184,7 +184,9 @@ public class Scanner {
 
                 // Recursively scan the expression inside the braces
                 Scanner inner = new Scanner(exprSource);
+                inner.line = line; // so a mistake in there gets the right line number
                 List<Token> exprTokens = inner.scanTokens();
+                line = inner.line;
                 exprTokens.remove(exprTokens.size() - 1); // drop inner EOF
                 segments.add(exprTokens);
             } else {
@@ -209,6 +211,9 @@ public class Scanner {
             tokens.add(new Token(TokenType.STRING, "\"\"", "", line));
             return;
         }
+
+        // Start with "" when it opens with an expression, so f"{1}{2}" is "12" and not 3
+        if (!(segments.get(0) instanceof String)) segments.add(0, "");
 
         // Emit: ( seg1 + seg2 + ... + segN )
         // String segments → STRING tokens

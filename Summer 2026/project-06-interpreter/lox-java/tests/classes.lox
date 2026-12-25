@@ -1,0 +1,28 @@
+class Box {
+    init(value) { this.value = value; }
+    get() { return this.value; }
+}
+var box = Box(3);
+var other = Box("other");
+print Box;                  // expect: Box
+print box;                  // expect: Box instance
+box.value = 4;
+print box.get();            // expect: 4
+print other.get();          // expect: other
+print box.init(5).value;    // expect: 5
+
+// A method remembers which object it came from
+var get = other.get;
+print get();                // expect: other
+
+// A new class can use everything from the old one, and "super" means the class above this one
+class Animal {
+    init(name) { this.name = name; }
+    speak() { return this.name + " makes a sound"; }
+}
+class Dog < Animal {
+    speak() { return super.speak() + ": woof"; }
+}
+class Puppy < Dog {}
+print Dog("Rex").speak();   // expect: Rex makes a sound: woof
+print Puppy("Bo").speak();  // expect: Bo makes a sound: woof

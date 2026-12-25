@@ -1,0 +1,18 @@
+for (var i = 0; i < 3; i = i + 1) print i;
+// expect: 0
+// expect: 1
+// expect: 2
+
+var left = 3;
+while (left > 0) left = left - 1;
+print left;         // expect: 0
+
+// Every part of a for can be left out
+fun firstOver(limit) {
+    var n = 1;
+    for (;;) {
+        n = n * 2;
+        if (n > limit) return n;
+    }
+}
+print firstOver(100); // expect: 128

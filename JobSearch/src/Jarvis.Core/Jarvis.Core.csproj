@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <!-- The events come from the calendar app, the local AI and SQLite from the job tool. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Agenda.Core\Agenda.Core.csproj" />
+    <ProjectReference Include="..\JobSearch.Core\JobSearch.Core.csproj" />
+  </ItemGroup>
+
+</Project>

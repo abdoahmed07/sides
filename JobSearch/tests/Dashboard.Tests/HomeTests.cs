@@ -171,4 +171,18 @@ public class HomeTests(DashboardFixture fx) : IClassFixture<DashboardFixture>
         Assert.Equal(HttpStatusCode.Redirect, r.StatusCode);
         Assert.Equal("/apps/calendar/", r.Headers.Location!.ToString());
     }
+
+    [Fact]
+    public async Task Shows_the_run_that_applies_by_itself_when_the_jobs_app_has_it()
+    {
+        Assert.Equal(JsonValueKind.Null, Part(await Home(), "jobs").GetProperty("data").GetProperty("auto").ValueKind); // an older one
+
+        fx.Apps.Answers["http://jobs.test/api/autopilot/short"] = """{"on":true,"started":true,"time":"08:30","stopped":null,"doneToday":false,"ready":7,"held":2,"applied":[]}""";
+        try
+        {
+            var auto = Part(await Home(), "jobs").GetProperty("data").GetProperty("auto");
+            Assert.Equal((true, "08:30", 7, 2), (auto.GetProperty("on").GetBoolean(), auto.GetProperty("time").GetString(), auto.GetProperty("ready").GetInt32(), auto.GetProperty("held").GetInt32()));
+        }
+        finally { fx.Apps.Answers.Remove("http://jobs.test/api/autopilot/short"); }
+    }
 }

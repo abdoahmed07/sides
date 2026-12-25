@@ -54,6 +54,56 @@ public class IcsTests
         Assert.All(list, e => Assert.True(e.Recurring));
     }
 
+    [Theory]
+    [InlineData(60, "TRIGGER:-PT60M")]
+    [InlineData(0, "TRIGGER:PT0S")]
+    public void An_event_can_ring(int minutes, string trigger)
+    {
+        var d = new EventDraft("Call home; now", new(2026, 12, 4, 17, 0, 0), new(2026, 12, 4, 17, 15, 0), false, RingMinutes: minutes);
+        var ics = Ics.Build(d, "ring", "Europe/Stockholm", Now);
+        var e = ics[ics.IndexOf("BEGIN:VEVENT", StringComparison.Ordinal)..ics.IndexOf("END:VEVENT", StringComparison.Ordinal)]; // in the event, not in the time zone
+        Assert.Contains(trigger, e);
+        Assert.Contains(@"DESCRIPTION:Call home\; now", e);
+        Assert.Equal(d.Start, Assert.Single(Ics.Occurrences(ics, "work", "/r.ics", null, new(2026, 12, 1), new(2026, 12, 31))).Start);
+        // Moving it keeps the ring, and it goes along with the new time.
+        Assert.Contains(trigger, Ics.Update(ics, d with { Start = new(2026, 12, 5, 10, 0, 0), End = new(2026, 12, 5, 10, 15, 0) }, "Europe/Stockholm", Now));
+        Assert.DoesNotContain("VALARM", Ics.Build(d with { AllDay = true }, "day", "Europe/Stockholm", Now));
+        Assert.DoesNotContain("VALARM", Ics.Build(d with { RingMinutes = null }, "none", "Europe/Stockholm", Now));
+    }
+
+    [Theory]
+    [InlineData("daily", "4 5 6 7 8 9 10 11 12 13 14 15 16 17")]
+    [InlineData("weekdays", "4 7 8 9 10 11 14 15 16 17")] // the 4th is a Friday
+    [InlineData("weekly", "4 11")]
+    [InlineData("monthly", "4")]
+    public void An_event_can_come_back(string repeat, string days)
+    {
+        var d = new EventDraft("Vitamins", new(2026, 12, 4, 8, 0, 0), new(2026, 12, 4, 8, 15, 0), false, RingMinutes: 0, Repeat: repeat);
+        var ics = Ics.Build(d, "again", "Europe/Stockholm", Now);
+        var list = Ics.Occurrences(ics, "home", "/a.ics", null, new(2026, 12, 1), new(2026, 12, 18));
+        Assert.Equal(days, string.Join(' ', list.Select(e => e.Start.Day)));
+        Assert.All(list, e => { Assert.True(e.Recurring); Assert.Equal(new TimeSpan(8, 0, 0), e.Start.TimeOfDay); });
+        Assert.True(ics.IndexOf("RRULE:FREQ=" + (repeat == "weekdays" ? "WEEKLY;BYDAY" : repeat.ToUpperInvariant()), StringComparison.Ordinal) < ics.IndexOf("BEGIN:VALARM", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Still_at_eight_after_the_clocks_change()
+    {
+        var d = new EventDraft("Vitamins", new(2027, 3, 26, 8, 0, 0), new(2027, 3, 26, 8, 15, 0), false, Repeat: "daily");
+        var list = Ics.Occurrences(Ics.Build(d, "dst", "Europe/Stockholm", Now), "home", "/a.ics", null, new(2027, 3, 26), new(2027, 3, 31));
+        Assert.Equal(5, list.Count);
+        Assert.All(list, e => Assert.Equal(new TimeSpan(8, 0, 0), e.Start.TimeOfDay));
+    }
+
+    [Fact]
+    public void What_cant_be_done_is_said()
+    {
+        var d = new EventDraft("X", new(2026, 12, 4, 8, 0, 0), new(2026, 12, 4, 9, 0, 0), false);
+        Assert.Null(d.Problem());
+        Assert.NotNull((d with { RingMinutes = -5 }).Problem());
+        Assert.NotNull((d with { Repeat = "hourly" }).Problem());
+    }
+
     [Fact]
     public void Updating_keeps_the_rest_of_the_event()
     {

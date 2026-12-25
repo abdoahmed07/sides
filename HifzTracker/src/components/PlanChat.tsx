@@ -26,7 +26,7 @@ const GREETING: Record<"create" | "adjust", string> = {
     "Tell me about your goal in your own words: what you'd like to memorize, where you'd like to start, how much time you have on which days, and anything you already know by heart.",
   ),
   adjust: tx(
-    "What would you like to change? For example: “I'm travelling Nov 20–27”, “make Fridays lighter”, “I want to finish before Ramadan”, “this is too fast”, or “add more revision”.",
+    "What would you like to change? For example: “I'm travelling next week”, “make Fridays lighter”, “I want to finish before Ramadan”, “this is too fast”, or “add more revision”.",
   ),
 };
 const DONE_TEXT = tx("Done: the plan is updated.");

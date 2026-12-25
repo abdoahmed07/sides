@@ -18,8 +18,9 @@ import type { MemUnit } from "@/core/srs";
 import { forecastFor, q, ramadanHint } from "@/lib/app";
 import { isRtl, t, tp, tx, westernDigits } from "@/i18n";
 import { useLang } from "@/i18n/react";
-import { Button, Card, Field, inputCls, NumberInput } from "./ui";
-import { FeasibilityNote, PreviewTable } from "./Preview";
+import { MINE } from "@/me/edition";
+import { Button, Card, Field, Icon, inputCls, NumberInput } from "./ui";
+import { FeasibilityNote, MANZIL_PRESETS, Outcome, PreviewTable, revisionLabel } from "./Preview";
 
 export function parseNumberList(text: string, min: number, max: number): number[] {
   const out = new Set<number>();
@@ -128,6 +129,9 @@ const OVERRIDE_OPTIONS = [
   { value: "rev", label: tx("Revision only") },
 ];
 
+/** Points at what's folded, and down once it's open. */
+const ARROW = "M9 5l7 7-7 7";
+
 /** One row of "More options": its current value in words; tap to open the editor under it. */
 function Setting({
   title,
@@ -149,9 +153,7 @@ function Setting({
           <span className="block text-sm font-medium">{t(title)}</span>
           <span className={`block truncate text-sm ${open ? "text-text" : "text-muted"}`}>{value}</span>
         </span>
-        <span className={`shrink-0 text-muted transition rtl:-scale-x-100 ${open ? "rotate-90" : ""}`} aria-hidden>
-          ›
-        </span>
+        <Icon d={ARROW} size="h-4 w-4" className={`text-muted transition ${open ? "rotate-90" : "rtl:rotate-180"}`} />
       </button>
       {open && <div className="space-y-3 px-4 pb-4">{children}</div>}
     </li>
@@ -168,13 +170,6 @@ const SABQI_PRESETS = [
   { value: "7", label: tx("Last 7 days") },
   { value: "10", label: tx("Last 10 days") },
   { value: "14", label: tx("Last 14 days") },
-];
-const MANZIL_PRESETS = [
-  { value: "14", label: tx("2 weeks") },
-  { value: "21", label: tx("3 weeks") },
-  { value: "30", label: tx("1 month") },
-  { value: "45", label: tx("6 weeks") },
-  { value: "60", label: tx("2 months") },
 ];
 
 /** What can keep a plan from starting, in words. */
@@ -346,6 +341,7 @@ export function PlanForm({
           ) : null}
           <p className="text-sm text-muted">
             {isRtl() ? "←" : "→"} <span className="text-text">{targetSummary}</span>
+            {!!numbers?.after.pagesLeft && <> · {tp({ one: "{n} page to memorize", other: "{n} pages to memorize" }, numbers.after.pagesLeft)}</>}
           </p>
         </Question>
 
@@ -404,16 +400,18 @@ export function PlanForm({
         </Question>
 
         <Question n={4} title={tx("Which days?")}>
-          <div className="flex flex-wrap gap-1.5">
+          {/* The week in one row. (Arabic names are too long for that: their letters, as in calendars.) */}
+          <div className="grid max-w-md grid-cols-7 gap-1">
             {WEEKDAYS.map((d) => (
               <button
                 key={d}
                 type="button"
                 aria-pressed={c.studyWeekdays.includes(d)}
+                aria-label={weekdayLabel(d, "long")}
                 onClick={() => toggleDay(d)}
-                className={`min-w-12 rounded-full border px-3 py-1.5 text-sm ${c.studyWeekdays.includes(d) ? "border-accent bg-accent text-accent-text" : "border-border text-muted"}`}
+                className={`rounded-full border py-1.5 text-[13px] ${c.studyWeekdays.includes(d) ? "border-accent bg-accent text-accent-text" : "border-border text-muted"}`}
               >
-                {weekdayLabel(d)}
+                {weekdayLabel(d, isRtl() ? "narrow" : "short")}
               </button>
             ))}
           </div>
@@ -441,12 +439,16 @@ export function PlanForm({
         )}
       </Card>
 
-      <section className="overflow-hidden rounded-2xl border border-border bg-surface">
-        <div className="px-4 pb-1 pt-4">
-          <h2 className="font-semibold">{t("More options")}</h2>
-          <p className="text-xs text-muted">{t("All optional. Tap one to change it.")}</p>
-        </div>
-        <ul className="divide-y divide-border">
+      {/* Folded for a new plan: nothing in it is needed to start. */}
+      <details open={!!current} className="group overflow-hidden rounded-2xl border border-border bg-surface">
+        <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">{t("More options")}</span>
+            <span className="block text-xs text-muted">{t("A finish date, travel, Ramadan, revision. All optional.")}</span>
+          </span>
+          <Icon d={ARROW} size="h-4 w-4" className="text-muted transition group-open:rotate-90 rtl:rotate-180 rtl:group-open:rotate-90" />
+        </summary>
+        <ul className="divide-y divide-border border-t border-border">
           <Setting
             title={tx("Finish by")}
             value={c.targetFinishDate ? formatDate(c.targetFinishDate) : t("No date")}
@@ -585,13 +587,7 @@ export function PlanForm({
 
           <Setting
             title={tx("Revision")}
-            value={t("Sabqi {s} days · Manzil every {m}", {
-              s: c.sabqiWindowDays,
-              m:
-                c.manzilCycleDays === 30
-                  ? t("month")
-                  : t(MANZIL_PRESETS.find((x) => +x.value === c.manzilCycleDays)?.label ?? tp({ one: "{n} day", other: "{n} days" }, c.manzilCycleDays)),
-            })}
+            value={revisionLabel(c.sabqiWindowDays, c.manzilCycleDays)}
             open={openRow === "revision"}
             onToggle={() => toggleRow("revision")}
           >
@@ -656,44 +652,58 @@ export function PlanForm({
             </div>
           </Setting>
         </ul>
-      </section>
+      </details>
 
-      <Card className="space-y-3">
-        <h2 className="font-semibold">{current ? (changed ? t("What changes") : t("Your plan")) : t("Your plan at a glance")}</h2>
-        {!validation.success && (
-          <p className="text-sm text-danger">{validation.error.issues.map((i) => t(WRONG[i.path[0]] ?? "Please check the numbers.")).join(" ")}</p>
-        )}
-        {current && changed && validation.success && (
-          <ul className="list-disc space-y-0.5 ps-5 text-sm">
-            {describeChanges(current, c, [], q).map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        )}
-        {numbers && (
-          <>
-            {/* Nothing changed yet: an overview of the plan instead of "stays the same". */}
-            <PreviewTable before={changed ? numbers.before : null} after={numbers.after} />
-            <FeasibilityNote k={numbers.after} />
-          </>
-        )}
-        <Button
-          variant="primary"
-          className="w-full"
-          disabled={!validation.success || saving || !changed}
-          onClick={async () => {
-            setSaving(true);
-            try {
-              await onSave(c);
-            } finally {
-              setSaving(false);
-            }
-          }}
+      {current && numbers && (
+        <Card className="space-y-3">
+          <h2 className="font-semibold">{changed ? t("What changes") : t("Your plan")}</h2>
+          {changed && (
+            <ul className="list-disc space-y-0.5 ps-5 text-sm">
+              {describeChanges(current, c, [], q).map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          )}
+          {/* Nothing changed yet: an overview of the plan instead of "stays the same". */}
+          <PreviewTable results before={changed ? numbers.before : null} after={numbers.after} />
+          {changed && <p className="text-xs text-muted">{t("Changes apply from today onwards. Past days are never rewritten.")}</p>}
+        </Card>
+      )}
+      {numbers && <FeasibilityNote k={numbers.after} />}
+
+      {/* What the plan comes to, and the button for it: in sight all the way down the form, above the tab bar on phones. */}
+      {changed && (
+        <div
+          className={`sticky z-20 flex items-center gap-3 rounded-2xl border border-border bg-surface p-2.5 ps-4 shadow-lg after:absolute after:inset-x-0 after:top-full after:mt-px after:h-4 after:bg-bg ${
+            MINE ? "bottom-[calc(.75rem+var(--safe-b))]" : "bottom-[calc(4.6rem+var(--safe-b))] sm:bottom-4 embedded:bottom-4"
+          }`}
         >
-          {saving ? t("Saving…") : changed ? saveLabel : t("No changes yet")}
-        </Button>
-        <p className="text-xs text-muted">{t("Changes apply from today onwards. Past days are never rewritten.")}</p>
-      </Card>
+          <p className="min-w-0 flex-1 text-sm" aria-live="polite">
+            {numbers ? (
+              <Outcome k={numbers.after} />
+            ) : (
+              <span className="text-danger">
+                {validation.error?.issues.map((i) => t(WRONG[i.path[0]] ?? "Please check the numbers.")).join(" ")}
+              </span>
+            )}
+          </p>
+          <Button
+            variant="primary"
+            className="min-h-11 shrink-0"
+            disabled={!validation.success || saving}
+            onClick={async () => {
+              setSaving(true);
+              try {
+                await onSave(c);
+              } finally {
+                setSaving(false);
+              }
+            }}
+          >
+            {saving ? t("Saving…") : saveLabel}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

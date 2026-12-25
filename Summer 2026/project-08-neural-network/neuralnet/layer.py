@@ -75,12 +75,13 @@ class Layer:
 
         Chain rule:
             dZ = dA * activation'(Z)     (element-wise)
-            dW = X.T @ dZ / batch_size   (averaged over the batch)
-            db = sum(dZ) / batch_size
+            dW = X.T @ dZ
+            db = sum(dZ)
             dX = dZ @ W.T               (for the previous layer)
-        """
-        batch_size = self._cache_X.shape[0]
 
+        The loss gradient is already divided by batch_size (see loss.py), so these sums
+        are averages over the batch. Dividing here too would make every step too small.
+        """
         if self.activation == "relu":
             dZ = dA * relu_derivative(self._cache_Z)
         elif self.activation == "sigmoid":
@@ -92,9 +93,8 @@ class Layer:
         else:
             raise ValueError(f"Unknown activation: {self.activation}")
 
-        # Gradients — I average over the batch to make the learning rate batch-size independent
-        self.dW = self._cache_X.T @ dZ / batch_size
-        self.db = np.sum(dZ, axis=0, keepdims=True) / batch_size
+        self.dW = self._cache_X.T @ dZ
+        self.db = np.sum(dZ, axis=0, keepdims=True)
 
         # Gradient for the previous layer
         dX = dZ @ self.W.T

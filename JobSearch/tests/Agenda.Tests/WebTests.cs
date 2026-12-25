@@ -124,6 +124,55 @@ public class WebTests(WebFixture web) : IClassFixture<WebFixture>
     }
 
     [Fact]
+    public async Task What_isnt_happening_comes_out_and_can_come_back()
+    {
+        var c = Client();
+        var start = new DateTime(2027, 5, 3, 9, 0, 0);
+        var e = await (await c.PostAsJsonAsync("/api/events", new { calendarId = "work", title = "Haircut", start, end = start.AddHours(1), allDay = false, source = "jarvis", ringMinutes = 60 }))
+            .Content.ReadFromJsonAsync<EventItem>(Json);
+        Assert.Contains((await c.GetFromJsonAsync<JsonElement>("/api/state")).GetProperty("recent").EnumerateArray(), a => a.GetProperty("source").GetString() == "jarvis");
+
+        var r = await c.PostAsJsonAsync("/api/events/remove", new { e!.CalendarId, e.Href, e.Uid, e.Title, start, end = start.AddHours(1) });
+        var id = (await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt64();
+        Assert.DoesNotContain(web.Connector.Cal.Events, x => x.Uid == e.Uid);
+        // It isn't something I did, so it doesn't count as done.
+        Assert.DoesNotContain("Haircut", await c.GetStringAsync("/api/done?since=2020-01-01T00:00:00"));
+
+        (await c.PostAsync($"/api/done/{id}/undo", null)).EnsureSuccessStatusCode();
+        Assert.Contains(web.Connector.Cal.Events, x => x.Uid == e.Uid);
+    }
+
+    [Fact]
+    public async Task A_repeat_it_doesnt_know_gets_a_plain_answer()
+    {
+        var start = new DateTime(2027, 5, 3, 9, 0, 0);
+        var r = await Client().PostAsJsonAsync("/api/events", new { calendarId = "work", title = "X", start, end = start.AddHours(1), repeat = "hourly" });
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+    }
+
+    [Fact]
+    public void An_older_file_still_opens()
+    {
+        var path = Path.Combine(web.Home, "old.db");
+        using (var db = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={path}"))
+        {
+            db.Open();
+            var cmd = db.CreateCommand();
+            cmd.CommandText = """
+                CREATE TABLE done (id INTEGER PRIMARY KEY AUTOINCREMENT, calendar_id TEXT NOT NULL, href TEXT NOT NULL, title TEXT NOT NULL, start TEXT NOT NULL,
+                    all_day INTEGER NOT NULL, ics TEXT NOT NULL, done_at TEXT NOT NULL, undone INTEGER NOT NULL DEFAULT 0);
+                INSERT INTO done (calendar_id, href, title, start, all_day, ics, done_at) VALUES ('home', '/x.ics', 'Gym', '2026-12-20T18:00:00', 0, 'BEGIN', '2026-12-20T19:00:00');
+                """;
+            cmd.ExecuteNonQuery();
+        }
+        for (var i = 0; i < 2; i++)
+        {
+            using var store = AgendaStore.OpenFile(path);
+            Assert.Equal("Gym", Assert.Single(store.DoneSince(new(2026, 12, 1))).Title);
+        }
+    }
+
+    [Fact]
     public async Task Added_events_show_up_lately_and_can_be_undone()
     {
         var c = Client();

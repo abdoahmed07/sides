@@ -16,3 +16,8 @@ add_executable(raytracer
 )
 
 target_include_directories(raytracer PRIVATE src)
+
+# Tests: ctest --test-dir build --output-on-failure
+enable_testing()
+add_executable(tests tests/tests.cpp)
+add_test(NAME tests COMMAND tests)

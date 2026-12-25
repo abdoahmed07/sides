@@ -1,0 +1,59 @@
+# Runs the tests of the smaller projects when one of them changes. On macOS, because that is where
+# they were written. Hifz Tracker, Kent and Streak are tested when they go online
+# (deploy-pages.yml), and Code Review has a file of its own.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Airplane-simulator/**'
+      - 'Summer 2026/project-04-ray-tracer/**'
+      - 'Summer 2026/project-06-interpreter/**'
+      - 'Summer 2026/project-07-packet-analyser/**'
+      - 'Summer 2026/project-08-neural-network/**'
+      - '.github/workflows/tests.yml'
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      # "not cancelled" runs every project, also when one before it failed
+      - name: Airport Simulator
+        if: ${{ !cancelled() }}
+        working-directory: Airplane-simulator
+        run: make test
+      - name: Packet Analyser
+        if: ${{ !cancelled() }}
+        working-directory: Summer 2026/project-07-packet-analyser
+        run: make test
+      - name: Lox
+        if: ${{ !cancelled() }}
+        working-directory: Summer 2026/project-06-interpreter/lox-java
+        run: ./test.sh
+      - name: Ray Tracer
+        if: ${{ !cancelled() }}
+        working-directory: Summer 2026/project-04-ray-tracer
+        run: |
+          cmake -B build
+          cmake --build build
+          ctest --test-dir build --output-on-failure
+      - name: Neural Network
+        if: ${{ !cancelled() }}
+        working-directory: Summer 2026/project-08-neural-network
+        run: |
+          pip install numpy
+          python -m unittest discover tests

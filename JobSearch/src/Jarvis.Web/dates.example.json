@@ -1,0 +1,12 @@
+[
+  // Dates you mustn't miss. Ask Jarvis "when are my exams?" and it offers to
+  // put the ring times in your calendar. This one is only an example.
+  // {
+  //   "title": "Sign up for the exams",
+  //   "from": "2030-02-11",
+  //   "to": "2030-02-21",
+  //   "url": "https://example.com",
+  //   "note": "It takes a minute.",
+  //   "ring": ["2030-02-11T09:00", "2030-02-20T09:00"]
+  // }
+]

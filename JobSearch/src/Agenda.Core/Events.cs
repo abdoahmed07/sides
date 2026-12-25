@@ -18,10 +18,21 @@ public sealed record EventItem(
 /// <summary>
 /// What I fill in, or what the AI found: a new event or the changes to one.
 /// Expires is for an ID card, passport or the like running out: it gets reminders well before.
+/// RingMinutes makes the phone ring that long before the start, 0 is right at the start.
+/// Repeat is one of the words in RepeatRules.
 /// </summary>
 public sealed record EventDraft(string Title, DateTime Start, DateTime End, bool AllDay, string? Location = null, string? Notes = null,
-    bool Expires = false)
+    bool Expires = false, int? RingMinutes = null, string? Repeat = null)
 {
+    public static readonly Dictionary<string, string> RepeatRules = new()
+    {
+        ["daily"] = "FREQ=DAILY",
+        ["weekdays"] = "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR",
+        ["weekly"] = "FREQ=WEEKLY",
+        ["monthly"] = "FREQ=MONTHLY",
+        ["yearly"] = "FREQ=YEARLY",
+    };
+
     /// <summary>Days before an expiry date to be reminded, at 9 in the morning: 3 months, 1 month and 1 week.</summary>
     public static readonly int[] ExpiryReminderDays = [90, 30, 7];
 
@@ -29,6 +40,8 @@ public sealed record EventDraft(string Title, DateTime Start, DateTime End, bool
     public string? Problem() =>
         string.IsNullOrWhiteSpace(Title) ? "The event needs a title."
         : End < Start ? "The event ends before it starts."
+        : RingMinutes is < 0 or > 20160 ? "It can ring at most two weeks before."
+        : Repeat is not null && !RepeatRules.ContainsKey(Repeat) ? "I can't repeat it like that."
         : null;
 }
 
@@ -110,6 +123,9 @@ public static class Ics
         }
         cal.Events.Add(e);
         var text = new CalendarSerializer().SerializeToString(cal) ?? "";
+        // The repeat rule goes in before the alarms: an event's own lines come first.
+        if (d.Repeat is { } r && EventDraft.RepeatRules.TryGetValue(r, out var rule)) text = Into(text, $"RRULE:{rule}\r\n");
+        if (d.RingMinutes is { } m && !d.AllDay) text = Into(text, Alarm(d.Title.Trim(), m == 0 ? "PT0S" : $"-PT{m}M"));
         return d.Expires ? WithAlarms(text, d.Title.Trim()) : text;
     }
 
@@ -117,15 +133,17 @@ public static class Ics
     /// Adds the expiry reminders. They go in the event itself, so the phone and the Mac
     /// both remind me. Each is at 9:00, N days before the all-day event's midnight start.
     /// </summary>
-    static string WithAlarms(string ics, string title)
+    static string WithAlarms(string ics, string title) =>
+        Into(ics, string.Concat(EventDraft.ExpiryReminderDays.Select(days => Alarm(title, $"-P{days - 1}DT15H"))));
+
+    static string Alarm(string title, string trigger) =>
+        $"BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:{Escape(title)}\r\nTRIGGER:{trigger}\r\nEND:VALARM\r\n";
+
+    /// <summary>Puts lines at the end of the event itself.</summary>
+    static string Into(string ics, string lines)
     {
-        var alarms = string.Concat(EventDraft.ExpiryReminderDays.Select(days =>
-            "BEGIN:VALARM\r\nACTION:DISPLAY\r\n" +
-            $"DESCRIPTION:{Escape(title)}\r\n" +
-            $"TRIGGER:-P{days - 1}DT15H\r\n" +
-            "END:VALARM\r\n"));
         var at = ics.LastIndexOf("END:VEVENT", StringComparison.Ordinal);
-        return at < 0 ? ics : ics.Insert(at, alarms);
+        return at < 0 ? ics : ics.Insert(at, lines);
     }
 
     static string Escape(string s) => s.Replace("\\", "\\\\").Replace(";", "\\;").Replace(",", "\\,").Replace("\n", "\\n");
@@ -157,6 +175,7 @@ public static class Ics
             e.DtStart = new CalDateTime(d.Start, timeZone);
             e.DtEnd = new CalDateTime(d.End <= d.Start ? d.Start.AddHours(1) : d.End, timeZone);
         }
-        return new CalendarSerializer().SerializeToString(cal) ?? "";
+        // "Right at the start" comes out as zero days. The phone's own way to write it is zero seconds.
+        return (new CalendarSerializer().SerializeToString(cal) ?? "").Replace("TRIGGER:P0D\r\n", "TRIGGER:PT0S\r\n");
     }
 }

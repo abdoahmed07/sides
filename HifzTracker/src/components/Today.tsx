@@ -19,9 +19,9 @@ import { AccountCard, SignInNudge } from "./Account";
 import { Sheet } from "./AyahText";
 import { TellDashboard } from "./Dashboard";
 import { DoneCard, Party } from "./DayDone";
-import { Rich } from "./Language";
 import { ManzilRound } from "./ManzilRound";
 import { MissedDays } from "./MissedDays";
+import { loadMushaf } from "./Mushaf";
 import { How, KIND, ratingColor, ratingLabel, Session } from "./Session";
 import { Card, EYEBROW, GreenCard, Icon, MIC } from "./ui";
 
@@ -44,22 +44,31 @@ const WHITE = "flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg
  * links to the other pages itself.
  */
 export function Today() {
-  const today = useToday();
+  /** The part that's open. It's in the link, so the phone's back button closes it, and back from Recite opens it. */
+  const open = useSearchParams().get("part");
+  const [party, setParty] = useState(false);
+  const today = useToday(!!open || party);
   const plan = usePlan();
   const log = useDayLog(today);
   const units = useUnits();
   const logs = useDayLogs();
   const weekSeen = useMeta<string>("weekSeen");
-  const [party, setParty] = useState(false);
   const [furtherOpen, setFurtherOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  /** The part that's open. It's in the link, so the phone's back button closes it, and back from Recite opens it. */
-  const open = useSearchParams().get("part");
   useLang();
 
   useEffect(() => {
     if (plan) ensureDayLog(today);
   }, [plan, today]);
+  const started = !!plan;
+  useEffect(() => {
+    if (!started) return;
+    // Your progress lives in this browser: it's asked to keep it, also when the phone runs short of room. (Firefox would bother you with a question.)
+    if (!/firefox/i.test(navigator.userAgent)) void navigator.storage?.persist?.().catch(() => {});
+    // Pages then open at once, also without a connection: their text is fetched when this screen is up.
+    const soon = setTimeout(() => void loadMushaf().catch(() => {}), 2000);
+    return () => clearTimeout(soon);
+  }, [started]);
 
   const forecast = useMemo(() => (plan && units ? forecastFor(plan.config, units, today) : null), [plan, units, today]);
   const streak = useMemo(() => (logs ? streaks(plan?.config ?? null, activeDatesOf(logs), today).current : 0), [logs, plan, today]);
@@ -182,8 +191,6 @@ export function Today() {
         )}
       </header>
 
-      <MissedDays config={config} logs={logs ?? []} units={units ?? []} today={today} />
-
       {/* The card at the top: what's left today and a button to start, or the day done. */}
       {!log ? (
         // The day is being made (the account's newest progress is looked up first).
@@ -213,6 +220,9 @@ export function Today() {
       ) : (
         done && <DoneCard {...done} onShow={() => setParty(true)} />
       )}
+
+      {/* After days away: how to go on. (Under the card, so Start is where it always is.) */}
+      <MissedDays config={config} logs={logs ?? []} units={units ?? []} today={today} />
 
       {!MINE && (logs?.length ?? 0) >= 2 && <SignInNudge />}
 
@@ -355,7 +365,7 @@ export function Today() {
       )}
 
       {/* How it's going. */}
-      <section className="grid grid-cols-3 gap-2">
+      <section className="grid grid-cols-[1fr_1fr_1.3fr] gap-2 sm:grid-cols-3">
         <Stat value={streak} label={tp({ one: "day streak", other: "day streak" }, streak)} />
         {/* Ayahs until the first whole page, so the first days already show something. */}
         {total && total.fullPages > 0 ? (
@@ -410,6 +420,13 @@ export function Today() {
 
 /* ---------------- no plan yet ---------------- */
 
+/** What the app does, for somebody who has just opened it. */
+const WHAT = [
+  { d: KIND.sabaq.d, title: tx("New ayahs each day"), text: tx("As many as you like, on the days you choose.") },
+  { d: KIND.sabqi.d, title: tx("Revision in time"), text: tx("The pages you know come back before you forget them.") },
+  { d: MIC, title: tx("It listens while you recite"), text: tx("And marks the words you get wrong.") },
+];
+
 function Welcome() {
   useLang();
   return (
@@ -426,7 +443,7 @@ function Welcome() {
           {AI_ENABLED && (
             <Link
               href="/onboarding/"
-              className="flex h-12 items-center justify-center rounded-2xl text-[15px] font-semibold ring-1 ring-inset ring-white/40 transition hover:bg-white/10"
+              className="flex min-h-12 items-center justify-center rounded-2xl px-3 py-2 text-center text-[15px] font-semibold ring-1 ring-inset ring-white/40 transition hover:bg-white/10"
             >
               {t("Describe your goal to the assistant")}
             </Link>
@@ -436,21 +453,45 @@ function Welcome() {
       {MINE ? (
         <AccountCard />
       ) : (
-        <Card className="space-y-3">
-          <p className="text-sm leading-relaxed text-muted">
-            <Rich
-              text={t(
-                "Each study day has three parts: **sabaq** (new material), **sabqi** (what you learned in the last week) and **manzil** (a rotating slice of everything older). The plan adapts as you go. [Read the guide](/guide/)",
-              )}
-            />
-          </p>
-          <SignInNudge newUser />
-          {!AI_ENABLED && (
-            <p className="text-xs text-muted">
-              {t("AI planning is available when you run the app on your computer. Everything else works here. You can also import a backup in Settings.")}
-            </p>
-          )}
-        </Card>
+        <>
+          <Card>
+            <ul className="space-y-4">
+              {WHAT.map((w) => (
+                <li key={w.title} className="flex items-center gap-3">
+                  <Badge>
+                    <Icon d={w.d} size={SMALL} />
+                  </Badge>
+                  <span className="min-w-0">
+                    <span className="block text-[15px] font-semibold">{t(w.title)}</span>
+                    <span className="block text-sm text-muted">{t(w.text)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <Link href="/guide/" className="mt-4 block border-t border-border pt-3 text-center text-sm font-medium text-accent">
+              {t("How it works")}
+            </Link>
+          </Card>
+          {/* For somebody who only wants to read, listen or recite. */}
+          <Link href="/read/" className={ROW}>
+            <Badge>
+              <Icon d={BOOK} size={SMALL} />
+            </Badge>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-semibold">{t("Open the Quran")}</span>
+              <span className="block text-sm text-muted">{t("Read, listen or recite, without a plan.")}</span>
+            </span>
+            <Chevron />
+          </Link>
+          <div className="space-y-3 px-1">
+            <SignInNudge newUser />
+            {!AI_ENABLED && (
+              <p className="text-xs text-muted">
+                {t("AI planning is available when you run the app on your computer. Everything else works here. You can also import a backup in Settings.")}
+              </p>
+            )}
+          </div>
+        </>
       )}
     </div>
   );

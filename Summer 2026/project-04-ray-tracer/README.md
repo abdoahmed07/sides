@@ -20,6 +20,14 @@ cmake -B build && cmake --build build
 open output.ppm
 ```
 
+## Tests
+
+```bash
+ctest --test-dir build --output-on-failure
+```
+
+They check the vector math, how rays hit spheres, what mirrors, glass and matte surfaces do with a ray, the camera, and one tiny picture of a red ball.
+
 ## How it works
 
 For every pixel on the screen, the renderer shoots multiple rays from the camera into the scene. When a ray hits a sphere it bounces off according to that sphere's material, and the process repeats until the ray either escapes to the sky (giving it a color) or bounces too many times. The final pixel color is the average of all those ray samples.

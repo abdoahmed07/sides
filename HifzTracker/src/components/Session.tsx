@@ -145,7 +145,7 @@ export function Session({
             {reciteHref && (
               <Link
                 href={reciteHref}
-                className="flex h-9 items-center gap-1.5 rounded-full bg-accent-soft px-3.5 text-sm font-medium text-accent transition active:scale-[.97]"
+                className="flex h-9 items-center gap-1.5 rounded-full bg-accent-soft px-3 text-sm font-medium text-accent transition active:scale-[.97]"
               >
                 <Icon d={MIC} size="h-[18px] w-[18px]" />
                 {t("Recite")}
@@ -169,7 +169,8 @@ export function Session({
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5">
+      {/* (The padding for scrolling: the text opens at today's ayahs, with a little of what's before them in sight.) */}
+      <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 ${listening ? "" : "scroll-pb-6 scroll-pt-28"}`}>
         <div className="mx-auto max-w-xl">{listening ? <ListenPlayer indices={ayahs} slot={slot} /> : <AyahText indices={ayahs} hidden={hidden} />}</div>
       </div>
 
@@ -238,7 +239,7 @@ function Toggle({ on, onClick, d, children }: { on: boolean; onClick: () => void
     <button
       onClick={onClick}
       aria-pressed={on}
-      className={`flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition ${on ? "bg-accent text-accent-text" : "bg-surface-2 text-text"}`}
+      className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium transition ${on ? "bg-accent text-accent-text" : "bg-surface-2 text-text"}`}
     >
       <Icon d={d} size="h-[18px] w-[18px]" />
       {children}

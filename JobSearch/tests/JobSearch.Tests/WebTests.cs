@@ -32,7 +32,7 @@ public sealed class WebFixture : IDisposable
             var h = new JobSearch.Core.Mail.MailHeader("INBOX", 1, "<m1>", "Anna", "no-reply@teamtailor.com", null, "Intervju", DateTime.Now, false);
             mails.Add(h, "Vi vill träffa dig.", null, new JobSearch.Core.Mail.MailSort(JobSearch.Core.Mail.MailKind.Interview, "They want to meet."), DateTime.Now);
         }
-        Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseSetting("InboxUrl", "").UseSetting("SendEvery", "0"));
+        Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseSetting("InboxUrl", "").UseSetting("SendEvery", "0").UseSetting("ApplyEvery", "0"));
     }
 
     static ScoredAd Ad(string id, int points) => new(
@@ -47,7 +47,12 @@ public sealed class WebFixture : IDisposable
     }
 }
 
-public class WebTests(WebFixture web) : IClassFixture<WebFixture>
+/// <summary>The website reads JOBSEARCH_HOME once, so there can only be one of it in a run.</summary>
+[CollectionDefinition("web")]
+public sealed class WebCollection : ICollectionFixture<WebFixture>;
+
+[Collection("web")]
+public class WebTests(WebFixture web)
 {
     record AdDto(string Id, int Points, string Mark);
 

@@ -9,7 +9,7 @@ A website on my Mac that shows me the new job ads that fit me, helps me apply, w
      https://ericsson-ab.contactrh.com/jobs/9669/44600481
 ```
 
-It has four parts: finding jobs, applying (cover letters and a form filler), emails to the people behind the jobs, and an email watcher that spots interview invites. Nothing goes out before I press send, unless I turn that on for the emails to people.
+It has four parts: finding jobs, applying (by itself once a day, or with cover letters and a form filler), emails to the people behind the jobs, and an email watcher that spots interview invites. Nothing goes out before I press send, unless I turn that on for the emails to people, or press Start under Autopilot.
 
 ## Running it
 
@@ -72,6 +72,22 @@ The letter writer sits behind one interface (`ILetterWriter`), so a paid model c
 
 After the letter it also writes a short answer (two to four sentences) for forms that ask why I want the job. Copy letter copies both: the letter as plain text for pasting by hand, and an HTML copy that carries the short answer for the Fill form button.
 
+### Autopilot
+
+The Autopilot tab applies for jobs by itself once a day, from the day I press Start. For now it only does companies that use Teamtailor, since their forms all work the same way. The other jobs stay in the list for me.
+
+It takes the jobs on my list, and IT jobs with a few points less (`applyPoints` in the settings, 9) when nothing in the ad counts against me. Those ads just say little about what they work with.
+
+- **What a company gets:** my name, email, phone and CV, a short letter of set sentences (like the emails under People, no AI), and my own answers. The letter and the CV follow the ad's language. Sending a form also says yes to the company's privacy policy. It says no to emails about other jobs and to text messages.
+- **A company's own questions** are shown to me one at a time. I answer each once, and a job only goes when everything it has to know has my answer. It never guesses. Common ones are recognised when they're asked in other words, or as a list: the right to work in Sweden, languages, a driving licence, living near Stockholm or Göteborg, working from the office, and the day I can start. Those are under "Your usual answers", where I can change them.
+- **What it knows by itself:** where it found the ad, and my wished salary and address from "Your details". The address only goes when a form can't be sent without it.
+- **When it goes:** every day at 08:30, or another time I pick. At most 10 a day, three minutes apart, and one a day and two a week to one company. The same job listed twice goes once. What closes within a week goes first, then the best points. If the Mac was asleep, it goes when it wakes up.
+- **What it leaves to me:** ads that ask for more than three years, senior titles, titles for other work than IT, thesis projects, work for people with their own company, forms with something it doesn't know, and every form with a robot check. It never tries to get past one, and never hides that it's a program.
+- **If something is unclear**, like no thank-you page, or if two forms in a row say no, it stops, sends a notification and waits until I've had a look. What was sent is kept, with a picture of the form and of the page after it.
+- **"Show me one first"** fills in a form and shows a picture of it, without adding the CV and without sending it.
+
+It drives a headless Chromium that's already on the Mac. If it can't find one, put the path in `settings.json` as `"browserPath"`.
+
 ### People
 
 The People tab has an email ready for each person an ad names, so I reach someone and not only a form. One click on Send sends them all, one at a time, from my own iCloud address.
@@ -116,12 +132,12 @@ To try it without sending anything, put `"sendToFolder": "/some/folder"` in `set
 | Site | What it has | How it's read |
 |---|---|---|
 | Platsbanken | All IT ads, and the tech jobs among the technical ones | Arbetsförmedlingen's open data |
-| Company sites | Jobs from about 370 companies, many never on Platsbanken | The open job lists that Teamtailor, Ashby, Greenhouse and Lever give for each company |
+| Company sites | Jobs from about 600 companies, many never on Platsbanken | The open job lists that Teamtailor, Ashby, Greenhouse and Lever give for each company |
 | Other Swedish sites | The Hub, Ingenjörsjobb, Studentjob, Ledigajobb and more | JobAd Links, also Arbetsförmedlingen's open data |
 | [Himalayas](https://himalayas.app/api) and [Jobicy](https://jobicy.com) | Remote jobs | Their free APIs |
 | LinkedIn and Indeed | What my job alerts there find | The alert emails they send me |
 
-- **Company sites:** most are found by themselves, from where ads on Platsbanken say to apply. The rest are in `companySites` in the settings. To add one, look at the address of its job page: `jobs.ashbyhq.com/legora` is `"ashby:legora"`, `job-boards.greenhouse.io/yubico` is `"greenhouse:yubico"`, `jobs.lever.co/netlight` is `"lever:netlight"`, and a Teamtailor site is `"teamtailor:"` and its whole address. They have every kind of job, so only the tech ones are kept.
+- **Company sites:** most are found by themselves, from where ads on Platsbanken say to apply. 244 more come from Arbetsförmedlingen's archive of old ads and are in `career-sites.txt`. The rest are in `companySites` in the settings. To add one, look at the address of its job page: `jobs.ashbyhq.com/legora` is `"ashby:legora"`, `job-boards.greenhouse.io/yubico` is `"greenhouse:yubico"`, `jobs.lever.co/netlight` is `"lever:netlight"`, and a Teamtailor site is `"teamtailor:"` and its whole address. They have every kind of job, so only the tech ones are kept.
 - **LinkedIn and Indeed** don't let programs read their sites, so the tool doesn't. It needs job alerts by email, set up once on each site. It knows the layout of LinkedIn's alerts and Indeed's emails with one job. The local AI reads any other layout, and a job only counts if its title is in the email word for word. A LinkedIn job only comes with its title, company and place, so it gets a few points for being a tech job, and the ad itself is one click away.
 - **Not read:** company sites whose robots.txt says no, like Volvo Cars, Scania and Ericsson. A LinkedIn alert covers those too.
 - **The same job on two sites** shows once. It's the same when both links have the same job number, or when the title, company and place match.
@@ -233,9 +249,10 @@ scripts/install-hifz.sh
 
 Home is built around today:
 
-- **On top, the one thing that matters most right now**, in a big orange card: something happening within the hour, then a job whose last day is today, then important email, then Hifz, then the rest of today. Done, Open and Skip are right on it.
-- **Today:** everything due today with a round ✓ to tick it off: today's events, important email, jobs that close today or tomorrow (✕ for not interested), and Hifz. Each tick has Undo. A ring and a bar show how much is done.
-- **What I did:** ticked events, emails dealt with, jobs applied for today and Hifz show as done, with the time. While things are left, the card says "So far: you applied for 1 job and did your Hifz". When everything is ticked, it turns green, sums up the day and tells me what's tomorrow, with a small burst of confetti (not with reduced motion).
+- **On top, Jarvis** (see below): a sphere of light to tap and talk to. The ring around it is the day, with noon at the top and midnight at the bottom: what's in the calendar lies on it, and a dot shows what time it is. On a computer this side stays put while the day scrolls next to it.
+- **Then the one thing that matters most right now**: something happening within the hour, then a job whose last day is today, then important email, then Hifz, then the rest of today. Done, Open and Skip are right on it.
+- **Today:** everything due today with a round ✓ to tick it off: today's events, important email, jobs that close today or tomorrow (✕ for not interested), and Hifz. Each tick has Undo, and the heading says how much is done.
+- **What I did:** ticked events, emails dealt with, jobs applied for today and Hifz show as done, with the time. While things are left, the card says "So far: you applied for 1 job and did your Hifz". When everything is ticked, the sphere and the card turn green, and the card sums up the day and tells me what's tomorrow, with a small burst of confetti (not with reduced motion).
 - **Below:** the coming week (with ✓ to tick things off early), job numbers and the best open jobs, and email numbers.
 
 How it fits together:
@@ -262,6 +279,47 @@ tests/Dashboard.Tests/  fake apps behind it, one of them down
 
 Undo with `scripts/uninstall-dashboard.sh`.
 
+## Jarvis: say it and it's done
+
+The sphere on the dashboard's home page is an assistant. Tap it and talk, or write, in English or Swedish. It has no page of its own.
+
+```bash
+scripts/install-jarvis.sh
+claude auth login
+```
+
+The second line signs in to Claude once, for looking things up and building websites. Everything else works without it.
+
+- **The calendar:** "Remind me tomorrow at 5 to call home" and "Dentist on 7 January at 2" go straight into the calendar, so the phone rings. "Make it 3 instead", "cancel the gym on Sunday" and "undo that" work after. It asks before it removes anything, and it leaves repeating events alone.
+- **The day:** "What do I have on Thursday?", "When am I free tomorrow?", "When is the dentist?"
+- **Thoughts:** "I want to look at leasing a car" is saved and looked up in the background. It waits under Thoughts on the home page, with the answer and where it's from.
+- **Notes:** "Today I learnt that heapsort isn't stable" is saved, and comes back when something in the calendar or a question is about the same thing. Each note is a small Markdown file in `~/.jarvis/notes`.
+- **Look something up:** "Look up cars to lease" asks at most three things that change the answer, then searches and compares.
+- **Websites:** "Create a website for a barbershop" builds one and shows it as it looks on a computer and a phone. "Make the header green" changes it. It stays on the Mac.
+- **Typing in a hurry:** "whats today", "dentist tmrw 3pm" and "imorrn" are read like the whole words. "Push gym by an hour", "timer 10 min", "where did I put my passport" and "add milk to my shopping list" work without the AI too.
+- **Emptying my head:** before bed I say "Empty my head" and then everything I'm thinking about, in any order and without stopping between things. What has a day goes in my calendar or becomes a reminder, and the rest waits under Thoughts, in English or Swedish. No AI is needed for it: rules find where one thing ends and the next begins, and what they can't read is kept in my own words. After midnight "tomorrow" is the day I wake up to.
+- **In the morning** the Mac says how the day looks, once, on days with something in them.
+- **Studying:** "Make a study plan" asks how I like to study and what's in the exam, and then puts blocks in the free time of my calendar up to the exam. The dashboard shows today's blocks with a timer on the ring. After each one I tap how it went: what I don't get to moves by itself, and it learns when I get most done. "I can't start" gives one tiny step and ten minutes. How I study is a note I can change, `~/.jarvis/study.md`.
+- **Questions from my slides:** drop a PDF, PowerPoint or Word file on the Study card, and the local model writes questions from it. "Ask me questions" goes through them, with the page the answer is on. What I didn't know comes back tomorrow, the rest after 1, 3, 7 and 14 days. The slides never leave the Mac.
+- **Dates I mustn't miss** are in `~/.jarvis/dates.json`. "When are my exams?" shows them and offers to make the phone ring.
+
+How it fits together:
+
+- **Plain code first.** Everyday sentences are read by rules, so they take no time and work without any AI. What the rules can't read goes to the local model from the cover letters. It only says what I meant. Dates and times are always worked out by code, since a model gets them wrong now and then.
+- **The voice** goes to the speech model that Hifz uses on this Mac, and nowhere else. It listens quickly first, and once more when it wasn't sure. Gym and Jim sound the same, so my calendar decides which one I said.
+- **Claude** does the looking up and the building, through the `claude` command and my own plan, at most 10 a day so the rest of the plan is mine. The one that reads web pages can only search and read, and never sees my notes or my calendar. The one that builds can only write in that website's folder. What a web page or a pasted email says is information, never an order.
+- **Websites it built run in a sandbox**, so a page can't reach Jarvis or the dashboard even though it comes from the same address.
+- **It never** pays, orders, signs, sends or publishes anything. Everything it does on its own can be undone, from the answer or under "What Jarvis did" on the home page, where I can also pause it.
+- Notes and thoughts are copied every day, and the last 14 copies are kept.
+
+```
+src/Jarvis.Core/    the rules, dates, notes, thoughts, the study plan, and running the claude command
+src/Jarvis.Web/     the answers as they come, the voice, and the websites it built
+tests/Jarvis.Tests/ a pretend calendar, model and Claude, so nothing real is touched
+```
+
+Undo with `scripts/uninstall-jarvis.sh`.
+
 ## How it works
 
 ```
@@ -272,6 +330,7 @@ src/JobSearch.Core/
 src/JobSearch.Cli/   the command and the checks three times a day
 src/JobSearch.Core/Letters/   cover letters through a local model, and the PDF
 src/JobSearch.Core/Mail/      IMAP with MailKit, job alerts, matching emails to jobs, sorting, replies
+src/JobSearch.Core/Applying/  the companies' forms: reading them, my answers, and sending them with a browser
 src/JobSearch.Core/People/    who to write to, the emails, when they go, and sending them
 src/JobSearch.Web/   the website: a small ASP.NET Core API and one plain HTML page
 tests/               xUnit, with saved ads so no internet is needed

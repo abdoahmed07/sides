@@ -1,0 +1,20 @@
+// Every block has its own variables, and can use the ones around it
+var a = "outside";
+var b;
+print b;            // expect: nil
+{
+    var a = "inside";
+    print a;        // expect: inside
+    b = 3;
+}
+print a;            // expect: outside
+print b;            // expect: 3
+print b = b + 1;    // expect: 4
+
+// A function keeps the variable it saw first, also when a closer one shows up later
+{
+    fun show() { print a; }
+    show();         // expect: outside
+    var a = "later";
+    show();         // expect: outside
+}

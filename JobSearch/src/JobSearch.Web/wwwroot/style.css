@@ -99,7 +99,7 @@ dialog.wide { width: min(760px, calc(100vw - 32px)); max-height: calc(100vh - 48
 .copy dt { color: var(--muted); font-size: 14px; }
 .copy dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .copy .btn { padding: 4px 10px; font-size: 13px; }
-select, textarea, .form input {
+select, textarea, .form input, .usual input, #oAnswer input:not([type=checkbox]) {
   font: 15px var(--font); color: var(--text); background: var(--bg);
   border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
 }
@@ -216,3 +216,22 @@ dialog { overscroll-behavior: contain; }
   .person .what { flex-basis: 100%; order: 3; white-space: normal; }
   .person > summary .q-hint { margin-left: auto; }
 }
+
+/* iPhone: smaller text than this in a field makes the whole page zoom in. */
+@media (max-width: 600px) { input, select, textarea { font-size: 16px !important; } }
+
+/* Autopilot */
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--border); margin-right: 10px; }
+.dot.on { background: var(--good); }
+.dot.bad { background: var(--warn); }
+.o-time { display: inline-flex; gap: 8px; align-items: center; font-weight: 600; font-size: 14px; }
+.o-time input { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
+.o-picture { max-height: 460px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; margin: 12px 0; }
+.o-picture img { display: block; width: 100%; }
+.ask { border-color: var(--accent); }
+.ask h2 { font-size: 1.35rem; line-height: 1.35; }
+.ask .row { margin: 12px 0; }
+.ask textarea { width: 100%; }
+.ask a { color: inherit; }
+.ask #oAnswer .btn { text-align: left; }
+.usual { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 4px; font-size: 15px; }

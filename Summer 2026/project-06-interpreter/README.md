@@ -1,27 +1,28 @@
-# Lox Interpreter + Bytecode VM
+# Lox Interpreter
 
-A complete implementation of the Lox programming language, built following
+An interpreter for the Lox programming language, built following
 [Crafting Interpreters](https://craftinginterpreters.com) by Robert Nystrom.
 
-Two implementations:
-- **`lox-java/`** — Tree-walking interpreter (Part 2 of the book)
-- **`lox-c/`** — Bytecode compiler + virtual machine with garbage collector (Part 3)
+- **`lox-java/`**: tree-walking interpreter (Part 2 of the book), complete
+- **`lox-c/`**: bytecode virtual machine (Part 3), only started. So far it has the header files
 
 ## Running it
 
 ```bash
-# Java interpreter
 cd lox-java
-javac src/com/lox/*.java -d out
-java -cp out com.lox.Lox          # REPL
-java -cp out com.lox.Lox example.lox  # run a file
-
-# C VM (the real one — faster)
-cd lox-c/src
-make
-./clox                # REPL
-./clox ../example.lox # run a file
+./compile.sh                 # compile
+java -cp out com.lox.Lox     # REPL
+./compile.sh ../example.lox  # run a file
 ```
+
+## Tests
+
+```bash
+cd lox-java
+./test.sh
+```
+
+33 small programs run, and what they print is compared with the comments in them. 26 of them have a mistake on purpose, to check the message, the line number and the exit code.
 
 ## Example
 
@@ -50,7 +51,6 @@ See `example.lox` for a full demo of all features.
 
 ## Architecture
 
-### Java interpreter (lox-java)
 | File | Role |
 |------|------|
 | Scanner.java | Lexer: source text → tokens |
@@ -58,17 +58,6 @@ See `example.lox` for a full demo of all features.
 | Resolver.java | Semantic analysis: variable scope, closures |
 | Interpreter.java | Tree-walking evaluator |
 | Environment.java | Scope chain for variable lookup |
-
-### C VM (lox-c)
-| File | Role |
-|------|------|
-| scanner.c | Same as Java scanner but for the bytecode compiler |
-| compiler.c | Single-pass compiler: source → bytecode chunks |
-| vm.c | Stack-based bytecode interpreter |
-| object.c | Heap objects: strings, functions, closures, classes, instances |
-| memory.c | Allocator + garbage collector |
-| table.c | Hash table (open addressing, FNV-1a hashing) |
-| chunk.c | Bytecode chunk (dynamic array of instructions) |
 
 ## What I learned from this project
 
@@ -78,28 +67,18 @@ understood why you'd want it. The interpreter uses it to add `interpret`, `print
 got it.
 
 **Closures are surprisingly subtle.** The Java version stores the closing Environment in the
-function object, which is conceptually clean but wastes memory. The C VM uses "upvalues": a
-smarter scheme where captured variables live on the stack until the closure outlives the
-scope, then get moved to the heap. Reading the upvalue chapter three times was worth it.
-
-**The garbage collector was the hardest part.** A mark-sweep GC in C requires very careful
-bookkeeping. You can't let the GC run at a moment when the compiler has a reference to an
-object that isn't reachable from the roots yet. The book calls these "GC hazard" moments and
-I hit every one of them.
-
-**Writing a hash table from scratch taught me more about hash maps than years of using them.**
-I now understand load factors, open addressing, tombstone deletion, and why string interning
-makes equality checks O(1) rather than O(n).
+function object, which is conceptually clean but wastes memory. The book's C version uses
+"upvalues": a smarter scheme where captured variables live on the stack until the closure
+outlives the scope, then get moved to the heap.
 
 ## Custom extension — String Interpolation
 
-I added f-string style interpolation to the C VM:
+I added f-string style interpolation, which isn't in the book:
 
 ```lox
 var name = "world";
 print f"Hello, {name}!";  // Hello, world!
 ```
 
-Implementation: in the scanner, `f"..."` strings are detected and the `{...}` sections are
-compiled as expressions. The result of each expression is converted to a string and
-concatenated, using the existing string concatenation instruction (`OP_ADD`).
+Implementation: the scanner detects `f"..."` and splits it into text and `{...}` sections. It
+passes the parser a chain of `+` between them, which already turns every value into text.

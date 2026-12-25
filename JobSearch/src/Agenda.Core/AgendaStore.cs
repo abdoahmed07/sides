@@ -47,9 +47,13 @@ public sealed class AgendaStore : IDisposable
                 all_day     INTEGER NOT NULL,
                 ics         TEXT NOT NULL,
                 done_at     TEXT NOT NULL,
-                undone      INTEGER NOT NULL DEFAULT 0
+                undone      INTEGER NOT NULL DEFAULT 0,
+                removed     INTEGER NOT NULL DEFAULT 0
             );
             """);
+        // Files from before "removed" was added.
+        if (Scalar("SELECT 1 FROM pragma_table_info('done') WHERE name = 'removed'") is null)
+            Run("ALTER TABLE done ADD COLUMN removed INTEGER NOT NULL DEFAULT 0");
     }
 
     public static AgendaStore OpenFile(string path) => new($"Data Source={path}");
@@ -82,18 +86,24 @@ public sealed class AgendaStore : IDisposable
         return list;
     }
 
-    /// <summary>Remembers an event I ticked off, with its .ics so Undo can put it back.</summary>
-    public long LogDone(EventItem e, string ics, DateTime now) => Convert.ToInt64(Scalar("""
-        INSERT INTO done (calendar_id, href, title, start, all_day, ics, done_at)
-        VALUES ($c, $h, $t, $s, $a, $ics, $now) RETURNING id
+    /// <summary>
+    /// Remembers an event I ticked off, with its .ics so Undo can put it back.
+    /// Removed is for one I took out because it isn't happening: that's not something I did.
+    /// </summary>
+    public long LogDone(EventItem e, string ics, DateTime now, bool removed = false) => Convert.ToInt64(Scalar("""
+        INSERT INTO done (calendar_id, href, title, start, all_day, ics, done_at, removed)
+        VALUES ($c, $h, $t, $s, $a, $ics, $now, $r) RETURNING id
         """, ("$c", e.CalendarId), ("$h", e.Href), ("$t", e.Title), ("$s", e.Start.ToString("s")),
-        ("$a", e.AllDay ? 1 : 0), ("$ics", ics), ("$now", now.ToString("s")))!);
+        ("$a", e.AllDay ? 1 : 0), ("$ics", ics), ("$now", now.ToString("s")), ("$r", removed ? 1 : 0))!);
 
     /// <summary>What I ticked off since this time and didn't undo, newest first.</summary>
-    public List<DoneEvent> DoneSince(DateTime since)
+    public List<DoneEvent> DoneSince(DateTime since) => ReadDone("removed = 0 AND done_at >= $s", ("$s", since.ToString("s")));
+
+    public DoneEvent? FindDone(long id) => ReadDone("id = $id", ("$id", id)).FirstOrDefault();
+
+    List<DoneEvent> ReadDone(string where, (string, object?) p)
     {
-        using var c = Cmd("SELECT id, calendar_id, href, title, start, all_day, done_at, ics FROM done WHERE undone = 0 AND done_at >= $s ORDER BY id DESC",
-            ("$s", since.ToString("s")));
+        using var c = Cmd($"SELECT id, calendar_id, href, title, start, all_day, done_at, ics FROM done WHERE undone = 0 AND {where} ORDER BY id DESC", p);
         using var r = c.ExecuteReader();
         var list = new List<DoneEvent>();
         while (r.Read())
@@ -102,8 +112,6 @@ public sealed class AgendaStore : IDisposable
                 DateTime.Parse(r.GetString(6), CultureInfo.InvariantCulture), r.GetString(7)));
         return list;
     }
-
-    public DoneEvent? FindDone(long id) => DoneSince(DateTime.MinValue).FirstOrDefault(d => d.Id == id);
 
     public void SetDoneUndone(long id) => Run("UPDATE done SET undone = 1 WHERE id = $id", ("$id", id));
 

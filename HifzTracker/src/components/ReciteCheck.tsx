@@ -50,9 +50,10 @@ import { PhoneSpeech } from "@/recite/phone-speech";
 import { loadModel } from "@/recite/recognizer";
 import { sharePhrase, shareResult, sharing, type Phrase } from "@/recite/share";
 import { MINE } from "@/me/edition";
-import { Hidden, loadText, MISSED, MISSED_BAR, PageNumber, WrongLastTime } from "./AyahText";
+import { useLoaded } from "@/lib/load";
+import { Hidden, MISSED, MISSED_BAR, NoText, PageNumber, WrongLastTime } from "./AyahText";
 import { ListenPlayer } from "./Listen";
-import { MushafPage, useMushaf } from "./Mushaf";
+import { loadText, MushafPage, useMushaf } from "./Mushaf";
 import { ShareQuestion } from "./Share";
 import { wordsOfPieces } from "@/core/quran/mushaf";
 import { Bar, Button, Icon, MAIN, MIC, SIDE } from "./ui";
@@ -63,8 +64,7 @@ type Phase =
   | "listening"
   | "paused"
   | "finishing"
-  | "done"
-  | "error";
+  | "done";
 
 /**
  * Whether you chose to have mistakes marked, or to be waited for on each word until it's heard right (null: not chosen).
@@ -248,7 +248,8 @@ export function ReciteCheck({
       /* not kept; fine for now */
     }
   };
-  const [text, setText] = useState<string[] | null>(null);
+  const loaded = useLoaded(loadText);
+  const text = loaded === "error" ? null : loaded;
   const [phase, setPhase] = useState<Phase>("ready");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   /** Settled statuses: what a finished part or a final result decided. */
@@ -334,7 +335,6 @@ export function ReciteCheck({
   const settleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
-    loadText().then(setText, () => setPhase("error"));
     // A recitation left before you finished it (something went wrong?): its recording is kept, to save.
     const keep = () => {
       if (document.visibilityState === "hidden" && recorder.current) keepUnfinished(recorder.current.finish("unfinished"));
@@ -984,7 +984,7 @@ export function ReciteCheck({
     [places, done, given, missed, slow, hints, status],
   );
 
-  if (!text) return <p className="text-sm text-muted">{t("Loading text…")}</p>;
+  if (!text) return loaded === "error" ? <NoText /> : <p className="text-sm text-muted">{t("Loading text…")}</p>;
 
   /** On from the result: the button that's always there. */
   const next: Action = practice?.next ?? (test ? { label: t("Another spot"), go: test.onNext } : { label: t("Done"), go: () => void leave() });
@@ -1011,21 +1011,6 @@ export function ReciteCheck({
       <div className="space-y-2 rounded-2xl bg-surface-2 p-4 text-sm">
         <p>{t("This browser can't listen to you.")}</p>
         <p className="text-muted">{t("Open the app in an up-to-date Safari or Chrome.")}</p>
-      </div>
-    );
-
-  if (phase === "error")
-    return (
-      <div className="space-y-2 rounded-2xl bg-danger-soft p-4 text-sm">
-        <p>
-          {t(
-            "Recite and check couldn't start. Check your internet connection and try again.",
-          )}
-        </p>
-        {errorMsg && <p className="text-xs text-muted">{errorMsg}</p>}
-        <div className="flex flex-wrap gap-2">
-          <Button onClick={() => setPhase("ready")}>{t("Try again")}</Button>
-        </div>
       </div>
     );
 

@@ -33,6 +33,14 @@ public sealed class CompanySites(HttpClient http, SwedishPlaces places)
         ["lever-eu"] = ("https://api.eu.lever.co/v0/postings/{0}?mode=json", Lever),
     };
 
+    /// <summary>Career sites I know from old ads, in career-sites.txt.</summary>
+    public static List<string> Known()
+    {
+        using var file = new StreamReader(typeof(CompanySites).Assembly.GetManifestResourceStream("career-sites.txt")!);
+        return file.ReadToEnd().Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Where(l => !l.StartsWith('#')).Select(l => "teamtailor:" + l).ToList();
+    }
+
     /// <summary>Every open job in Sweden, or remote and open to Sweden. A site that doesn't answer is left for the next time.</summary>
     public async Task<Result> FetchAsync(IEnumerable<string> sites, CancellationToken ct = default)
     {

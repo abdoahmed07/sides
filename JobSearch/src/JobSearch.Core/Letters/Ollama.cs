@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace JobSearch.Core.Letters;
 
@@ -7,7 +8,8 @@ namespace JobSearch.Core.Letters;
 public static class Ollama
 {
     public static async Task<string> GenerateAsync(HttpClient http, string baseUrl, string model, string prompt,
-        bool json = false, double temperature = 0.4, CancellationToken ct = default, IReadOnlyList<byte[]>? images = null)
+        bool json = false, double temperature = 0.4, CancellationToken ct = default, IReadOnlyList<byte[]>? images = null,
+        JsonNode? shape = null)
     {
         // Pictures go along as base64. Only models that can see, like gemma4, use them.
         var pics = images?.Select(Convert.ToBase64String).ToArray();
@@ -16,7 +18,9 @@ public static class Ollama
             ["model"] = model, ["prompt"] = prompt, ["stream"] = false, ["think"] = false,
             ["options"] = new { temperature },
         };
-        if (json) body["format"] = "json";
+        // A JSON schema makes the model keep to those fields.
+        if (shape is not null) body["format"] = shape;
+        else if (json) body["format"] = "json";
         if (pics is { Length: > 0 }) body["images"] = pics;
         HttpResponseMessage res;
         try

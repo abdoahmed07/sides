@@ -102,8 +102,15 @@ const ar: Dict = {
   "Assalamu alaikum": "السلام عليكم",
   "Let's set up a memorization plan that fits your life.":
     "لنضع خطة حفظ تناسب حياتك.",
-  "Each study day has three parts: **sabaq** (new material), **sabqi** (what you learned in the last week) and **manzil** (a rotating slice of everything older). The plan adapts as you go. [Read the guide](/guide/)":
-    "لكل يوم دراسة ثلاثة أجزاء: **الحفظ الجديد** (السبق)، و**المراجعة القريبة** (ما حفظته في الأسبوع الأخير)، و**المراجعة البعيدة** (جزء متجدد من كل ما هو أقدم). الخطة تتكيف معك مع الوقت. [اقرأ الدليل](/guide/)",
+  "New ayahs each day": "آيات جديدة كل يوم",
+  "As many as you like, on the days you choose.": "بالعدد الذي تريده، وفي الأيام التي تختارها.",
+  "Revision in time": "مراجعة في وقتها",
+  "The pages you know come back before you forget them.": "تعود إليك الصفحات التي تحفظها قبل أن تنساها.",
+  "It listens while you recite": "يستمع إليك وأنت تسمّع",
+  "And marks the words you get wrong.": "ويُعلّم الكلمات التي تخطئ فيها.",
+  "How it works": "كيف يعمل التطبيق",
+  "Open the Quran": "افتح القرآن",
+  "Read, listen or recite, without a plan.": "اقرأ أو استمع أو سمّع، بدون خطة.",
   "AI planning is available when you run the app on your computer. Everything else works here. You can also import a backup in Settings.":
     "التخطيط بالذكاء الاصطناعي متاح عند تشغيل التطبيق على حاسوبك. كل شيء آخر يعمل هنا. يمكنك أيضاً استيراد نسخة احتياطية من الإعدادات.",
   Details: "التفاصيل",
@@ -149,9 +156,8 @@ const ar: Dict = {
   "Set up your plan": "ضع خطتك",
   Plan: "الخطة",
   "You can change everything later.": "يمكنك تغيير كل شيء لاحقاً.",
-  "Edit anything by hand. AI and manual edits change the same plan.":
-    "عدّل ما تريد يدوياً. تعديلات الذكاء الاصطناعي والتعديلات اليدوية تغيّر الخطة نفسها.",
-  "Ask AI": "اسأل الذكاء الاصطناعي",
+  "Change anything, then save.": "غيّر ما تشاء، ثم احفظ التغييرات.",
+  "Ask the assistant": "اسأل المساعد",
   "You're editing a suggested change. It isn't saved until you press Save.":
     "أنت تعدّل تغييراً مقترحاً. لن يُحفظ حتى تضغط حفظ.",
   "Discard it": "تجاهله",
@@ -188,8 +194,6 @@ const ar: Dict = {
   "Mushaf map": "خريطة المصحف",
   "604 pages, right to left as in the mushaf (page 1 top right). Tap a page to read it.":
     "604 صفحات، من اليمين إلى اليسار كما في المصحف (الصفحة 1 في أعلى اليمين). اضغط على صفحة لقراءتها.",
-  "Use Look ahead below to see it fill up.":
-    "استخدم «نظرة للأمام» بالأسفل لترى كيف تمتلئ.",
   "Map of the 604 pages of the Mushaf coloured by status":
     "خريطة صفحات المصحف الـ604 ملوّنة حسب الحالة",
   "Look ahead": "نظرة للأمام",
@@ -203,6 +207,7 @@ const ar: Dict = {
   "Juz {n}": "الجزء {n}",
   "By surah": "حسب السورة",
   "Only started": "المبدوءة فقط",
+  "Show all 30": "اعرض الـ30 كلها",
   "Show all 114": "اعرض الـ114 كلها",
   "Nothing memorized yet.": "لا شيء محفوظ بعد.",
   "Calendar heatmap of completed items over the last 26 weeks":
@@ -233,11 +238,7 @@ const ar: Dict = {
     "حُذف حسابك وكل ما حُفظ فيه. هذا الجهاز لا يزال يحتفظ بنسخته الخاصة.",
   Settings: "الإعدادات",
   "Your plan": "خطتك",
-  "What you memorize, how much a day, which days, revision, travel and history.":
-    "ماذا تحفظ، وكم يومياً، وأي أيام، والمراجعة، والسفر، والسجل.",
-  "Edit plan": "تعديل الخطة",
   "Set up a plan": "ضع خطة",
-  "Change it with the assistant": "غيّرها بمساعدة المساعد",
   "Language and appearance": "اللغة والمظهر",
   Theme: "المظهر",
   "Your data": "بياناتك",
@@ -378,6 +379,8 @@ const ar: Dict = {
   "**Sabqi:** recite each recent page from memory, then rate it.": "**المراجعة القريبة:** سمّع كل صفحة قريبة غيباً، ثم قيّمها.",
   "**Manzil:** recite today's older pages from memory, check against the text, then rate them.":
     "**المراجعة البعيدة:** سمّع صفحات اليوم القديمة غيباً، وقارنها بالنص، ثم قيّمها.",
+  "Tap **Recite** in any part to have the app listen while you recite. It marks the words you get wrong and suggests the rating.":
+    "اضغط على **تسميع** في أي ورد ليستمع إليك التطبيق وأنت تسمّع. يُعلّم الكلمات التي تخطئ فيها ويقترح التقييم.",
   "Short on time? Do the revision first, so new material never pushes out what you already know.":
     "وقتك ضيق؟ ابدأ بالمراجعة، حتى لا يزيح الحفظ الجديد ما تحفظه بالفعل.",
   "Went further than the portion? Tap **I memorized further** and pick the last ayah you reached. Tomorrow continues from there.":
@@ -411,16 +414,16 @@ const ar: Dict = {
     "حيث تتوقف أو تتردد، راجع النص، ثم سمّع ذلك الجزء غيباً مرة أخرى.",
   "Rate it honestly (see below). That decides when the page comes back.":
     "قيّمها بصدق (انظر بالأسفل). هذا يحدد متى تعود الصفحة.",
-  "Best of all is reciting to someone who can follow along: a teacher, a friend, or a family member. If nobody is around, record yourself and check the recording against the text.":
-    "الأفضل على الإطلاق أن تسمّع لشخص يتابعك: معلم أو صديق أو أحد أفراد العائلة. إن لم يكن أحد موجوداً، سجّل صوتك وقارن التسجيل بالنص.",
+  "Best of all is reciting to someone who can follow along: a teacher, a friend, or a family member. If nobody is around, tap **Recite** and the app follows along.":
+    "الأفضل على الإطلاق أن تسمّع لشخص يتابعك: معلم أو صديق أو أحد أفراد العائلة. إن لم يكن أحد موجوداً، اضغط على **تسميع** وسيتابعك التطبيق.",
   "No mistakes, or just one on the page, and no more than a long stop or two. The page waits for its next turn in the manzil round.":
     "بلا أخطاء، أو خطأ واحد فقط في الصفحة، ووقفة طويلة أو وقفتان على الأكثر. تنتظر الصفحة دورها التالي في جولة المراجعة البعيدة.",
   "You had to look, got stuck, or made several mistakes. The page comes back tomorrow.":
     "اضطررت للنظر، أو توقفت، أو أخطأت عدة مرات. الصفحة تعود غداً.",
   "Be honest. If you rate Strong after only reading a page, it waits a whole round and can slip without you noticing. Every page comes back once per manzil cycle, however you rate it.":
     "كن صادقاً. إن قيّمت «قوي» بعد مجرد قراءة الصفحة، تنتظر جولة كاملة وقد تضعف دون أن تشعر. كل صفحة تعود مرة في كل دورة مراجعة بعيدة، مهما كان تقييمك.",
-  "**Missed a day?** Nothing piles up. Today shows a notice where you choose: shift the plan, take a catch-up day, or pause new material for a while.":
-    "**فاتك يوم؟** لا شيء يتراكم. تعرض صفحة اليوم تنبيهاً تختار فيه: تأجيل الخطة، أو يوم استدراك، أو إيقاف الحفظ الجديد مؤقتاً.",
+  "**Missed a day?** Nothing piles up. Today asks how you want to go on: as normal, with a catch-up day, or without new material for a while.":
+    "**فاتك يوم؟** لا شيء يتراكم. تسألك صفحة اليوم كيف تريد أن تكمل: كالمعتاد، أو بيوم استدراك، أو بدون حفظ جديد لفترة.",
   "**Revision behind?** Overdue pages come first. If the backlog grows, the app halves the new portion or makes the day revision-only until you catch up.":
     "**تأخرت المراجعة؟** الصفحات المتأخرة تأتي أولاً. إن زاد التأخر، يقلل التطبيق الحفظ الجديد إلى النصف أو يجعل اليوم مراجعة فقط حتى تستدرك.",
   "**Travel, exams, Ramadan?** Add them in **Plan → More options** (or tell the assistant). Those days get lighter automatically.":
@@ -480,9 +483,8 @@ const ar: Dict = {
   "Already memorized": "محفوظ مسبقاً",
   "Mark what you knew before starting so it joins your revision and isn't scheduled as new.":
     "علّم ما كنت تحفظه قبل أن تبدأ لينضم إلى مراجعتك ولا يُجدول كحفظ جديد.",
-  "Shift the plan forward": "أجّل الخطة",
-  "Carry on as normal. Missed new material isn't piled on; the finish date moves.":
-    "تابع كالمعتاد. الحفظ الجديد الفائت لا يتراكم؛ تاريخ الانتهاء يتأخر.",
+  "Carry on as normal": "تابع كالمعتاد",
+  "Only your finish date moves a little.": "يتأخر موعد الانتهاء قليلاً فقط.",
   "Catch-up day first": "يوم استدراك أولاً",
   "Today: all due revision, no new material. Then back to normal.":
     "اليوم: كل المراجعة المستحقة، بلا حفظ جديد. ثم العودة إلى المعتاد.",
@@ -492,7 +494,6 @@ const ar: Dict = {
   "That's alright. Nothing has piled up. How would you like to continue?":
     "لا بأس. لا شيء تراكم. كيف تحب أن تكمل؟",
   Suggested: "مقترح",
-  "Estimated finish: {date}": "الانتهاء المتوقع: {date}",
   "You missed {n} study days": {
     zero: "فاتك {n} يوم دراسي",
     one: "فاتك يوم دراسي واحد",
@@ -510,8 +511,8 @@ const ar: Dict = {
   Main: "القائمة الرئيسية",
   "Tell me about your goal in your own words: what you'd like to memorize, where you'd like to start, how much time you have on which days, and anything you already know by heart.":
     "أخبرني عن هدفك بكلماتك: ماذا تريد أن تحفظ، ومن أين تريد أن تبدأ، وكم من الوقت لديك وفي أي أيام، وما تحفظه بالفعل.",
-  "What would you like to change? For example: “I'm travelling Nov 20–27”, “make Fridays lighter”, “I want to finish before Ramadan”, “this is too fast”, or “add more revision”.":
-    "ماذا تريد أن تغيّر؟ مثلاً: «سأسافر من 20 إلى 27 نوفمبر»، «اجعل أيام الجمعة أخف»، «أريد أن أنتهي قبل رمضان»، «هذا سريع جداً»، أو «أضف مراجعة أكثر».",
+  "What would you like to change? For example: “I'm travelling next week”, “make Fridays lighter”, “I want to finish before Ramadan”, “this is too fast”, or “add more revision”.":
+    "ماذا تريد أن تغيّر؟ مثلاً: «سأسافر الأسبوع القادم»، «اجعل أيام الجمعة أخف»، «أريد أن أنتهي قبل رمضان»، «هذا سريع جداً»، أو «أضف مراجعة أكثر».",
   "Done: the plan is updated.": "تم: الخطة محدّثة.",
   "Please keep it under {n} characters.": "اجعلها أقل من {n} حرف من فضلك.",
   "That change didn't pass the plan's checks ({errors}), so nothing was changed. Try rephrasing, or edit by hand.":
@@ -601,8 +602,7 @@ const ar: Dict = {
   "Yes, a lot": "نعم، كثيراً",
   "Already know some of it?": "تحفظ جزءاً منه بالفعل؟",
   "More options": "خيارات إضافية",
-  "All optional. Tap one to change it.":
-    "كلها اختيارية. اضغط على أحدها لتغييره.",
+  "A finish date, travel, Ramadan, revision. All optional.": "موعد الانتهاء، السفر، رمضان، المراجعة. كلها اختيارية.",
   "Finish by": "الانتهاء قبل",
   "Pick a date": "اختر تاريخاً",
   "Your daily amount stays the same. The app shows whether you'll make it, and what would.":
@@ -653,9 +653,8 @@ const ar: Dict = {
     "يُستخدم فقط لتقدير مدة كل يوم. إجابتك على السؤال 5 تضبطها؛ غيّرها إن كانت أيامك تستغرق أطول أو أقل.",
   "Minutes per new line": "دقائق لكل سطر جديد",
   "Minutes per revised page": "دقائق لكل صفحة مراجَعة",
-  "Your plan at a glance": "خطتك في لمحة",
+  "{n} pages to memorize": { zero: "{n} صفحة للحفظ", one: "صفحة واحدة للحفظ", two: "صفحتان للحفظ", few: "{n} صفحات للحفظ", many: "{n} صفحة للحفظ", other: "{n} صفحة للحفظ" },
   "Saving…": "جارٍ الحفظ…",
-  "No changes yet": "لا تغييرات بعد",
   "Changes apply from today onwards. Past days are never rewritten.":
     "التغييرات تسري من اليوم فصاعداً. الأيام الماضية لا تُعاد كتابتها أبداً.",
   "A surah you read (not memorize) on certain days, like Al-Kahf on Fridays. It shows on Today those days.":
@@ -677,13 +676,15 @@ const ar: Dict = {
   "Nothing yet": "لا شيء بعد",
   "Left to memorize": "المتبقي للحفظ",
   "New per study day": "الجديد في كل يوم دراسة",
-  "{lines} lines ({pages} p)": "{lines} أسطر ({pages} ص)",
+  "Done around {date}": "تنتهي حوالي {date}",
+  "Nothing left to memorize": "لم يبقَ شيء للحفظ",
+  "{now} min a day, {end} by the end": "{now} دقيقة يومياً، و{end} في النهاية",
+  "{n} min a day": "{n} دقيقة يومياً",
   "Study days": "أيام الدراسة",
   "{n}/week": "{n}/أسبوع",
   "Never at this pace": "لن ينتهي بهذا المعدل",
   "Time per day (now)": "الوقت يومياً (الآن)",
   "Time per day (at the end)": "الوقت يومياً (في النهاية)",
-  "sabqi {s}d · manzil {m}d": "قريبة {s} ي · بعيدة {m} ي",
   "Target date": "التاريخ المستهدف",
   "Lines/day to finish by target": "أسطر/يوم للانتهاء في الموعد",
   "not possible": "غير ممكن",
@@ -923,10 +924,8 @@ const ar: Dict = {
   "Next ayah": "الآية التالية",
   Pause: "إيقاف مؤقت",
   Play: "تشغيل",
-  "Plays ayah 1, then 1–2, then 1–3… so the ayahs join up. Recite along each time.":
-    "يشغّل الآية 1، ثم 1–2، ثم 1–3… لتترابط الآيات. سمّع معه في كل مرة.",
-  "Plays one ayah, then waits while you repeat it. Go on when you're ready.":
-    "يشغّل آية واحدة ثم ينتظر وأنت تكررها. تابع عندما تكون جاهزاً.",
+  "Plays 1, then 1–2, then 1–3, so the ayahs join up.": "يشغّل 1، ثم 1–2، ثم 1–3، لتترابط الآيات.",
+  "Plays one ayah, then waits while you repeat it.": "يشغّل آية واحدة ثم ينتظر وأنت تكررها.",
   "Plays the whole portion, ayah by ayah.": "يشغّل الورد كله، آية آية.",
   "Previous ayah": "الآية السابقة",
   "Recite {ayah} along. Heard {n}×.": "سمّع {ayah} معه. سُمعت {n}×.",
@@ -940,8 +939,6 @@ const ar: Dict = {
   Hint: "تلميح",
   "No mistakes. Masha'Allah!": "لا أخطاء. ما شاء الله!",
   Rating: "التقييم",
-  "Recite and check couldn't start. Check your internet connection and try again.":
-    "تعذّر بدء التسميع والتصحيح. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.",
   Recite: "تسميع",
   "Start reciting": "ابدأ التسميع",
   "{n} hints": {

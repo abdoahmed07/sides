@@ -42,11 +42,11 @@ export default function PlanPage() {
     <div className="space-y-4">
       <PageTitle
         title={isNew ? t("Set up your plan") : t("Plan")}
-        subtitle={isNew ? t("You can change everything later.") : t("Edit anything by hand. AI and manual edits change the same plan.")}
+        subtitle={isNew ? t("You can change everything later.") : t("Change anything, then save.")}
         action={
           !isNew && AI_ENABLED ? (
             <Link href="/adjust/">
-              <Button>{t("Ask AI")}</Button>
+              <Button>{t("Ask the assistant")}</Button>
             </Link>
           ) : undefined
         }

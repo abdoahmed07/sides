@@ -38,7 +38,7 @@ public static class JobFinder
         // Platsbanken goes first: the others use its places, and the company sites come from its links.
         var (platsbanken, skipped) = await FindPlatsbankenAsync(settings, store, http, now, everything, ct);
         var places = Places(settings, store);
-        var sites = store.CareerSites().Union(settings.CompanySites).ToList();
+        var sites = store.CareerSites().Union(settings.CompanySites).Union(CompanySites.Known()).ToList();
         var remoteSince = everything || store.LastRemoteFetch is null ? now.AddDays(-60) : store.LastRemoteFetch.Value.AddHours(-1);
 
         // The rest don't need each other, so ask them all at once and save the answers one by one.

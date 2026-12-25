@@ -1,0 +1,10 @@
+// Order of operations, decimals and comparing
+print 1 + 2 * 3;        // expect: 7
+print (1 + 2) * 3;      // expect: 9
+print 10 - 4 - 3;       // expect: 3
+print 2 / 4;            // expect: 0.5
+print -(3 - 5);         // expect: 2
+print 3 >= 3;           // expect: true
+print 1 + 1 == 2;       // expect: true
+print 5000 * 5000;      // expect: 25000000
+print 1 / 1000 / 10;    // expect: 0.0001

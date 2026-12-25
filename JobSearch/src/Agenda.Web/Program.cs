@@ -147,7 +147,7 @@ app.MapPost("/api/events", async (EventRequest req, CancellationToken ct) =>
     var e = await Calendar().CreateAsync(req.CalendarId, draft, ct);
     using var store = Open();
     store.LastCalendar = req.CalendarId;
-    store.Log(e, req.Source is "picture" or "text" ? req.Source : "site", DateTime.Now);
+    store.Log(e, req.Source is "picture" or "text" or "jarvis" ? req.Source : "site", DateTime.Now);
     return Results.Ok(e);
 });
 
@@ -168,7 +168,12 @@ app.MapPost("/api/events/delete", async (EventRequest req, CancellationToken ct)
 });
 
 // Ticks an event off: it leaves the calendar (and the phone), and is kept here so Undo can put it back.
-app.MapPost("/api/events/done", async (EventRequest req, CancellationToken ct) =>
+app.MapPost("/api/events/done", (EventRequest req, CancellationToken ct) => TakeOut(req, false, ct));
+
+// Takes out an event that isn't happening. The same as done, but it doesn't count as something I did.
+app.MapPost("/api/events/remove", (EventRequest req, CancellationToken ct) => TakeOut(req, true, ct));
+
+async Task<IResult> TakeOut(EventRequest req, bool removed, CancellationToken ct)
 {
     if (string.IsNullOrWhiteSpace(req.Href)) return Results.BadRequest(new { problem = "Which event?" });
     var cal = Calendar();
@@ -178,9 +183,9 @@ app.MapPost("/api/events/done", async (EventRequest req, CancellationToken ct) =
         return Results.BadRequest(new { problem = "This event repeats, so ticking it off would remove every day. Change it in the Calendar app." });
     await cal.DeleteAsync(item, ct);
     using var store = Open();
-    var id = store.LogDone(item, ics, DateTime.Now);
+    var id = store.LogDone(item, ics, DateTime.Now, removed);
     return Results.Ok(new { id });
-});
+}
 
 app.MapGet("/api/done", (DateTime? since) =>
 {
@@ -246,9 +251,10 @@ static EventItem Item(EventRequest r) =>
     new(r.Uid ?? "", r.CalendarId ?? "", r.Href!, r.ETag, r.Title ?? "", r.Start, r.End, r.AllDay, r.Location, r.Notes, false);
 
 record EventRequest(string? CalendarId, string? Title, DateTime Start, DateTime End, bool AllDay, string? Location, string? Notes,
-    string? Href = null, string? ETag = null, string? Uid = null, string? Source = null, bool Expires = false)
+    string? Href = null, string? ETag = null, string? Uid = null, string? Source = null, bool Expires = false,
+    int? RingMinutes = null, string? Repeat = null)
 {
-    public EventDraft Draft() => new((Title ?? "").Trim(), Start, End, AllDay, Location, Notes, Expires);
+    public EventDraft Draft() => new((Title ?? "").Trim(), Start, End, AllDay, Location, Notes, Expires, RingMinutes, Repeat);
 }
 
 /// <summary>iCloud, the mail, the AI and notifications. The tests swap this for fakes.</summary>

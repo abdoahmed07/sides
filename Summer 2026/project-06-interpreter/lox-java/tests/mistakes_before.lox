@@ -1,0 +1,5 @@
+// It reads on after a mistake, so you see all of them at once. Nothing runs.
+print "never printed";
+var = 2;                    // expect error: [line 3] Error at '=': Expect variable name.
+var fine = 1;
+print (1;                   // expect error: [line 5] Error at ';': Expect ')' after expression.

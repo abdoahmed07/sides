@@ -1,0 +1,41 @@
+Training on MNIST...
+/private/tmp/claude-501/-Users-abdalla-Documents-GitHub-portfolio/7331ae0b-edc7-41a3-814d-a28baa6334c9/scratchpad/nn/run-after/neuralnet/layer.py:54: RuntimeWarning: divide by zero encountered in matmul
+  Z = X @ self.W + self.b
+/private/tmp/claude-501/-Users-abdalla-Documents-GitHub-portfolio/7331ae0b-edc7-41a3-814d-a28baa6334c9/scratchpad/nn/run-after/neuralnet/layer.py:54: RuntimeWarning: overflow encountered in matmul
+  Z = X @ self.W + self.b
+/private/tmp/claude-501/-Users-abdalla-Documents-GitHub-portfolio/7331ae0b-edc7-41a3-814d-a28baa6334c9/scratchpad/nn/run-after/neuralnet/layer.py:54: RuntimeWarning: invalid value encountered in matmul
+  Z = X @ self.W + self.b
+/private/tmp/claude-501/-Users-abdalla-Documents-GitHub-portfolio/7331ae0b-edc7-41a3-814d-a28baa6334c9/scratchpad/nn/run-after/neuralnet/layer.py:96: RuntimeWarning: divide by zero encountered in matmul
+  self.dW = self._cache_X.T @ dZ
+/private/tmp/claude-501/-Users-abdalla-Documents-GitHub-portfolio/7331ae0b-edc7-41a3-814d-a28baa6334c9/scratchpad/nn/run-after/neuralnet/layer.py:96: RuntimeWarning: overflow encountered in matmul
+  self.dW = self._cache_X.T @ dZ
+/private/tmp/claude-501/-Users-abdalla-Documents-GitHub-portfolio/7331ae0b-edc7-41a3-814d-a28baa6334c9/scratchpad/nn/run-after/neuralnet/layer.py:96: RuntimeWarning: invalid value encountered in matmul
+  self.dW = self._cache_X.T @ dZ
+/private/tmp/claude-501/-Users-abdalla-Documents-GitHub-portfolio/7331ae0b-edc7-41a3-814d-a28baa6334c9/scratchpad/nn/run-after/neuralnet/layer.py:100: RuntimeWarning: divide by zero encountered in matmul
+  dX = dZ @ self.W.T
+/private/tmp/claude-501/-Users-abdalla-Documents-GitHub-portfolio/7331ae0b-edc7-41a3-814d-a28baa6334c9/scratchpad/nn/run-after/neuralnet/layer.py:100: RuntimeWarning: overflow encountered in matmul
+  dX = dZ @ self.W.T
+/private/tmp/claude-501/-Users-abdalla-Documents-GitHub-portfolio/7331ae0b-edc7-41a3-814d-a28baa6334c9/scratchpad/nn/run-after/neuralnet/layer.py:100: RuntimeWarning: invalid value encountered in matmul
+  dX = dZ @ self.W.T
+Epoch   1/20  loss: 0.2356  acc: 0.9707  val_loss: 0.1157  val_acc: 0.9658
+Epoch   2/20  loss: 0.0907  acc: 0.9797  val_loss: 0.0923  val_acc: 0.9704
+Epoch   3/20  loss: 0.0612  acc: 0.9843  val_loss: 0.0883  val_acc: 0.9708
+Epoch   4/20  loss: 0.0460  acc: 0.9890  val_loss: 0.0763  val_acc: 0.9762
+Epoch   5/20  loss: 0.0342  acc: 0.9916  val_loss: 0.0740  val_acc: 0.9775
+Epoch   6/20  loss: 0.0259  acc: 0.9950  val_loss: 0.0627  val_acc: 0.9824
+Epoch   7/20  loss: 0.0232  acc: 0.9937  val_loss: 0.0828  val_acc: 0.9766
+Epoch   8/20  loss: 0.0200  acc: 0.9931  val_loss: 0.0792  val_acc: 0.9803
+Epoch   9/20  loss: 0.0171  acc: 0.9959  val_loss: 0.0825  val_acc: 0.9787
+Epoch  10/20  loss: 0.0156  acc: 0.9970  val_loss: 0.0758  val_acc: 0.9803
+Epoch  11/20  loss: 0.0109  acc: 0.9972  val_loss: 0.0850  val_acc: 0.9806
+Epoch  12/20  loss: 0.0147  acc: 0.9972  val_loss: 0.0768  val_acc: 0.9815
+Epoch  13/20  loss: 0.0123  acc: 0.9965  val_loss: 0.0868  val_acc: 0.9804
+Epoch  14/20  loss: 0.0091  acc: 0.9989  val_loss: 0.0872  val_acc: 0.9824
+Epoch  15/20  loss: 0.0100  acc: 0.9967  val_loss: 0.1113  val_acc: 0.9780
+Epoch  16/20  loss: 0.0092  acc: 0.9952  val_loss: 0.1048  val_acc: 0.9792
+Epoch  17/20  loss: 0.0072  acc: 0.9985  val_loss: 0.0824  val_acc: 0.9810
+Epoch  18/20  loss: 0.0109  acc: 0.9978  val_loss: 0.0880  val_acc: 0.9830
+Epoch  19/20  loss: 0.0068  acc: 0.9982  val_loss: 0.1079  val_acc: 0.9801
+Epoch  20/20  loss: 0.0056  acc: 0.9986  val_loss: 0.0916  val_acc: 0.9828
+
+Final test accuracy: 98.28%

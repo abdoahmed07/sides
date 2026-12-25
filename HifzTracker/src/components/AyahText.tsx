@@ -8,12 +8,21 @@ import { useMissed, useUnits } from "@/data/hooks";
 import { isMark, piecesOf, wordsOfPieces } from "@/core/quran/mushaf";
 import { placeOf } from "@/recite/heard-as";
 import { MushafPage, pagesOf, toArabicDigits, useMushaf } from "./Mushaf";
-
-export { loadText } from "./Mushaf";
+import { Button } from "./ui";
 
 /** A word you got wrong last time (recite/missed.ts), and the bar over it while it's hidden. */
 export const MISSED = "rounded-md underline decoration-danger decoration-dotted decoration-2 underline-offset-8 [text-decoration-skip-ink:none]";
 export const MISSED_BAR = "bg-danger/45";
+
+/** The text can't be fetched right now. It's asked for again by itself; opening the page anew also gets the newest version of the app. */
+export function NoText() {
+  return (
+    <div className="space-y-3 text-sm">
+      <p className="text-danger">{t("Could not load the text.")}</p>
+      <Button onClick={() => location.reload()}>{t("Try again")}</Button>
+    </div>
+  );
+}
 
 /**
  * Some ayahs as they are in the mushaf: each of their pages whole, line for line, with what isn't part of
@@ -59,7 +68,26 @@ export function AyahText({
     if (active === null || fill) return;
     document.getElementById(`ayah-${active}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
   }, [active, fill]);
-  if (data === "error") return <p className="text-sm text-danger">{t("Could not load the text.")}</p>;
+  /** A portion can be far down a page it shares with others: it opens there, not at the top of the page. */
+  const from = sorted[0];
+  const to = sorted[sorted.length - 1];
+  const ready = !!data && data !== "error";
+  useEffect(() => {
+    if (!ready || fill || active !== null) return;
+    let live = true;
+    // Once the Quran font is in, and the page has its size.
+    void document.fonts.ready.then(() =>
+      requestAnimationFrame(() => {
+        if (!live) return;
+        document.getElementById(`ayah-end-${to}`)?.scrollIntoView({ block: "nearest" });
+        document.getElementById(`ayah-${from}`)?.scrollIntoView({ block: "nearest" });
+      }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [ready, fill, active, from, to]);
+  if (data === "error") return <NoText />;
   if (!data) return <p className="text-sm text-muted">{t("Loading text…")}</p>;
   const page = (p: number) => ({
     page: p,
@@ -112,9 +140,9 @@ export function AyahText({
         const surahs = [...new Set(Array.from({ length: last - first + 1 }, (_, k) => q.surahOf[first + k]))];
         return (
           <section key={p} aria-label={t("page {n}", { n: p })} className="mushaf-sheet">
-            <p className="mb-2 flex items-baseline justify-between border-b border-accent/15 pb-2 text-[11px] font-medium uppercase tracking-wider text-muted">
-              <span>{surahs.map((s) => q.surahName(s)).join(" · ")}</span>
-              <span className="flex items-baseline gap-2">
+            <p className="mb-2 flex items-baseline justify-between gap-3 border-b border-accent/15 pb-2 text-[11px] font-medium uppercase tracking-wider text-muted">
+              <span className="min-w-0 truncate">{surahs.map((s) => q.surahName(s)).join(" · ")}</span>
+              <span className="flex shrink-0 items-baseline gap-2 whitespace-nowrap">
                 {wrongOn(p)}
                 {badge(p)}
                 <span>{t("Juz {n}", { n: q.juzOf[first] })}</span>

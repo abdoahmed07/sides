@@ -1,0 +1,24 @@
+print 1 +;                          // expect error: [line 1] Error at ';': Expect expression.
+print 1                             // expect error: [line 1] Error at end: Expect ';' after value.
+1 = 2;                              // expect error: [line 1] Error at '=': Invalid assignment target.
+print 1 @ 1;                        // expect error: [line 1] Error: Unexpected character. [line 1] Error at '1': Expect ';' after value.
+print "no end;                      // expect error: [line 1] Error: Unterminated string. [line 1] Error at end: Expect expression.
+print f"{1;                         // expect error: [line 1] Error: Unterminated f-string. [line 1] Error at end: Expect expression.
+return 1;                           // expect error: [line 1] Error at 'return': Can't return from top-level code.
+{ var a = a; }                      // expect error: [line 1] Error at 'a': Can't read local variable in its own initializer.
+{ var a; var a; }                   // expect error: [line 1] Error at 'a': Already a variable with this name in this scope.
+print this;                         // expect error: [line 1] Error at 'this': Can't use 'this' outside of a class.
+class A { f() { super.f(); } }      // expect error: [line 1] Error at 'super': Can't use 'super' outside of a subclass.
+class A < A {}                      // expect error: [line 1] Error at 'A': A class can't inherit from itself.
+class A { init() { return 1; } }    // expect error: [line 1] Error at 'return': Can't return a value from an initializer.
+nobody = 1;                         // expect error: Undefined variable 'nobody'. [line 1]
+print 1 / 0;                        // expect error: Division by zero. [line 1]
+print -"a";                         // expect error: Operand must be a number. [line 1]
+print 1 < "2";                      // expect error: Operands must be numbers. [line 1]
+print nil + 1;                      // expect error: Operands must be two numbers or two strings. [line 1]
+"text"();                           // expect error: Can only call functions and classes. [line 1]
+fun f(a) {} f(1, 2);                // expect error: Expected 1 arguments but got 2. [line 1]
+var a = 1; a.b = 2;                 // expect error: Only instances have fields. [line 1]
+class A {} print A().b;             // expect error: Undefined property 'b'. [line 1]
+var a = 1; class B < a {}           // expect error: Superclass must be a class. [line 1]
+fun f() { f(); } f();               // expect error: Stack overflow. [line 1]

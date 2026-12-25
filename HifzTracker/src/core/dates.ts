@@ -53,10 +53,10 @@ export function formatDate(d: IsoDate, opts: Intl.DateTimeFormatOptions = { day:
   return new Date(toMs(d)).toLocaleDateString(locale(), { ...opts, timeZone: "UTC" });
 }
 
-/** Short weekday name in the active language ("Mon", "mån", "الاثنين"). */
-export function weekdayLabel(d: Weekday): string {
+/** A weekday's name in the active language, short by default ("Mon", "mån", "الاثنين"). */
+export function weekdayLabel(d: Weekday, weekday: "short" | "long" | "narrow" = "short"): string {
   // 2026-11-01 is a Sunday.
-  return new Date(toMs("2026-11-01") + WEEKDAYS.indexOf(d) * DAY_MS).toLocaleDateString(locale(), { weekday: "short", timeZone: "UTC" });
+  return new Date(toMs("2026-11-01") + WEEKDAYS.indexOf(d) * DAY_MS).toLocaleDateString(locale(), { weekday, timeZone: "UTC" });
 }
 
 /**

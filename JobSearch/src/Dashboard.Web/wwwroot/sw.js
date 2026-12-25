@@ -4,8 +4,8 @@
 // Mac can't be reached. Always tries the network first, so changes show up at once.
 // Data (/api) and the apps (/apps) are never kept: they must be fresh.
 
-const CACHE = "dashboard-v1";
-const SHELL = ["./", "index.html", "style.css", "app.js", "manifest.webmanifest", "icon.svg",
+const CACHE = "dashboard-v3";
+const SHELL = ["./", "index.html", "style.css", "core.js", "app.js", "jarvis.js", "study.js", "ear.js", "manifest.webmanifest", "icon.svg",
   "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", (ev) => {

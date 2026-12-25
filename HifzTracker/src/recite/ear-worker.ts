@@ -5,6 +5,7 @@
  * never leaves the device. The model (36 MB) is fetched once, checked, and kept in the browser's cache.
  */
 import * as ort from "onnxruntime-web/wasm";
+import { download } from "./download";
 import { BANDS, fbank } from "./fbank";
 
 /** This very version of it, checked by its SHA-256: another file under the same name isn't used. */
@@ -13,8 +14,6 @@ const SHA256 = "88f9df290d57b8890275d79187b77515aeeb12626a42bc76cbd0f8bfcaff00f0
 const BYTES = 36_081_762;
 /** (sw.js leaves this one alone when it clears out the app's older caches.) */
 const CACHE = "hifz-ear";
-/** Nothing more coming in for this long: the connection is gone. */
-const STALLED_MS = 30_000;
 
 export type ToEar = { type: "load" } | { type: "hear"; id: number; audio: Float32Array };
 export type FromEar =
@@ -39,32 +38,15 @@ WebAssembly.Memory = class extends Memory {
 };
 
 async function fetched(): Promise<ArrayBuffer> {
-  const stop = new AbortController();
-  let stalled = setTimeout(() => stop.abort(), STALLED_MS);
-  try {
-    const r = await fetch(MODEL, { signal: stop.signal });
-    if (!r.ok || !r.body) throw new Error(`HTTP ${r.status}`);
-    const bytes = new Uint8Array(BYTES);
-    let got = 0;
-    let percent = 0;
-    for (const reader = r.body.getReader(); ; ) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (got + value.length > BYTES) throw new Error("not the model");
-      bytes.set(value, got);
-      got += value.length;
-      const now = Math.floor((100 * got) / BYTES);
-      if (now > percent && now < 100) post({ type: "got", part: now / 100 });
-      percent = now;
-      clearTimeout(stalled);
-      stalled = setTimeout(() => stop.abort(), STALLED_MS);
-    }
-    const sum = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-    if (got !== BYTES || [...sum].map((b) => b.toString(16).padStart(2, "0")).join("") !== SHA256) throw new Error("not the model");
-    return bytes.buffer;
-  } finally {
-    clearTimeout(stalled);
-  }
+  let percent = 0;
+  const bytes = await download(MODEL, BYTES, (part) => {
+    const now = Math.floor(100 * part);
+    if (now > percent && now < 100) post({ type: "got", part: now / 100 });
+    percent = Math.max(percent, now);
+  });
+  const sum = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  if ([...sum].map((b) => b.toString(16).padStart(2, "0")).join("") !== SHA256) throw new Error("not the model");
+  return bytes.buffer;
 }
 
 /** The model's bytes: from this browser's cache, or fetched and kept there (a private window may not keep it; fine). */

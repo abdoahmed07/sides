@@ -1,5 +1,6 @@
 package com.lox;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -241,7 +242,12 @@ public class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Void> {
             throw new RuntimeError(expr.paren,
                 "Expected " + function.arity() + " arguments but got " + arguments.size() + ".");
         }
-        return function.call(this, arguments);
+        try {
+            return function.call(this, arguments);
+        } catch (StackOverflowError error) {
+            // A function that calls itself forever is a mistake in the program, not in the interpreter
+            throw new RuntimeError(expr.paren, "Stack overflow.");
+        }
     }
 
     @Override
@@ -334,6 +340,8 @@ public class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Void> {
         if (object == null) return "nil";
         if (object instanceof Double) {
             String text = object.toString();
+            // Java writes ten million as 1.0E7, so write the digits out
+            if (text.contains("E")) text = new BigDecimal(text).stripTrailingZeros().toPlainString();
             // Print integers without the trailing .0
             if (text.endsWith(".0")) text = text.substring(0, text.length() - 2);
             return text;

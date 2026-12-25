@@ -20,6 +20,9 @@ public sealed class Settings
     /// <summary>Ads with fewer points than this are hidden.</summary>
     public int MinPoints { get; set; } = 3;
 
+    /// <summary>Autopilot also takes jobs from this many points, when nothing in the ad counts against me.</summary>
+    public int ApplyPoints { get; set; } = 9;
+
     /// <summary>Points by region name, for example "Stockholms län".</summary>
     public Dictionary<string, int> Places { get; set; } = new();
     public int OtherPlaces { get; set; }
@@ -76,6 +79,9 @@ public sealed class Settings
 
     /// <summary>For trying things out: saves the emails as files in this folder instead of sending them.</summary>
     public string SendToFolder { get; set; } = "";
+
+    /// <summary>The browser that fills in application forms. Empty means the one Playwright downloaded, or else Chrome.</summary>
+    public string BrowserPath { get; set; } = "";
 
     /// <summary>How far back the first check reads.</summary>
     public int MailDaysBack { get; set; } = 60;

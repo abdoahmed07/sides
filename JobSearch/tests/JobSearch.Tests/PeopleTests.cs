@@ -188,9 +188,9 @@ public class OutreachTextTests
     };
     static readonly Person Anna = new("anna@firma.se", "Anna");
 
-    static Outreach Write(OutreachKind kind, string text, string headline = "Utvecklare till Firma!", string? hours = "Heltid", string? reference = null, string employer = "Firma", string? region = null) => OutreachText.Write(
+    static Outreach Write(OutreachKind kind, string text, string headline = "Utvecklare till Firma!", string? hours = "Heltid", string? reference = null, string employer = "Firma", string? region = null, DateTime? now = null) => OutreachText.Write(
         new Ad { Id = "1", Headline = headline, Link = "", Text = text, ApplyReference = reference, Employer = employer },
-        new SavedAd("1", headline, employer, null, region, null, "", null, hours, 12, "", DateTime.Today, Mark.Applied, new DateTime(2026, 12, 3)), kind, Anna, Facts);
+        new SavedAd("1", headline, employer, null, region, null, "", null, hours, 12, "", DateTime.Today, Mark.Applied, new DateTime(2026, 12, 3)), kind, Anna, Facts, now ?? new DateTime(2026, 12, 11));
 
     [Fact]
     public void Tells_what_the_ad_asks_for()
@@ -208,6 +208,14 @@ public class OutreachTextTests
     }
 
     [Fact]
+    public void The_title_says_most_and_goes_without_emoji()
+    {
+        var o = Write(OutreachKind.Apply, "Du kan C++ och Linux.", "Reactutvecklare till nytt team 🚀 ⚙️!");
+        Assert.StartsWith("Här är min ansökan till tjänsten \"Reactutvecklare till nytt team\". Jag har byggt en webbapp.", o.Body);
+        Assert.Contains("\"C#-utvecklare, 50 % & C++\"", Write(OutreachKind.Apply, "Vi är ett team", "C#-utvecklare, 50 % & C++").Body);
+    }
+
+    [Fact]
     public void Follows_the_language_the_hours_and_what_the_ad_says_about_email()
     {
         var o = Write(OutreachKind.Ask, "We are looking for you who like the web. Please do not send your application by email.", hours: "Deltid");
@@ -221,6 +229,7 @@ public class OutreachTextTests
     public void Each_kind_says_why_I_write()
     {
         Assert.Contains("Jag sökte tjänsten \"Utvecklare till Firma\" hos er den 3 december", Write(OutreachKind.FollowUp, "Vi är ett team som söker dig").Body);
+        Assert.Contains("Jag har precis sökt tjänsten \"Utvecklare till Firma\" hos er", Write(OutreachKind.FollowUp, "Vi är ett team som söker dig", now: new DateTime(2026, 12, 4)).Body);
         Assert.Equal("Ansökan: Utvecklare till Firma (ref. 2026-7)", Write(OutreachKind.Apply, "Vi är ett team", reference: "2026-7").Subject);
         var other = Write(OutreachKind.Other, "Vi är ett team som söker dig som kan Linux").Body;
         Assert.Contains("Jag har byggt en webbapp.", other); // one word isn't enough to pick another
@@ -596,7 +605,7 @@ public class OutreachRunTests : IDisposable
         await Queued("1");
         _ads.SetMark("1", Mark.Applied, Now);
         await SendAsync(Now.AddHours(1));
-        Assert.Contains("Jag sökte tjänsten \"Utvecklare 1\" hos er den 12 januari", _sender.Sent.Single().TextBody);
+        Assert.Contains("Jag har precis sökt tjänsten \"Utvecklare 1\" hos er och vill gärna", _sender.Sent.Single().TextBody);
     }
 
     [Fact]

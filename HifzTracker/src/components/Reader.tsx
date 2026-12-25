@@ -9,7 +9,8 @@ import { q, updateItem } from "@/lib/app";
 import { noteRecited, parseTarget, readHref, TEST_HREF, type ReadTarget } from "@/lib/read";
 import { useUnits } from "@/data/hooks";
 import { ayahWords } from "@/recite/match";
-import { AyahText, loadText } from "./AyahText";
+import { AyahText } from "./AyahText";
+import { useText } from "./Mushaf";
 import { pagesOf } from "./Mushaf";
 import { ListenPlayer } from "./Listen";
 import { ReciteCheck, type ReciteHandle } from "./ReciteCheck";
@@ -405,10 +406,7 @@ function QuranIndex() {
       return "surahs";
     }
   });
-  const [text, setText] = useState<string[] | null>(null);
-  useEffect(() => {
-    loadText().then(setText, () => {});
-  }, []);
+  const text = useText();
   const [last] = useState(lastRead);
   const setView = (v: "surahs" | "juz") => {
     setViewState(v);

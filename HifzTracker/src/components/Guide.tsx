@@ -118,6 +118,9 @@ export function Guide() {
             t("Went further than the portion? Tap **I memorized further** and pick the last ayah you reached. Tomorrow continues from there."),
           ]}
         />
+        <p>
+          <Rich text={t("Tap **Recite** in any part to have the app listen while you recite. It marks the words you get wrong and suggests the rating.")} />
+        </p>
         <p className="text-muted">{t("Short on time? Do the revision first, so new material never pushes out what you already know.")}</p>
         <p className="text-muted">
           {t(
@@ -170,9 +173,11 @@ export function Guide() {
           ]}
         />
         <p className="text-muted">
-          {t(
-            "Best of all is reciting to someone who can follow along: a teacher, a friend, or a family member. If nobody is around, record yourself and check the recording against the text.",
-          )}
+          <Rich
+            text={t(
+              "Best of all is reciting to someone who can follow along: a teacher, a friend, or a family member. If nobody is around, tap **Recite** and the app follows along.",
+            )}
+          />
         </p>
       </Section>
 
@@ -203,7 +208,7 @@ export function Guide() {
       <Section id="behind" title={t("When life gets in the way")}>
         <Bullets
           items={[
-            t("**Missed a day?** Nothing piles up. Today shows a notice where you choose: shift the plan, take a catch-up day, or pause new material for a while."),
+            t("**Missed a day?** Nothing piles up. Today asks how you want to go on: as normal, with a catch-up day, or without new material for a while."),
             t(
               "**Revision behind?** Overdue pages come first. If the backlog grows, the app halves the new portion or makes the day revision-only until you catch up.",
             ),

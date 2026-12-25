@@ -8,6 +8,8 @@ A feedforward neural network implemented using only Python and NumPy — no PyTo
 |---------|----------|
 | MNIST (handwritten digits) | **98.0%** |
 
+The saved weights get 9,801 of the 10,000 test images right. Training again with the code as it is now gives 98.28%, see `training-log.txt`.
+
 ## Running it
 
 ```bash
@@ -20,6 +22,14 @@ python train_mnist.py
 cd webapp && python app.py
 # Open http://localhost:5000
 ```
+
+## Tests
+
+```bash
+python -m unittest discover tests
+```
+
+The most important one compares the gradients from backpropagation with gradients measured the slow way: change one weight a tiny bit and see how much the loss moves. It found a real mistake. The gradient was divided by the batch size twice, once in the loss and once in the layer, so every step was too small. Adam hides that because it scales the steps itself, plain gradient descent doesn't.
 
 ## Architecture
 
